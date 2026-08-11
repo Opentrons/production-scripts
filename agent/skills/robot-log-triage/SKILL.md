@@ -2,51 +2,57 @@
 name: robot-log-triage
 description: >
   Triage Opentrons robot log bundles efficiently: locate the failing command,
-  error kind, and supporting evidence without loading multi-MB logs into
-  context. Use when analyzing robot errors, run failures, tip detection,
-  collision/overpressure, ERROR_RECOVERY, api.log / serial.log / run_log.json /
-  odd_console.log, or any logs/latest (or unzipped) robot log directory.
-  MUST OPEN for error-analysis work that needs logs. SKIP pure ODD navigation
-  or protocol authoring with no log files involved.
+  error kind/code, timestamp, and supporting evidence without loading multi-MB
+  logs into context. Use for any robot run failure or on-screen error when
+  analyzing logs/latest, unzipped log dirs, or api.log / serial.log /
+  run_log.json / odd_console.log / touchscreen.log. MUST OPEN for log-based
+  diagnosis. This skill is diagnosis-only — when UI action is required next,
+  open playwright-cli (do not invent taps here). SKIP pure protocol authoring
+  with no log files involved.
 ---
 
 # Robot Log Triage
 
-Robot log bundles are huge (`api.log` ~1–2MB / 8k+ lines, `serial.log` often
-larger). **Never `cat` / full-read them.** Search surgically, then expand only
-~30–80 lines of context around the hit.
+General workflow for **any** Opentrons robot log bundle. Bundles share the same
+layout and noise profile; the failing **error kind** and stack will differ every
+time. Do not assume tip, collision, overpressure, or any other specific fault.
 
-Logs for a live incident land under `logs/latest/` (host) / often mirrored in
-the sandbox. An annotated example zip is at
-`robot-log-triage/examples/DVT10_2026-08-11_9.1.2-alpha.8_logs.zip`.
+Logs are huge (`api.log` often 1–2MB+, `serial.log` larger). **Never `cat` /
+full-read them.** Search surgically, then expand only ~30–80 lines around a hit.
+
+Live pulls usually land under `logs/latest/`. An optional sample zip (for
+practicing the *method*, not a fixed diagnosis) lives at
+`robot-log-triage/examples/`.
 
 ## Hard rules (context budget)
 
 1. Prefer `scripts/summarize_logs.py <log-dir>` before any manual grep.
 2. Prefer `rg` / `jq` / `tail` / `sed -n` over reading whole files.
 3. Cap expansions: `rg -n -C 20` or `sed -n 'START,ENDp'` — not hundreds of lines.
-4. Ignore high-volume noise until a real signal is found (see below).
-5. Stop once you can state: **error kind**, **when**, **which command/labware**,
-   **which log proves it**. Do not keep mining.
+4. Ignore high-volume noise until a real signal is found (see references).
+5. Stop once you can state: **error kind/code**, **when**, **which command or
+   UI surface**, **which log proves it**. Do not keep mining.
+6. **Diagnosis only.** To tap, confirm, retry, recover, or navigate the
+   touchscreen, open `playwright-cli` (and follow it). Do not guess UI
+   interactions from this skill.
 
 ## Bundle contents (priority order)
 
-Open files in this order. Skip later ones if earlier ones already answer the
-question.
+Same files on every robot. Open in this order; skip later ones once answered.
 
 | Pri | File | Role |
 |---|---|---|
 | 1 | `run_log.json` | Structured run: `status`, `errors[]`, failed `commands[]` |
-| 2 | `odd_console.log` | UI/CDP console CSV — often names `TIP_NOT_DETECTED`, etc. |
+| 2 | `odd_console.log` | UI/CDP console CSV — often names the error kind |
 | 3 | `api.log` | Protocol engine + hardware control (tracebacks live here) |
 | 4 | `touchscreen.log` | Robot app / Sentry echoes of UI errors |
 | 5 | `serial.log` | CAN/firmware detail — only after you have a timestamp |
 | 6 | `server.log` | HTTP access (uvicorn) — usually secondary |
 | 7 | `calibration.json` / `VERSION.json` | Metadata only |
 
-Full map: [references/log-map.md](references/log-map.md).
-Noise vs signal: [references/noise-and-signals.md](references/noise-and-signals.md).
-Worked DVT10 pass: [references/worked-example.md](references/worked-example.md).
+- File roles: [references/log-map.md](references/log-map.md)
+- Noise vs signal (generic patterns): [references/noise-and-signals.md](references/noise-and-signals.md)
+- Method walkthrough on one sample zip: [references/worked-example.md](references/worked-example.md)
 
 ## Workflow
 
@@ -67,81 +73,91 @@ python3 .agents/robot-log-triage/scripts/summarize_logs.py .
 python3 agent/skills/robot-log-triage/scripts/summarize_logs.py agent/logs/latest
 ```
 
-It prints: inventory sizes, `run_log` status/errors/failed commands, and
-filtered signal hits from text logs (noise stripped).
+Prints inventory, `run_log` highlights, and filtered signal hits (noise stripped).
+Treat its hits as **candidates** — confirm with a small context window.
 
 ### 2. Structured run first (`run_log.json`)
 
 ```bash
-# Tiny overview — do NOT dump all commands
 jq '{status, ok, error_count:(.errors|length), command_count:(.commands|length), hasEverEnteredErrorRecovery, protocol:(.protocol.metadata // .protocolId)}' run_log.json
 
-# Errors on the run object
 jq '.errors // empty' run_log.json
 
-# Only failed / errored commands (params truncated)
 jq '[.commands[]? | select(.status=="failed" or .error!=null) | {commandType,status,error,startedAt,completedAt,params}]' run_log.json
 ```
 
 If `commands` is empty / status `idle`, the captured “latest run” may not be the
-failed one — fall through to `api.log` / `odd_console.log` using wall-clock time
-from the ODD error screen or touchscreen entries.
+failed one — fall through to `odd_console.log` / `api.log` using wall-clock time
+from the screen or touchscreen entries.
 
-### 3. UI error kind (`odd_console.log`)
+### 3. UI-named error kind (`odd_console.log`)
 
-CSV columns: `timestamp,level,message`.
+CSV: `timestamp,level,message`. Kinds vary (`error kind <NAME>`, Sentry events,
+failed requests, etc.).
 
 ```bash
-# Real ERROR rows only; tip / recovery kinds first
-rg -N '^[^,]*,ERROR,' odd_console.log | rg -v 'status code 40[34]|Failed to load resource' | tail -40
+rg -N '^[^,]*,ERROR,' odd_console.log \
+  | rg -v 'status code 40[34]|Failed to load resource' \
+  | tail -40
 
-rg -N 'TIP_NOT_DETECTED|OVERPRESSURE|STALL|GENERAL_ERROR|ERROR_RECOVERY|error kind' odd_console.log | tail -40
+rg -N 'error kind |ERROR_RECOVERY|Exception|Error:' odd_console.log | tail -40
 ```
+
+Take unique kinds / first-and-last occurrence — not every repeated line.
 
 ### 4. Protocol / engine truth (`api.log`)
 
-Filter **out** routine `stop_requested` spam before reading:
+Strip routine cancel chatter first:
 
 ```bash
-rg -n 'Exception raised by protocol|ERROR_RECOVERY|ProtocolCommandFailed|ExceptionInProtocol|error_code=ErrorCodeField\(value=(?!stop_requested)' api.log | head -40
-
-# Or simpler high-signal set:
-rg -n 'Exception raised by protocol|StatusBarState\.ERROR_RECOVERY|ProtocolCommandFailedError|ExceptionInProtocolError|collision_detected|overpressure|TipNot|tip presence|detach tip' api.log | rg -v 'stop_requested' | tail -50
+rg -n 'Exception raised by protocol|StatusBarState\.ERROR_RECOVERY|ProtocolCommandFailedError|ExceptionInProtocolError|error_code=ErrorCodeField\(value=' api.log \
+  | rg -v 'stop_requested' \
+  | tail -50
 ```
 
-Then expand **one** traceback window:
+Expand **one** traceback or recovery window (adjust line numbers to your hit):
 
 ```bash
-# Suppose hit is line 8085:
-sed -n '8060,8160p' api.log
+sed -n 'L-30,L+50p' api.log
 ```
+
+Read the exception **type**, protocol line (if present), and firmware
+`error_code` / severity from that window — whatever this incident produced.
 
 ### 5. Deep dive only if needed
 
-- **Hardware detail at T:** `rg -n 'TIMESTAMP_PREFIX' serial.log | head -40` then
-  expand around the first real `error_code` that is not `stop_requested`.
-- **HTTP 422 / run API:** `rg -n ' 422 | 500 ' server.log | tail -20`
-- **App echo:** `rg -n 'Sentry|TIP_NOT|error kind' touchscreen.log | tail -20`
+- **Hardware at time T:** `rg -n 'Mon DD HH:MM' serial.log | head -40`, then
+  expand around a non-`stop_requested` `error_code`.
+- **HTTP faults:** `rg -n ' 422 | 500 ' server.log | tail -20`
+- **App echo:** `rg -n 'Sentry|error kind' touchscreen.log | tail -20`
 
-### 6. Answer template
+### 6. Diagnosis → action handoff
 
 Report only:
 
 ```text
-Error kind: <e.g. TIP_NOT_DETECTED>
+Error kind / code: <from logs — whatever this run shows>
 When: <timestamp>
 Evidence:
+  - run_log: <failed commandType + error fields, or "idle/empty">
   - odd_console / touchscreen: <1 line>
   - api.log: <exception type + 1 summary line>
-  - run_log: <failed commandType + error.errorCode if present>
-Likely cause / next action: <one sentence>
+Next: <diagnose-only note, or "perform UI recovery via playwright-cli">
 ```
+
+If the user/task requires fixing or recovering on the robot UI, **stop log
+mining** and open:
+
+1. `playwright-cli` — **required** for any click / snapshot / type / navigate
+2. `opentrons-odd` — only if you need ODD screen-map / tap conventions after
+   playwright-cli is open
 
 ## Anti-patterns
 
 - `cat api.log`, `cat serial.log`, or pasting >100 log lines into the reply.
-- Treating every `Received error message ... stop_requested` as a failure.
-- Reading `serial.log` before you have a timestamp from api/odd.
+- Treating every `... stop_requested` firmware message as the root failure.
+- Reading `serial.log` before you have a timestamp from api/odd/run_log.
 - Dumping all of `run_log.json` `commands` when only failures matter.
-- Opening Flex protocol-authoring skills to “debug logs” — stay here + ODD if
-  the fix is on-screen recovery.
+- Special-casing one historical error kind; always re-derive from *this* bundle.
+- Performing touchscreen actions without opening `playwright-cli`.
+- Opening Flex protocol-authoring skills just to interpret logs.

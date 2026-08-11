@@ -20,13 +20,17 @@ from pathlib import Path
 from typing import Iterable, List, Tuple
 
 SIGNAL_RE = re.compile(
+    # Structural / kind-agnostic (prefer these)
     r"StatusBarState\.ERROR_RECOVERY|Exception raised by protocol|"
     r"ProtocolCommandFailedError|ExceptionInProtocolError|"
+    r"error kind [A-Z0-9_]+|"
+    r"severity=ErrorSeverityField\(value=unrecoverable\)|"
+    r"error_code=ErrorCodeField\(value=(?!stop_requested)|"
+    r"\bGENERAL_ERROR\b|"
+    # Common concrete codes (non-exhaustive — other codes still match via error_code / error kind)
     r"collision_detected|overpressure_error|OVERPRESSURE|"
     r"TIP_NOT_DETECTED|TipNotDetected|tip presence|"
-    r"detach tip called with no tip|error kind [A-Z0-9_]+|"
-    r"severity=ErrorSeverityField\(value=unrecoverable\)|"
-    r"\bGENERAL_ERROR\b|stall detected|error_code=ErrorCodeField\(value=(?!stop_requested)",
+    r"detach tip called with no tip|stall detected",
     re.I,
 )
 NOISE_RE = re.compile(
@@ -118,7 +122,7 @@ def scan_text_log(
 ) -> Tuple[List[str], Counter]:
     hits: List[str] = []
     kinds: Counter = Counter()
-    tip_samples = 0
+    kind_samples = 0
     pattern = SERIAL_SIGNAL_RE if serial else SIGNAL_RE
     for lineno, line in enumerate(_iter_lines(path), start=1):
         if NOISE_RE.search(line):
@@ -128,18 +132,15 @@ def scan_text_log(
         m = re.search(r"error kind ([A-Z0-9_]+)", line)
         if m:
             kinds[m.group(1)] += 1
-            # Cap repetitive tip/kind UI lines — counts already capture volume.
-            if tip_samples >= 3 and m.group(1) in {
-                "TIP_NOT_DETECTED",
-                "GENERAL_ERROR",
-            }:
+            # Cap repetitive UI kind lines — counts already capture volume.
+            if kind_samples >= 3:
                 continue
-            tip_samples += 1
+            kind_samples += 1
         elif "TIP_NOT_DETECTED" in line:
             kinds["TIP_NOT_DETECTED"] += 1
-            if tip_samples >= 3:
+            if kind_samples >= 3:
                 continue
-            tip_samples += 1
+            kind_samples += 1
         if len(hits) < max_hits:
             snippet = line if len(line) <= 240 else line[:237] + "..."
             hits.append(f"  {lineno}: {snippet}")
@@ -242,6 +243,7 @@ def main() -> int:
         "\n  Expand ONE api.log window around Exception/ERROR_RECOVERY "
         "(sed -n 'L-30,L+50p')."
         "\n  See robot-log-triage/SKILL.md — do not cat full logs."
+        "\n  UI recovery/actions → open playwright-cli (required)."
     )
     return 0
 

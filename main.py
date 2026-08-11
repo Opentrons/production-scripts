@@ -49,19 +49,19 @@ async def error_agent():
 
 
 async def main():
-    with test.connect() as page:
+    async with test.connect() as page:
         while True:
-            test.start(page)
-            if test.wait_for_run_outcome(page) == "error":
+            await test.start(page)
+            if await test.wait_for_run_outcome(page) == "error":
                 print("Error found")
                 await error_agent()
-            test.reset(page)
+            await test.reset(page)
 
-            test.reverse(page)
-            if test.wait_for_run_outcome(page) == "error":
+            await test.reverse(page)
+            if await test.wait_for_run_outcome(page) == "error":
                 print("Error found")
                 await error_agent()
-            test.reset(page)
+            await test.reset(page)
 
 
 if __name__ == "__main__":

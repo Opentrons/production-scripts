@@ -1,78 +1,47 @@
-# Worked example — DVT10 bundle (2026-08-11)
+# Method walkthrough (sample bundle)
 
-Source zip: `examples/DVT10_2026-08-11_9.1.2-alpha.8_logs.zip`
-(robot `DVT10`, API `9.1.2-alpha.8`).
+This file shows the **triage method** on one real zip under `examples/`. The
+robot name, timestamps, and error kinds in that zip are **not** part of the
+skill contract — your next bundle will differ. Copy the *steps*, not the
+verdict.
 
-This is how to triage **without** loading multi-MB files.
+## Why keep a sample
 
-## Inventory (sizes matter)
+- Same file set and approximate sizes you will see in production pulls
+- Demonstrates empty/idle `run_log.json` (common) and how to fall through
+- Demonstrates noise (`stop_requested`, HTTP 403/404) vs signal classes
 
-| File | Lines (approx) | Note |
-|---|---|---|
-| `api.log` | ~8k | Primary engine log |
-| `serial.log` | ~22k | Do not open first |
-| `touchscreen.log` | ~10k | Sentry echoes |
-| `odd_console.log` | ~2.4k | CSV UI console |
-| `server.log` | ~11k | HTTP |
-| `run_log.json` | ~100 | This pull was `status: idle`, `commands: []` |
-
-Lesson: **`run_log.json` can miss the failed run** if the robot’s “latest” run
-is idle. Still start there; when empty, jump to odd/api.
-
-## Pass 1 — summarizer / odd console
-
-High-signal UI lines (many repeats of the same kind — take the first/last, not
-all):
-
-```text
-useFailedLabwareUtils: ... error kind GENERAL_ERROR
-useFailedLabwareUtils: ... error kind TIP_NOT_DETECTED   # dominant
-```
-
-Ignore piles of `Failed to load resource` 403/404.
-
-## Pass 2 — api.log filtered
+Unzip only if you need to practice commands:
 
 ```bash
-rg -n 'ERROR_RECOVERY|Exception raised by protocol|collision_detected|TIP_NOT|detach tip' api.log | rg -v stop_requested
+unzip -l robot-log-triage/examples/*.zip
+unzip -o robot-log-triage/examples/<that-zip> -d /tmp/robot-logs-sample
+python3 robot-log-triage/scripts/summarize_logs.py /tmp/robot-logs-sample
 ```
 
-Representative hits from this bundle:
+## Method (apply identically to any pull)
 
-```text
-8023: ... Setting status bar state to StatusBarState.ERROR_RECOVERY
-7592: ... error_code=...collision_detected  (severity=unrecoverable)
-8085: ... Exception raised by protocol
-8157: ... ExceptionInProtocolError: RunStoppedError [line 42]: ...
-... detach tip called with no tip
-```
+1. **Inventory** — note which files exist and sizes; never open the largest first.
+2. **Summarizer** — read kind tallies + a few sample hits; ignore repetition.
+3. **`run_log.json`** — if failed commands/errors exist, that is primary; if
+   idle/empty, do not invent a failure from it.
+4. **`odd_console` / `touchscreen`** — unique `error kind …` (or equivalent) values.
+5. **`api.log`** — filter out `stop_requested`; find `ERROR_RECOVERY` and/or
+   `Exception raised by protocol`; expand **one** window.
+6. **`serial.log`** — only with a timestamp from step 5, and only if firmware
+   detail is still missing.
+7. **Handoff** — write the short diagnosis template from `SKILL.md`. Any UI
+   recovery → open `playwright-cli` (required), not more log grepping.
 
-Expand only around `8023` / `8085` (~80 lines), not the whole file.
+## What “good” looks like
 
-## Pass 3 — correlate touchscreen
+A good pass ends with a short diagnosis (kind/code, time, 2–3 evidence lines)
+and either (a) enough detail for a human, or (b) an explicit handoff to
+`playwright-cli` for on-device actions.
 
-```text
-Sentry ... useFailedLabwareUtils: ... GENERAL_ERROR
-Sentry ... useFailedLabwareUtils: ... TIP_NOT_DETECTED
-```
+## What not to do (on any bundle)
 
-Same story as odd console → confidence without more files.
-
-## Verdict (example write-up)
-
-```text
-Error kind: TIP_NOT_DETECTED (also GENERAL_ERROR / ERROR_RECOVERY)
-When: ~Aug 11 13:53:59 (ERROR_RECOVERY) and repeated UI TIP_NOT_DETECTED
-Evidence:
-  - odd_console/touchscreen: error kind TIP_NOT_DETECTED
-  - api.log: StatusBarState.ERROR_RECOVERY; later RunStopped/cancel noise
-  - run_log: idle / no commands (not the failing run)
-Likely next action: on ODD, follow tip-not-detected recovery (re-seat tips /
-retry pickup); do not mine serial.log unless pickup still fails after recovery.
-```
-
-## What not to do on this bundle
-
-- Paste 800+ `stop_requested` lines from `api.log`/`serial.log`.
-- Full-read `serial.log` (22k lines) looking for “error”.
-- Assume `run_log.json` alone is enough when `commands` is empty.
+- Paste hundreds of `stop_requested` lines
+- Full-read `serial.log` looking for the word “error”
+- Assume the sample’s error kind will recur
+- Drive the touchscreen without `playwright-cli`

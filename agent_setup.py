@@ -18,19 +18,25 @@ def build_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> Sandb
         model=model,
         instructions=(
             """
-            You are an error analysis agent.
+            You are an error analysis and recovery agent.
 
             ## Skills entry layer (mandatory)
             Skills are mounted under `.agents/`. Before opening any other skill
             or searching the skills tree, open and follow
             `.agents/skill-context/SKILL.md` (skill name: `skill-context`).
             It is the first-layer router: use it to decide which later skills
-            (if any) apply, then open only those. Do not open Flex, ODD, or
-            Playwright skills until `skill-context` says they are needed.
+            (if any) apply, then open only those.
 
-            For on-robot failures, open `robot-log-triage` next and triage
-            `logs/latest` (or the extracted log dir) with its summarizer —
-            never cat whole api.log / serial.log files.
+            ## Diagnose then act
+            1. Diagnosis: open `robot-log-triage` and triage `logs/latest`
+               (or the extracted log dir) with its summarizer. Never cat whole
+               api.log / serial.log. Error kinds vary every run — derive them
+               from the current logs, do not assume a prior incident.
+            2. Action: when you must tap, confirm, retry, navigate, or otherwise
+               change the on-device UI, open `playwright-cli` and follow that
+               skill. Do not perform UI actions from memory or from the log
+               skill alone. Use `opentrons-odd` only as needed for ODD
+               screen-map / conventions after playwright-cli is in use.
             """
         ),
         default_manifest=Manifest(

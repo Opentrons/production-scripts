@@ -6,7 +6,7 @@ Collected by `robot_logs.get_logs()` into a zip named like
 | File | Typical size | Format | Use for |
 |---|---|---|---|
 | `run_log.json` | KB–MB | JSON run document | Failed commands, `errors[]`, protocol id, pipettes |
-| `odd_console.log` | 100KB–1MB | CSV `timestamp,level,message` | UI-named error kinds (`TIP_NOT_DETECTED`, …) |
+| `odd_console.log` | 100KB–1MB | CSV `timestamp,level,message` | UI-named error kinds (`error kind <NAME>`, …) |
 | `api.log` | 1–2MB | syslog-style text | Tracebacks, `ERROR_RECOVERY`, engine exceptions |
 | `touchscreen.log` | 1–2MB | syslog-style text | App/Sentry mirrors of UI errors |
 | `serial.log` | multi-MB | syslog + CAN payloads | Firmware `error_code` at a known time |
@@ -44,6 +44,6 @@ Examples:
 
 ## Cross-file correlation
 
-1. Get wall time from ODD / `odd_console` / `ERROR_RECOVERY` line in `api.log`.
-2. Search other files with a short time prefix (`Aug 11 13:53`).
+1. Get wall time from ODD / `odd_console` / `ERROR_RECOVERY` (or exception) in `api.log`.
+2. Search other files with a short time prefix from that hit (e.g. `Mon DD HH:MM`).
 3. Only then open `serial.log` at that prefix.

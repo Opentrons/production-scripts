@@ -1,107 +1,109 @@
-from contextlib import contextmanager
+from contextlib import asynccontextmanager
 
-from playwright.sync_api import sync_playwright
+from playwright.async_api import async_playwright
 
 CDP_URL = "http://10.14.19.113:9223"
 START_PROTOCOL = "ABR14 fill column A1"
 REVERSE_PROTOCOL = "ABR14 empty column A1"
 
 
-def goto_route(page, route):
-    page.evaluate("route => window.location.hash = route", route)
-    page.wait_for_timeout(1500)
+async def goto_route(page, route):
+    await page.evaluate("route => window.location.hash = route", route)
+    await page.wait_for_timeout(1500)
 
 
-def tap(page, target, exact=True):
+async def tap(page, target, exact=True):
     if isinstance(target, str):
         target = page.get_by_text(target, exact=exact).first
-    target.wait_for(state="visible", timeout=10_000)
-    target.scroll_into_view_if_needed()
-    box = target.bounding_box()
-    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    page.wait_for_timeout(1500)
+    await target.wait_for(state="visible", timeout=10_000)
+    await target.scroll_into_view_if_needed()
+    box = await target.bounding_box()
+    await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    await page.wait_for_timeout(1500)
 
 
-def protocol_row(page, name, date_added):
+async def protocol_row(page, name, date_added):
     cells = page.get_by_text(name, exact=True)
-    for i in range(cells.count()):
+    for i in range(await cells.count()):
         row = cells.nth(i).locator("xpath=ancestor::div[2]")
-        if date_added in row.inner_text():
+        if date_added in await row.inner_text():
             return row
     raise LookupError(f"no {name!r} row with Date Added {date_added!r}")
 
 
-def reverse(page):
-    row = protocol_row(page, REVERSE_PROTOCOL, "8/7/26")
-    tap(page, row)
-    tap(page, "Start setup")
+async def reverse(page):
+    row = await protocol_row(page, REVERSE_PROTOCOL, "8/7/26")
+    await tap(page, row)
+    await tap(page, "Start setup")
     play = page.get_by_role("button", name="play")
-    play.wait_for(state="visible", timeout=10_000)
-    tap(page, play)
+    await play.wait_for(state="visible", timeout=10_000)
+    await tap(page, play)
     start_btn = page.get_by_role("button", name="Start run")
-    start_btn.wait_for(state="visible", timeout=10_000)
-    tap(page, start_btn)
+    await start_btn.wait_for(state="visible", timeout=10_000)
+    await tap(page, start_btn)
 
 
-def start(page):
-    row = protocol_row(page, START_PROTOCOL, "8/7/26")
-    tap(page, row)
-    tap(page, "Start setup")
+async def start(page):
+    row = await protocol_row(page, START_PROTOCOL, "8/7/26")
+    await tap(page, row)
+    await tap(page, "Start setup")
     play = page.get_by_role("button", name="play")
-    play.wait_for(state="visible", timeout=10_000)
-    tap(page, play)
+    await play.wait_for(state="visible", timeout=10_000)
+    await tap(page, play)
     start_btn = page.get_by_role("button", name="Start run")
-    start_btn.wait_for(state="visible", timeout=10_000)
-    tap(page, start_btn)
+    await start_btn.wait_for(state="visible", timeout=10_000)
+    await tap(page, start_btn)
 
 
-def error(page):
-    return page.get_by_text("Error", exact=True).is_visible()
+async def error(page):
+    return await page.get_by_text("Error", exact=True).is_visible()
 
 
-def reset(page):
-    tap(page, "Return to dashboard")
-    goto_route(page, "#/protocols")
+async def reset(page):
+    await tap(page, "Return to dashboard")
+    await goto_route(page, "#/protocols")
 
 
-def wait_for_run_outcome(page, timeout=600_000) -> str:
+async def wait_for_run_outcome(page, timeout=600_000) -> str:
     completed = page.get_by_text("Run completed", exact=True)
     errored = page.get_by_text("Error", exact=True)
-    completed.or_(errored).first.wait_for(state="visible", timeout=timeout)
-    if error(page):
+    await completed.or_(errored).first.wait_for(state="visible", timeout=timeout)
+    if await error(page):
         return "error"
-    page.mouse.click(40, 41)
-    page.get_by_text("Return to dashboard", exact=True).wait_for(
+    await page.mouse.click(40, 41)
+    await page.get_by_text("Return to dashboard", exact=True).wait_for(
         state="visible", timeout=30_000
     )
     return "completed"
 
 
-def wait_for_run_complete(page, timeout=600_000):
-    outcome = wait_for_run_outcome(page, timeout=timeout)
+async def wait_for_run_complete(page, timeout=600_000):
+    outcome = await wait_for_run_outcome(page, timeout=timeout)
     if outcome == "error":
         raise RuntimeError("run ended on Error screen")
 
 
-@contextmanager
-def connect():
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.connect_over_cdp(CDP_URL)
+@asynccontextmanager
+async def connect():
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.connect_over_cdp(CDP_URL)
         page = browser.contexts[0].pages[0]
-        goto_route(page, "#/protocols")
+        await goto_route(page, "#/protocols")
         yield page
 
 
-def run():
-    with connect() as page:
+async def run():
+    async with connect() as page:
         while True:
-            start(page)
-            wait_for_run_complete(page)
-            reset(page)
-            reverse(page)
-            wait_for_run_complete(page)
-            reset(page)
+            await start(page)
+            await wait_for_run_complete(page)
+            await reset(page)
+            await reverse(page)
+            await wait_for_run_complete(page)
+            await reset(page)
 
 
 if __name__ == "__main__":
-    run()
+    import asyncio
+
+    asyncio.run(run())

@@ -12,7 +12,8 @@ description: >
 # Skill Context — First Layer
 
 This is the **entry skill**. Open it before any other skill. Everything else
-(Flex protocol skills, ODD, Playwright) comes after you decide it applies here.
+(Flex protocol skills, log triage, Playwright actions, ODD) comes after you
+decide it applies here.
 
 Skills are mounted under `.agents/` in the sandbox (host: `agent/skills/`).
 Each skill is a directory with a `SKILL.md` plus optional `references/`,
@@ -69,23 +70,18 @@ opentrons-flex-skills/<skill-name>/SKILL.md
 Flex skills often point at `/workspace/knowledge/python-api/` for signatures;
 prefer those docs + API lookup tools over memorizing identifiers from skill bodies.
 
-### Robot UI
-
-| Skill | Path | Use when |
-|---|---|---|
-| `opentrons-odd` | `.agents/opentrons-odd/SKILL.md` | Drive the On-Device Display (touchscreen) over CDP |
-
 ### Robot logs / error analysis
 
 | Skill | Path | Use when |
 |---|---|---|
-| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** for run failures / tip / collision / ERROR_RECOVERY / `logs/latest` — find the error without dumping multi-MB logs |
+| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` (or unzipped logs) — find error kind/code without dumping multi-MB files. Diagnosis only. |
 
-### Browser
+### Actions on the robot UI / browser
 
 | Skill | Path | Use when |
 |---|---|---|
-| `playwright-cli` | `.agents/playwright-cli/SKILL.md` | Automate pages / Playwright CLI interactions and tests |
+| `playwright-cli` | `.agents/playwright-cli/SKILL.md` | **MUST OPEN** for any UI action (snapshot, click, type, navigate, confirm recovery). Required after log triage when the fix is on-screen. |
+| `opentrons-odd` | `.agents/opentrons-odd/SKILL.md` | ODD screen map / tap conventions — open **after** `playwright-cli` when driving the touchscreen |
 
 ## Efficient discovery commands
 
@@ -115,7 +111,7 @@ rg -n --glob '**/SKILL.md' '^(name|description):' -A 8
 ### Find which skill mentions a topic
 
 ```bash
-rg -n -i --glob '**/SKILL.md' 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\\.log|TIP_NOT'
+rg -n -i --glob '**/SKILL.md' 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\\.log|error.?recovery'
 ```
 
 Search references without opening unrelated skills:
@@ -145,9 +141,9 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 |---|---|---|
 | Write / edit a Flex `.py` protocol | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
 | Place modules or resolve slot errors | `flex-deck-conventions` | module skill for the hardware involved |
-| Analyze robot run / screen error using logs | `robot-log-triage` | `opentrons-odd` to act on recovery UI |
-| Drive robot touchscreen | `opentrons-odd` | (CDP/browser skill if session not already up) |
-| Browser UI automation | `playwright-cli` | its `references/` only for the feature in use |
+| Diagnose robot run / screen error from logs | `robot-log-triage` | then `playwright-cli` to perform recovery / UI fix |
+| Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
+| Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 
 ## Anti-patterns
 
@@ -157,3 +153,4 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 - Loading a whole `references/` directory when one file is named in the skill body.
 - Using `cat` on large `SKILL.md` files when `head` / `rg -C` would answer the question.
 - Dumping whole `api.log` / `serial.log` into context — use `robot-log-triage` instead.
+- Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
