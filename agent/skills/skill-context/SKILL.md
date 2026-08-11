@@ -24,7 +24,7 @@ frontmatter + targeted `grep` over reading every `SKILL.md` end-to-end.
 ## Workflow
 
 1. **Start here** — you already opened `skill-context`; do not open peers yet.
-2. **Classify the task** (Flex protocol write, ODD touchscreen, browser/Playwright, other).
+2. **Classify the task** (Flex protocol write, ODD touchscreen, robot log triage, browser/Playwright, other).
 3. **Match a skill** from the catalog below (or discover with the commands).
 4. **Confirm with frontmatter** — read only the YAML `description` (`OPEN` / `SKIP` / `MUST OPEN`).
 5. **Open that skill** only if the trigger matches. Then read `SKILL.md` body sections you need.
@@ -75,6 +75,12 @@ prefer those docs + API lookup tools over memorizing identifiers from skill bodi
 |---|---|---|
 | `opentrons-odd` | `.agents/opentrons-odd/SKILL.md` | Drive the On-Device Display (touchscreen) over CDP |
 
+### Robot logs / error analysis
+
+| Skill | Path | Use when |
+|---|---|---|
+| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** for run failures / tip / collision / ERROR_RECOVERY / `logs/latest` — find the error without dumping multi-MB logs |
+
 ### Browser
 
 | Skill | Path | Use when |
@@ -109,7 +115,7 @@ rg -n --glob '**/SKILL.md' '^(name|description):' -A 8
 ### Find which skill mentions a topic
 
 ```bash
-rg -n -i --glob '**/SKILL.md' 'thermocycler|magnetic.?block|on-device|playwright'
+rg -n -i --glob '**/SKILL.md' 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\\.log|TIP_NOT'
 ```
 
 Search references without opening unrelated skills:
@@ -139,6 +145,7 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 |---|---|---|
 | Write / edit a Flex `.py` protocol | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
 | Place modules or resolve slot errors | `flex-deck-conventions` | module skill for the hardware involved |
+| Analyze robot run / screen error using logs | `robot-log-triage` | `opentrons-odd` to act on recovery UI |
 | Drive robot touchscreen | `opentrons-odd` | (CDP/browser skill if session not already up) |
 | Browser UI automation | `playwright-cli` | its `references/` only for the feature in use |
 
@@ -149,3 +156,4 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 - Opening `flex-protocol-simulation` before a draft exists.
 - Loading a whole `references/` directory when one file is named in the skill body.
 - Using `cat` on large `SKILL.md` files when `head` / `rg -C` would answer the question.
+- Dumping whole `api.log` / `serial.log` into context — use `robot-log-triage` instead.
