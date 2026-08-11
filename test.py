@@ -58,13 +58,18 @@ def wait_for_run_complete(page, timeout=600_000):
         state="visible", timeout=30_000
     )
 
+def error(page):
+    if page.get_by_text("Error", exact=True).is_visible():
+        return True
+    return False
+
 
 def reset(page):
     tap(page, "Return to dashboard")
     goto_route(page, "#/protocols")
 
 
-def main():
+def run():
     with sync_playwright() as playwright:
         browser = playwright.chromium.connect_over_cdp(CDP_URL)
         page = browser.contexts[0].pages[0]
@@ -81,4 +86,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run()
