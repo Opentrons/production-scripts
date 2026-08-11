@@ -200,6 +200,29 @@ def main() -> int:
     for p in files:
         print(f"  {_size(p):>6}  {p.name}")
 
+    # Camera still is often downloaded beside the sandbox CWD, not inside the zip.
+    image_candidates = [
+        root / "error.jpg",
+        root.parent / "error.jpg",
+        root.parent.parent / "error.jpg",
+        Path.cwd() / "error.jpg",
+    ]
+    seen: set[Path] = set()
+    found_image = False
+    print("\n== error camera ==")
+    for cand in image_candidates:
+        try:
+            resolved = cand.resolve()
+        except OSError:
+            continue
+        if resolved in seen or not cand.is_file():
+            continue
+        seen.add(resolved)
+        print(f"  {_size(cand):>6}  {cand}  ← open/read this image (see references/error-image.md)")
+        found_image = True
+    if not found_image:
+        print("  (no error.jpg found under log dir / parents / cwd — continue with logs only)")
+
     run_log = root / "run_log.json"
     if run_log.exists():
         summarize_run_log(run_log)
@@ -240,10 +263,11 @@ def main() -> int:
 
     print(
         "\n== next =="
+        "\n  If error.jpg exists, open/read it and apply references/error-image.md."
         "\n  Expand ONE api.log window around Exception/ERROR_RECOVERY "
         "(sed -n 'L-30,L+50p')."
         "\n  See robot-log-triage/SKILL.md — do not cat full logs."
-        "\n  UI recovery/actions → open playwright-cli (required)."
+        "\n  UI recovery → playwright-cli; protocol/deck fix → opentrons-flex-skills."
     )
     return 0
 

@@ -7,3 +7,4 @@ agent/Library/
 agent/.tmp/
 agent/.playwright-cli
 agent/.config/
+agent/error.jpg

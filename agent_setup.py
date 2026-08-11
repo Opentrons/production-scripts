@@ -46,14 +46,23 @@ def build_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> Sandb
 
             ## Diagnose then act
             1. Diagnosis: open `robot-log-triage` and triage `logs/latest`
-               (or the extracted log dir) with its summarizer. Never cat whole
-               api.log / serial.log. Error kinds vary every run — derive them
-               from the current logs, do not assume a prior incident.
-            2. Action: when you must tap, confirm, retry, navigate, or otherwise
-               change the on-device UI, open `playwright-cli` and follow that
-               skill. Do not perform UI actions from memory or from the log
-               skill alone. Use `opentrons-odd` only as needed for ODD
-               screen-map / conventions after playwright-cli is in use.
+               (or the extracted log dir) with its summarizer. Also open and
+               inspect `error.jpg` when present (onboard deck still at failure
+               time) — combine camera observations with log evidence. Never
+               cat whole api.log / serial.log. Error kinds and deck layouts
+               vary every run — derive them from the current files, do not
+               assume a prior incident.
+            2. Action — UI: when you must tap, confirm, retry, navigate, or
+               otherwise change the on-device UI, open `playwright-cli` and
+               follow that skill. Do not perform UI actions from memory or
+               from the log skill alone. Use `opentrons-odd` only as needed
+               for ODD screen-map / conventions after playwright-cli is in use.
+            3. Action — protocol: when diagnosis shows the fix is editing a
+               protocol (deck layout, tips, liquid handling, modules, etc.),
+               open Flex skills via `skill-context` — start with
+               `opentrons-flex-protocol-authoring`, then only the nested
+               skills under `.agents/opentrons-flex-skills/` that match the
+               fault. Do not invent Protocol API changes from memory.
             """
         ),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),

@@ -6,6 +6,8 @@ description: >
   MUST OPEN first on every turn that needs skill context — before Flex, ODD,
   Playwright, or any other skill. Nested Flex skills are not in the top-level
   skill index; discover them from this catalog or with the commands below.
+  Routes robot failures to robot-log-triage (logs + error.jpg), UI recovery to
+  playwright-cli, and protocol/deck fixes to opentrons-flex-skills.
   SKIP never when skills may apply.
 ---
 
@@ -74,7 +76,7 @@ prefer those docs + API lookup tools over memorizing identifiers from skill bodi
 
 | Skill | Path | Use when |
 |---|---|---|
-| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` (or unzipped logs) — find error kind/code without dumping multi-MB files. Diagnosis only. |
+| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` **and** `error.jpg` (onboard deck still) — find error kind/code and physical evidence without dumping multi-MB files. Diagnosis only for UI taps; hand off to Flex skills when the fix is a protocol/deck change. |
 
 ### Actions on the robot UI / browser
 
@@ -141,7 +143,7 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 |---|---|---|
 | Write / edit a Flex `.py` protocol | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
 | Place modules or resolve slot errors | `flex-deck-conventions` | module skill for the hardware involved |
-| Diagnose robot run / screen error from logs | `robot-log-triage` | then `playwright-cli` to perform recovery / UI fix |
+| Diagnose robot run / screen error from logs + `error.jpg` | `robot-log-triage` | then `playwright-cli` for UI recovery; and/or Flex authoring if the fix is a protocol/deck change |
 | Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 
@@ -153,4 +155,6 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 - Loading a whole `references/` directory when one file is named in the skill body.
 - Using `cat` on large `SKILL.md` files when `head` / `rg -C` would answer the question.
 - Dumping whole `api.log` / `serial.log` into context — use `robot-log-triage` instead.
+- Skipping `error.jpg` during triage when the file is present.
 - Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
+- Editing a protocol from triage findings without opening `opentrons-flex-protocol-authoring`.

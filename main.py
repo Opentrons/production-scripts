@@ -30,6 +30,20 @@ async def error_agent():
     with zipfile.ZipFile(zip_path) as zf:
         zf.extractall(latest)
 
+    headers = {"opentrons-version": "*"}
+    base = f"http://{test.ROBOT_IP}:31950"
+    run_id = requests.get(
+        f"{base}/runs", headers=headers, params={"pageLength": 1}, timeout=10
+    ).json()["data"][0]["id"]
+    image_id = requests.get(
+        f"{base}/dataFiles/{run_id}/images", headers=headers, timeout=10
+    ).json()["data"][0]["id"]
+    image = requests.get(
+        f"{base}/dataFiles/{image_id}/download", headers=headers, timeout=30
+    )
+    image.raise_for_status()
+    (HOST_REPO_DIR / "error.jpg").write_bytes(image.content)
+
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()

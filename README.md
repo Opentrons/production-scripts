@@ -16,14 +16,18 @@ logs, diagnose the failure, and perform recovery directly on the touchscreen.
 3. **Collect logs** (`robot_logs.py`) — on error, pulls `api.log`,
    `server.log`, `serial.log`, `touchscreen.log`, the weston journal (SSH),
    the ODD console (CDP), calibration/instrument/module data, `VERSION.json`,
-   and the latest run log, then zips them into `agent/logs/latest/`.
+   and the latest run log, then zips them into `agent/logs/latest/`. The
+   harness also downloads the onboard error-recovery camera still as
+   `agent/error.jpg` when available.
 4. **Diagnose and recover** (`main.py` + `agent_setup.py`) — starts a local
    sandbox (via the OpenAI Agents SDK), attaches Playwright to the same robot
    over CDP inside the sandbox, and runs an "Error agent" that:
-   - triages the collected logs to find the error kind/code and evidence,
-     without dumping multi-MB log files into context, then
+   - triages the collected logs **and** `error.jpg` to find the error
+     kind/code, physical deck evidence, and supporting lines, without dumping
+     multi-MB log files into context, then
    - performs the necessary taps/confirms/retries on the ODD to recover the
-     run, using a library of skills (below) for both steps.
+     run (and opens Flex protocol skills when the fix is a protocol/deck
+     change), using a library of skills (below) for both steps.
 
 ```
 test.py  ──runs protocol──▶  Flex ODD (CDP)
@@ -60,15 +64,18 @@ through a single entry point:
 
 - **`skill-context`** — first-layer router; always opened first to decide
   which other skills apply.
-- **`robot-log-triage`** — diagnosis only: locate the failing command, error
-  kind/code, and timestamp from a log bundle without loading full logs.
+- **`robot-log-triage`** — diagnosis only for UI taps: locate the failing
+  command, error kind/code, timestamp, and physical evidence from the log
+  bundle plus `error.jpg` without loading full logs. Hands off to Flex
+  skills when remediation is a protocol/deck change.
 - **`playwright-cli`** — required for any on-screen action (tap, confirm,
   navigate, retry).
 - **`opentrons-odd`** — ODD screen-map and tap conventions, used alongside
   `playwright-cli` when driving the touchscreen.
 - **`opentrons-flex-skills/`** — a nested catalog of skills for *authoring*
   Flex Python Protocol API protocols (deck conventions, liquid handling, tip
-  management, modules, gripper moves, simulation/analysis gate).
+  management, modules, gripper moves, simulation/analysis gate). Open when
+  triage concludes the fix is a protocol edit.
 
 `agent/.agents/` is the sandbox-mounted copy of `agent/skills/` produced when
 the agent runs; treat `agent/skills/` as the source of truth when editing
