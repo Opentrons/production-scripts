@@ -3,7 +3,7 @@ from pathlib import Path
 
 from agents import Runner
 from agents.run import RunConfig
-from agents.sandbox import Manifest, SandboxRunConfig
+from agents.sandbox import SandboxRunConfig
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 from openai.types.responses import ResponseTextDeltaEvent
 import logging
@@ -26,12 +26,12 @@ async def error_agent():
         shutil.rmtree(latest)
     latest.mkdir(parents=True)
 
-    zip_path = Path(robot_logs.get_logs(latest, test.CDP_URL))
-    with zipfile.Zipfile(zip_path) as zf:
-        zf.extract(latest)
+    zip_path = Path(robot_logs.get_logs(latest, test.ROBOT_IP))
+    with zipfile.ZipFile(zip_path) as zf:
+        zf.extractall(latest)
 
     client = UnixLocalSandboxClient()
-    session = await client.create(manifest=Manifest(root=str(HOST_REPO_DIR)))
+    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
     await session.exec("playwright-cli", "attach", f"--cdp={test.CDP_URL}")
 
@@ -42,6 +42,7 @@ async def error_agent():
             sandbox=SandboxRunConfig(session=session),
             workflow_name="Error analysis",
         ),
+        max_turns=30
     )
     async for event in result.stream_events():
         if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
@@ -50,18 +51,19 @@ async def error_agent():
 
 async def main():
     async with test.connect() as page:
-        while True:
-            await test.start(page)
-            if await test.wait_for_run_outcome(page) == "error":
-                print("Error found")
-                await error_agent()
-            await test.reset(page)
+        # while True:
+        #     await test.start(page)
+        #     if await test.wait_for_run_outcome(page) == "error":
+        #         print("Error found")
+        #         await error_agent()
+        #     await test.reset(page)
 
-            await test.reverse(page)
-            if await test.wait_for_run_outcome(page) == "error":
-                print("Error found")
-                await error_agent()
-            await test.reset(page)
+        #     await test.reverse(page)
+        #     if await test.wait_for_run_outcome(page) == "error":
+        #         print("Error found")
+        #         await error_agent()
+        #     await test.reset(page)
+        await error_agent()
 
 
 if __name__ == "__main__":

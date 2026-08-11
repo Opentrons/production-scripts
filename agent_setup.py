@@ -1,15 +1,32 @@
-import asyncio
 from pathlib import Path
 
-from agents import Runner
-from agents.run import RunConfig
-from agents.sandbox import Manifest, SandboxAgent, SandboxRunConfig
+from agents.sandbox import Manifest, SandboxAgent
 from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import LocalDir
-from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
+from agents.sandbox.manifest import Environment
 
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
+
+
+def sandbox_manifest(host_repo_dir: Path) -> Manifest:
+    """Manifest with temp dirs under the workspace (seatbelt blocks /var/folders)."""
+    tmp = host_repo_dir / ".tmp"
+    daemon = tmp / "pw-daemon"
+    tmp.mkdir(parents=True, exist_ok=True)
+    daemon.mkdir(parents=True, exist_ok=True)
+    return Manifest(
+        root=str(host_repo_dir),
+        environment=Environment(
+            value={
+                "TMPDIR": str(tmp),
+                "TMP": str(tmp),
+                "TEMP": str(tmp),
+                "PWTEST_DAEMON_SESSION_DIR": str(daemon),
+            }
+        ),
+    )
+
 
 
 def build_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
@@ -39,9 +56,7 @@ def build_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> Sandb
                screen-map / conventions after playwright-cli is in use.
             """
         ),
-        default_manifest=Manifest(
-            root=str(HOST_REPO_DIR),
-        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
         capabilities=[
             Filesystem(),
             Shell(),

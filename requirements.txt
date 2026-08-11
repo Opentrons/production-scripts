@@ -1,3 +1,5 @@
 openai-agents
 python-dotenv
-sqlite3
+playwright
+requests
+websocket-client

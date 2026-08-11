@@ -2,7 +2,8 @@ from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright
 
-CDP_URL = "http://10.14.19.113:9223"
+ROBOT_IP = "10.14.19.113"
+CDP_URL = f"http://{ROBOT_IP}:9223"
 START_PROTOCOL = "ABR14 fill column A1"
 REVERSE_PROTOCOL = "ABR14 empty column A1"
 
@@ -56,7 +57,7 @@ async def start(page):
 
 
 async def error(page):
-    return await page.get_by_text("Error", exact=True).is_visible()
+    return await page.get_by_text("Launch recovery mode", exact=True).is_visible()
 
 
 async def reset(page):
@@ -66,7 +67,7 @@ async def reset(page):
 
 async def wait_for_run_outcome(page, timeout=600_000) -> str:
     completed = page.get_by_text("Run completed", exact=True)
-    errored = page.get_by_text("Error", exact=True)
+    errored = page.get_by_text("Launch recovery mode", exact=True)
     await completed.or_(errored).first.wait_for(state="visible", timeout=timeout)
     if await error(page):
         return "error"
