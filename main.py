@@ -20,7 +20,7 @@ HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
-async def error_agent():
+async def get_logs():
     latest = LOGS_DIR / "latest"
     if latest.exists():
         shutil.rmtree(latest)
@@ -30,6 +30,7 @@ async def error_agent():
     with zipfile.ZipFile(zip_path) as zf:
         zf.extractall(latest)
 
+def get_image():
     headers = {"opentrons-version": "*"}
     base = f"http://{test.ROBOT_IP}:31950"
     run_id = requests.get(
@@ -43,6 +44,11 @@ async def error_agent():
     )
     image.raise_for_status()
     (HOST_REPO_DIR / "error.jpg").write_bytes(image.content)
+    return image.content
+
+async def error_agent():
+    await get_logs()
+    get_image()
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
