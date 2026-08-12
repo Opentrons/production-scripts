@@ -6,8 +6,7 @@ from agents.run import RunConfig
 from agents.sandbox import SandboxRunConfig
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 from openai.types.responses import ResponseTextDeltaEvent
-import logging
-import datetime, requests, os, shutil
+import requests, shutil
 
 import agent_setup
 import test
@@ -19,6 +18,8 @@ HOST_REPO_DIR = EXAMPLE_DIR / "agent"
 HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
+MODEL = "openai.gpt-5.6-terra"
+ERROR_AGENT_MAX_TURNS = 50
 
 async def get_logs():
     latest = LOGS_DIR / "latest"
@@ -57,20 +58,42 @@ async def error_agent():
     # await session.exec("playwright-cli", "attach", f"--cdp={test.CDP_URL}")
 
     result = Runner.run_streamed(
-        agent_setup.build_error_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
+        agent_setup.build_error_agent(MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
         "Diagnose the root cause of this robot failure using logs/latest, "
         "error.jpg, and the manually provided protocol source (prefer "
-        ".py file in root). Do not perform on-device UI actions. Report the root "
-        "cause and recommended fix.",
+        ".py file in root). Do not perform on-device UI actions. Keep humans "
+        "out of the recovery loop: if a protocol edit or rearrange/repair "
+        "protocol can fix the failure (including deck mismatches vs the "
+        "camera), you must call the protocol_agent tool — do not only "
+        "announce a handoff or ask a human to reseat labware. Report the "
+        "root cause and recommended fix.",
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
             workflow_name="Error analysis",
         ),
-        max_turns=30
+        max_turns=ERROR_AGENT_MAX_TURNS,
     )
     async for event in result.stream_events():
-        if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
+        if event.type == "raw_response_event" and isinstance(
+            event.data, ResponseTextDeltaEvent
+        ):
             print(event.data.delta, end="", flush=True)
+        elif event.type == "agent_updated_stream_event":
+            print(f"\n[agent] {event.new_agent.name}", flush=True)
+        elif event.type == "run_item_stream_event":
+            if event.name == "tool_called":
+                raw = getattr(event.item, "raw_item", None)
+                tool_name = getattr(raw, "name", None) or type(event.item).__name__
+                print(f"\n[tool_called] {tool_name}", flush=True)
+            elif event.name == "tool_output":
+                raw = getattr(event.item, "raw_item", None)
+                tool_name = getattr(raw, "name", None) or "tool"
+                output = getattr(event.item, "output", None)
+                preview = str(output)
+                if len(preview) > 500:
+                    preview = preview[:500] + "…"
+                print(f"\n[tool_output] {tool_name}: {preview}", flush=True)
+    print(flush=True)
 
 async def main():
     # async with test.connect() as page:

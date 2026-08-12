@@ -15,7 +15,7 @@ requirements = {
 
 
 SLOTS = {
-    "PARTIAL_TIP_RACK_1000": ["C2", "B3"],
+    "PARTIAL_TIP_RACK_1000": ["A1", "B3"],
     "SRC_RESERVOIR": "B1",
     "LABWARE": ["D2"],
 }
