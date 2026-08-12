@@ -42,48 +42,60 @@ rather than inventing labware under the head.
 ## Checklist (always re-derive from *this* image)
 
 Work top-to-bottom; write 3–6 concrete observations, not a prose tour.
+**Inventory first** — describe what you see before folding in the log’s error
+kind or the protocol’s expected slots.
 
 1. **Gantry pose**
    - Over which column / approximate slot is the head?
    - Hovering above labware, pressed into it, or clear of the deck?
    - Tilted / skewed vs square to the deck (possible crash or stall)?
-2. **Failed-command locus**
-   - Does the head sit over the same slot/labware the failed `commandType` /
-     params imply (e.g. tip pickup, aspirate, moveLabware)?
-   - Match or mismatch is itself evidence.
-3. **Labware presence & seating**
-   - Expected items present / missing / wrong slot?
-   - Racks or plates visibly lifted, rotated, or not fully seated?
-4. **Tips & consumables**
-   - Tips missing from a pickup region, loose tips on deck, partial racks?
-5. **Obstructions / debris**
+2. **Deck inventory (independent)**
+   - Which slots look occupied vs empty? What kind of item in each
+     (tip rack, reservoir, plate, module, unknown)?
+   - Prefer approximate position when labels are unclear (“column 2, near
+     back”) over inventing a precise slot ID you cannot justify.
+3. **Failed-command locus**
+   - Does the head sit over the same region the failed `commandType` /
+     params imply?
+   - Match or mismatch is itself evidence — do not assume match.
+4. **Labware presence & seating**
+   - Items lifted, rotated, not fully seated, or unexpected extras?
+5. **Tips & consumables**
+   - Tips missing from a region, loose tips on deck, partial racks — only
+     after the slot/item inventory above.
+6. **Obstructions / debris**
    - Dropped tips, shifted lids, unexpected objects in the motion path?
-6. **Modules / fixtures (if visible)**
+7. **Modules / fixtures (if visible)**
    - Thermocycler lid state, heater-shaker latch, waste chute occupancy —
      only if relevant to the logged error.
 
 Do **not** invent slot IDs you cannot see. Prefer “middle of column 2, near
 front” over guessing `C2` when labels are unclear; refine with deck diagram in
-the image or with `flex-deck-conventions` only when proposing a protocol edit.
+the image or with `flex-deck-conventions` when the reconciliation needs a
+precise ID. Mark occluded slots **unknown**, not empty-by-assumption.
 
-## Correlate with logs (required)
+## Correlate with logs + protocol (required)
 
 Image alone is ambiguous; logs alone miss physical seating; protocol alone
 misses what actually happened. Always pair all three when present — see also
-[protocol.md](protocol.md).
+[protocol.md](protocol.md) and the **expected vs observed** gate in `SKILL.md`.
 
-| Log / protocol signal | Ask of the image |
+Reasoning order:
+
+1. Build the independent deck inventory (above).
+2. Compare to protocol **intended** loads and run_log **claimed** locations.
+3. Only then ask whether the logged error kind is a setup contradiction’s
+   symptom or a surviving hardware/consumable explanation.
+
+| Signal | Ask of the image |
 |---|---|
-| Tip / pickup failure | Head over a tip rack? Tips present in the target area? Rack seated? |
-| Collision / stall / overpressure | Head buried or skewed into labware? Path blocked? |
-| Wrong labware / missing labware | Slot empty or unexpected vessel where protocol expected another? |
-| Gripper / moveLabware fault | Labware mid-move, unlatched module, chute blocked? |
-| Module fault | Module visible state consistent with the firmware/UI kind? |
-| Protocol `load_*` slots | Does visible labware match declared loads for those slots? |
+| Protocol / run_log loads | For each relevant slot: occupied as intended, empty, different item, or unknown? |
+| Failed command locus | Head / labware consistent with where software says it acted? |
+| Any engine/UI error kind | Does the physical map support that kind, or only a downstream symptom of mismatch? |
+| Occlusion / bad angle | What can you *not* assert? |
 
-If the image **contradicts** the run log (e.g. tip rack empty but logs show a
-later aspirate), prefer physical state + engine traceback over a single UI
-string, and call out the contradiction.
+If the image **contradicts** intended or claimed state, that contradiction is
+a first-class finding — do not paper over it by narrating only the UI string.
 
 ## When the fix is a protocol change
 
@@ -101,8 +113,9 @@ unless explicitly asked.
 ## Anti-patterns
 
 - Skipping the image when `error.jpg` exists because logs “already named” the kind
+- Using the image only to illustrate the logged symptom (skipping an independent inventory)
 - Treating one sample photo’s labware layout as universal
-- Long scenic descriptions; keep observations tied to the failing command
+- Long scenic descriptions; keep observations tied to reconciliation + the failing command
 - Claiming a precise slot/well you cannot see under the gantry
 - Opening Flex authoring skills only to narrate the photo — open them when the
   **remediation** is a protocol/deck change

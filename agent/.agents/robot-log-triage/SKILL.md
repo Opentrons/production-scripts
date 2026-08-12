@@ -7,9 +7,10 @@ description: >
   evidence, and whether the protocol's intended deck/tips/liquids match reality
   — without loading multi-MB logs into context. Use for any robot run failure
   when analyzing logs/latest, error.jpg, and/or a provided protocol .py.
-  MUST OPEN for diagnosis. Primary goal is root cause + recommended fix.
-  Evaluate the protocol with opentrons-flex-skills via skill-context (do not
-  invent API rules). SKIP pure protocol authoring with no failure evidence.
+  MUST OPEN for diagnosis. Diagnose first, then hand off: open playwright-cli
+  for on-device UI recovery; evaluate/fix the protocol with
+  opentrons-flex-skills via skill-context (do not invent API rules).
+  SKIP pure protocol authoring with no failure evidence.
 ---
 
 # Robot Log Triage
@@ -35,10 +36,14 @@ same CWD (prefer `protocol.py`) — the harness does not fetch it yet.
 5. **Open `error.jpg` when present** ([references/error-image.md](references/error-image.md)).
 6. **Read `protocol.py` when present** ([references/protocol.md](references/protocol.md));
    use Flex skills to evaluate it — do not invent API/deck rules.
-7. Stop once you can state: **error kind/code**, **when**, **failing command**,
-   **camera**, **protocol findings**, **root cause**, **recommended fix**.
-8. **Root cause first.** Prefer a clear diagnosis over on-device UI actions.
-   Only open `playwright-cli` if the user/task explicitly requires ODD taps.
+7. **Reconcile before diagnosing.** When protocol and/or camera exist, complete
+   the expected-vs-observed check (workflow §5) before locking a root cause.
+   Log/UI error kinds are symptom candidates, not ground truth for physical setup.
+8. Stop once you can state: **error kind/code**, **when**, **failing command**,
+   **camera**, **protocol findings**, **reconciliation**, **root cause**,
+   **recommended fix**.
+9. **Diagnosis only for touchscreen.** To tap, confirm, retry, recover, or
+   navigate the ODD, open `playwright-cli`. Do not guess UI interactions here.
 
 ## Evidence set (priority order)
 
@@ -96,7 +101,8 @@ If `commands` is empty / status `idle`, fall through to odd_console / api.log.
 ### 3. View the error image (`error.jpg`)
 
 Read/open the image; apply [references/error-image.md](references/error-image.md).
-Short bullets only (gantry, labware, tips/obstructions, match to failed command).
+Inventory the deck **independently of the log narrative** first (what is where,
+gantry pose, seating, occlusions). Short bullets — not a scenic tour.
 
 ### 4. Read the protocol (manually provided)
 
@@ -109,9 +115,43 @@ procedural rules:
 
 1. `opentrons-flex-protocol-authoring` first
 2. Only nested skills the protocol actually uses
-3. Compare intended deck/tips/liquids with the camera and failed command
+3. Extract **intended** deck/instrument/tip/liquid state for later reconciliation
 
-### 5. UI-named error kind (`odd_console.log`)
+### 5. Expected vs observed (mandatory when protocol and/or camera exist)
+
+Do this **before** treating the logged error kind as the root cause. Keep it
+general — reason about agreement and contradiction, do not hunt a preset fault.
+
+Write a short three-column pass (bullets are enough):
+
+| Lens | Source | Ask |
+|---|---|---|
+| **Intended** | Protocol `.py` (and Flex skills if needed) | What should be loaded, where, with which instrument/tip strategy? |
+| **Claimed** | `run_log` / engine (load commands, failed command params) | What did software believe about location and the failing step? |
+| **Observed** | `error.jpg` (and only then deeper logs) | What is actually visible on the deck at failure? |
+
+Reasoning checks (answer each; mark **agree** / **disagree** / **unknown**):
+
+1. **Independence** — Did you inventory the camera without assuming the log’s
+   slot/labware story is physically true?
+2. **Software ≠ physical** — Treat engine `load_*` / command locations as
+   *claims*, not proof the item is seated there.
+3. **Slot / item map** — For each load or locus relevant to the failure: does
+   intended match claimed match observed? Note extras, empties, swaps, and
+   occlusions explicitly.
+4. **Command locus** — Is the gantry / visible labware consistent with where
+   the failed command says it acted?
+5. **Symptom vs setup** — If intended/claimed/observed disagree, prefer that
+   contradiction as the leading root-cause hypothesis. The UI/engine error kind
+   may only be the downstream symptom.
+6. **Survival test** — A consumable/hardware/protocol-authoring explanation is
+   allowed only after setup contradictions are ruled out, marked unknown
+   (occluded), or shown irrelevant to this failure.
+
+If protocol or camera is missing, say which lens is absent and continue with
+the remaining two — do not invent the missing one.
+
+### 6. UI-named error kind (`odd_console.log`)
 
 ```bash
 rg -N '^[^,]*,ERROR,' odd_console.log \
@@ -121,7 +161,7 @@ rg -N '^[^,]*,ERROR,' odd_console.log \
 rg -N 'error kind |ERROR_RECOVERY|Exception|Error:' odd_console.log | tail -40
 ```
 
-### 6. Protocol / engine truth (`api.log`)
+### 7. Protocol / engine truth (`api.log`)
 
 ```bash
 rg -n 'Exception raised by protocol|StatusBarState\.ERROR_RECOVERY|ProtocolCommandFailedError|ExceptionInProtocolError|error_code=ErrorCodeField\(value=' api.log \
@@ -131,45 +171,56 @@ rg -n 'Exception raised by protocol|StatusBarState\.ERROR_RECOVERY|ProtocolComma
 sed -n 'L-30,L+50p' api.log
 ```
 
-Reconcile exception type / protocol line / firmware code with image + protocol.
+Reconcile exception type / protocol line / firmware code with the §5 map —
+especially any disagree / unknown cells.
 
-### 7. Deep dive only if needed
+### 8. Deep dive only if needed
 
 - **Hardware at time T:** `rg -n 'Mon DD HH:MM' serial.log | head -40`
 - **HTTP faults:** `rg -n ' 422 | 500 ' server.log | tail -20`
 - **App echo:** `rg -n 'Sentry|error kind' touchscreen.log | tail -20`
 
-### 8. Root-cause report
+### 9. Root-cause report
 
 ```text
-Error kind / code: <from this run>
+Error kind / code: <from this run — symptom candidate>
 When: <timestamp>
 Failed command: <commandType + key params>
 Camera (error.jpg):
-  - <gantry / labware / tips — or "no image">
+  - <independent deck inventory — or "no image">
 Protocol (provided .py):
   - <intended slot/instrument/tip/liquid relevant to the failure>
   - <Flex-skill findings — or "no protocol source provided">
+Reconciliation (intended / claimed / observed):
+  - <each relevant load or locus: agree | disagree | unknown + one-line why>
+  - <symptom vs setup: does the error kind survive the map?>
 Evidence:
   - run_log: <…>
   - odd_console / touchscreen: <1 line>
   - api.log: <exception type + 1 line>
-Root cause: <one clear statement; note contradictions>
+Root cause: <one clear statement; setup contradictions outrank symptom labels>
 Recommended fix:
+  - <UI recovery via playwright-cli>, and/or
   - <setup / consumables / human recovery steps if applicable>
   - <protocol change via which Flex skill(s), if applicable>
 ```
 
-Stop mining once this template is filled. Do not open `playwright-cli` unless
-explicitly asked to act on the ODD.
+Stop mining once this template is filled **and** §5 is complete when those
+artifacts exist. For on-device taps/confirms/retries, open `playwright-cli`
+next — do not guess UI interactions here.
 
 ## Anti-patterns
 
 - `cat api.log`, `cat serial.log`, or pasting >100 log lines into the reply.
 - Skipping `error.jpg` or `protocol.py` when they exist.
+- Skipping expected-vs-observed reconciliation because the log “already named”
+  an error kind.
+- Equating software load/command locations with physical deck state.
+- Reading the camera only to illustrate the logged symptom (instead of an
+  independent inventory that can contradict it).
 - Treating every `... stop_requested` firmware message as the root failure.
 - Reading `serial.log` before you have a timestamp from api/odd/run_log.
 - Special-casing one historical error kind, photo, or protocol layout.
 - Inventing Protocol API / deck rules instead of opening Flex skills.
-- Driving the touchscreen when the task is root-cause diagnosis only.
+- Performing touchscreen actions without opening `playwright-cli`.
 - Opening every Flex skill; open only those the protocol uses.

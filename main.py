@@ -53,15 +53,14 @@ async def error_agent():
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
-    # UI recovery paused — agent focuses on root-cause diagnosis for now.
-    # await session.exec("playwright-cli", "attach", f"--cdp={test.CDP_URL}")
+    await session.exec("playwright-cli", "attach", f"--cdp={test.CDP_URL}")
 
     result = Runner.run_streamed(
         agent_setup.build_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
-        "Diagnose the root cause of this robot failure using logs/latest, "
-        "error.jpg, and the manually provided protocol source (prefer "
-        ".py file in root). Do not perform on-device UI actions. Report the root "
-        "cause and recommended fix.",
+        "Analyze the error on screen and perform the necessary actions to fix it. "
+        "Use logs/latest, error.jpg, and the manually provided protocol source "
+        "(prefer .py in root) to diagnose, then recover via playwright-cli / "
+        "protocol edits as needed.",
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
             workflow_name="Error analysis",
@@ -72,22 +71,17 @@ async def error_agent():
         if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
             print(event.data.delta, end="", flush=True)
 
-
 async def main():
-    # Root-cause mode: no ODD/CDP session required (logs + image + protocol).
-    # Full drive loop (needs test.connect()) when re-enabling UI recovery:
-    # async with test.connect() as page:
-    #     while True:
-    #         await test.start(page)
-    #         if await test.wait_for_run_outcome(page) == "error":
-    #             await error_agent()
-    #         await test.reset(page)
-    #         await test.reverse(page)
-    #         if await test.wait_for_run_outcome(page) == "error":
-    #             await error_agent()
-    #         await test.reset(page)
-    await error_agent()
-
+    async with test.connect() as page:
+        while True:
+            await test.start(page)
+            if await test.wait_for_run_outcome(page) == "error":
+                await error_agent()
+            await test.reset(page)
+            await test.reverse(page)
+            if await test.wait_for_run_outcome(page) == "error":
+                await error_agent()
+            await test.reset(page)
 
 if __name__ == "__main__":
     asyncio.run(main())

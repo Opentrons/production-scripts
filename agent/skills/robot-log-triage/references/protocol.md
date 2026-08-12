@@ -51,14 +51,19 @@ camera, the failed command params, or Flex skill rules.
 
 ## Correlate with logs + camera (required)
 
+Feed the protocol’s **intended** state into the expected-vs-observed gate in
+`SKILL.md` (alongside run_log **claimed** and camera **observed**).
+
 | Evidence | Ask of the protocol |
 |---|---|
 | Failed `commandType` + params in `run_log` | Is that command what the source should be doing at that step (slot, well, pipette, tip)? |
 | `error.jpg` deck still | Does visible labware match declared loads/slots? Gantry over the labware the source targets? |
-| Engine / UI error kind | Is the kind consistent with the operation the source is performing there? |
+| Engine / UI error kind | Is the kind consistent with the operation — or only a symptom of intended/observed mismatch? |
 
 Agreements strengthen the root cause; contradictions are themselves findings
-(wrong file provided, mid-run moves, physical setup drift, etc.).
+(wrong file provided, mid-run moves, physical setup drift, etc.). Do **not**
+treat run_log load locations as confirmation that the deck matches the
+protocol — only the camera (or explicit unknown/occlusion) can do that.
 
 ## When to open Flex skills
 
@@ -76,6 +81,7 @@ Use skill rules as the yardstick; do not invent API constraints from memory.
 
 - Skipping the provided protocol source when it exists
 - Assuming one sample protocol's deck or tip pattern applies to the next failure
+- Declaring “protocol matches the deck” without an intended/claimed/observed pass
 - Long rewrites of the whole file when only the failing step matters
 - Opening every Flex skill "just in case"
 - Inventing that the harness downloaded the protocol when it was placed manually

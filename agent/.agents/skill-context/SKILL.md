@@ -7,8 +7,8 @@ description: >
   Playwright, or any other skill. Nested Flex skills are not in the top-level
   skill index; discover them from this catalog or with the commands below.
   Routes robot failures to robot-log-triage (logs + error.jpg + protocol.py),
-  protocol evaluation/edits to opentrons-flex-skills, and UI recovery to
-  playwright-cli only when on-device taps are explicitly required.
+  UI recovery to playwright-cli, and protocol/deck fixes to
+  opentrons-flex-skills.
   SKIP never when skills may apply.
 ---
 
@@ -28,7 +28,7 @@ frontmatter + targeted `grep` over reading every `SKILL.md` end-to-end.
 ## Workflow
 
 1. **Start here** — you already opened `skill-context`; do not open peers yet.
-2. **Classify the task** (Flex protocol write, robot failure root-cause, ODD
+2. **Classify the task** (Flex protocol write, robot failure / recovery, ODD
    touchscreen, browser/Playwright, other).
 3. **Match a skill** from the catalog below (or discover with the commands).
 4. **Confirm with frontmatter** — read only the YAML `description` (`OPEN` / `SKIP` / `MUST OPEN`).
@@ -74,17 +74,17 @@ opentrons-flex-skills/<skill-name>/SKILL.md
 Flex skills often point at `/workspace/knowledge/python-api/` for signatures;
 prefer those docs + API lookup tools over memorizing identifiers from skill bodies.
 
-### Robot failure / root-cause analysis
+### Robot failure / recovery
 
 | Skill | Path | Use when |
 |---|---|---|
-| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run failure from `logs/latest` + `error.jpg` + `protocol.py` — root cause without dumping multi-MB logs. Then open Flex skills to evaluate the protocol. |
+| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` + `error.jpg` + `protocol.py` — find error kind/code and physical evidence without dumping multi-MB files. Diagnosis only for UI taps; hand off to Flex skills when the fix is a protocol/deck change. |
 
 ### Actions on the robot UI / browser
 
 | Skill | Path | Use when |
 |---|---|---|
-| `playwright-cli` | `.agents/playwright-cli/SKILL.md` | **Only when** the task explicitly requires UI action (tap, confirm, navigate, recovery). Not the default after triage in root-cause mode. |
+| `playwright-cli` | `.agents/playwright-cli/SKILL.md` | **MUST OPEN** for any UI action (snapshot, click, type, navigate, confirm recovery). Required after log triage when the fix is on-screen. |
 | `opentrons-odd` | `.agents/opentrons-odd/SKILL.md` | ODD screen map / tap conventions — open **after** `playwright-cli` when driving the touchscreen |
 
 ## Efficient discovery commands
@@ -145,8 +145,8 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 |---|---|---|
 | Write / edit a Flex `.py` protocol | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
 | Place modules or resolve slot errors | `flex-deck-conventions` | module skill for the hardware involved |
-| Diagnose robot failure (logs + `error.jpg` + `protocol.py`) | `robot-log-triage` | then Flex authoring (+ nested skills the protocol uses) to evaluate/fix the protocol |
-| Perform on-device UI action (explicitly requested) | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
+| Diagnose robot run / screen error from logs + `error.jpg` + `protocol.py` | `robot-log-triage` | then `playwright-cli` for UI recovery; and/or Flex authoring if the fix is a protocol/deck change |
+| Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 
 ## Anti-patterns
@@ -158,5 +158,5 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 - Using `cat` on large `SKILL.md` files when `head` / `rg -C` would answer the question.
 - Dumping whole `api.log` / `serial.log` into context — use `robot-log-triage` instead.
 - Skipping `error.jpg` or `protocol.py` during triage when present.
-- Opening `playwright-cli` during root-cause diagnosis when no UI action was requested.
+- Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
 - Evaluating a failing protocol without opening `opentrons-flex-protocol-authoring`.

@@ -24,26 +24,30 @@ python3 robot-log-triage/scripts/summarize_logs.py /tmp/robot-logs-sample
 1. **Inventory** — note which files exist and sizes; never open the largest first.
    Check for `error.jpg` and a manually provided protocol (prefer `protocol.py`).
 2. **Summarizer** — read kind tallies + a few sample hits; ignore repetition.
+   Treat kinds as **symptom candidates**, not the diagnosis.
 3. **`run_log.json`** — if failed commands/errors exist, that is primary; if
-   idle/empty, do not invent a failure from it.
-4. **`error.jpg`** — open the still; short physical checklist. See
+   idle/empty, do not invent a failure from it. Record **claimed** locations.
+4. **`error.jpg`** — open the still; independent deck inventory first. See
    `references/error-image.md`. Layouts differ every run.
-5. **Protocol `.py`** — read the provided source; evaluate with Flex skills.
-   See `references/protocol.md`. Contents differ every run.
-6. **`odd_console` / `touchscreen`** — unique `error kind …` (or equivalent) values.
-7. **`api.log`** — filter out `stop_requested`; expand **one** window; reconcile
-   with image + protocol.
-8. **`serial.log`** — only with a timestamp from step 7, and only if firmware
+5. **Protocol `.py`** — read the provided source; extract **intended** state;
+   evaluate with Flex skills. See `references/protocol.md`.
+6. **Expected vs observed** — mandatory intended / claimed / observed pass
+   (see `SKILL.md` §5) before locking root cause.
+7. **`odd_console` / `touchscreen`** — unique `error kind …` (or equivalent) values.
+8. **`api.log`** — filter out `stop_requested`; expand **one** window; reconcile
+   with the §5 map.
+9. **`serial.log`** — only with a timestamp from step 8, and only if firmware
    detail is still missing.
-9. **Root cause** — fill the diagnosis template from `SKILL.md`. Prefer a clear
-   fix recommendation over UI automation unless taps were requested.
+10. **Root cause** — fill the diagnosis template from `SKILL.md`. Setup
+    contradictions outrank symptom labels. Then hand off: `playwright-cli`
+    for on-screen recovery, and/or Flex skills for protocol edits.
 
 ## What “good” looks like
 
 A good pass ends with root cause (kind/code, time, camera, protocol findings,
-2–3 log evidence lines) and a concrete recommended fix. Use
+**reconciliation**, 2–3 log evidence lines) and a concrete recommended fix. Use
 `opentrons-flex-skills` when evaluating or changing the protocol. Open
-`playwright-cli` only if on-device action was explicitly requested.
+`playwright-cli` when the fix requires on-device taps/confirms/retries.
 
 ## What not to do (on any bundle)
 
@@ -51,5 +55,7 @@ A good pass ends with root cause (kind/code, time, camera, protocol findings,
 - Full-read `serial.log` looking for the word “error”
 - Assume the sample’s error kind, deck photo, or protocol layout will recur
 - Skip `error.jpg` or `protocol.py` when present
-- Drive the touchscreen during root-cause-only work
+- Skip expected-vs-observed because the log already named an error kind
+- Equate software load locations with physical deck state
+- Drive the touchscreen without opening `playwright-cli`
 - Edit or judge a protocol from memory instead of Flex authoring skills
