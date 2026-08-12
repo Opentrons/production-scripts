@@ -1,16 +1,33 @@
 from pathlib import Path
 from typing import Any
 
+from agents import function_tool
 from agents.sandbox import Manifest, SandboxAgent
 from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 from openai.types.responses import ResponseTextDeltaEvent
 
+from analysis import analysis as run_protocol_analysis
+
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 PROTOCOL_AGENT_TOOL = "protocol_agent"
 PROTOCOL_AGENT_MAX_TURNS = 30
+ANALYSIS_TOOL = "analysis"
+
+
+@function_tool(
+    name_override=ANALYSIS_TOOL,
+    description_override=(
+        "Analyze a protocol .py via the Protocol Analysis API. Pass the "
+        "sandbox-relative path. Returns 'ok' or 'not-ok'. On 'ok', done. On "
+        "'not-ok', open opentrons_analysis.json with efficient queries, repair, "
+        "and re-call. MUST be called after every create/modify."
+    ),
+)
+async def analysis(file_path: str) -> str:
+    return await run_protocol_analysis(file_path)
 
 
 def sandbox_manifest(host_repo_dir: Path) -> Manifest:
@@ -196,12 +213,20 @@ def build_protocol_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path)
                a minimal patch over a full rewrite; write a rearrange protocol
                when that is the cleanest no-human fix. Do not invent Protocol
                API changes from memory.
-            3. Open `flex-protocol-simulation` last if you need the
-               analysis/repair contract after a draft exists.
-            4. Return the edited (or new) protocol path and a short change
-               summary. Do not claim host analysis verification unless the
-               pipeline reported `result == "ok"`.
-            5. Do **not** attach to CDP, open playwright-cli, or tap the ODD.
+            3. Open `flex-protocol-simulation` for the analysis/repair contract
+               after a draft exists.
+            4. **Analysis gate (mandatory):** After every protocol create or
+               modify, you **MUST** call the function tool named `analysis`
+               with the path of the protocol you just wrote.
+               - If it returns `ok` — verified; do not open analysis files.
+               - If it returns `not-ok` — query `opentrons_analysis.json`
+                 with efficient commands (do not cat the whole file), repair,
+                 and re-call `analysis` until `ok`.
+               Saying you analyzed is not enough; you must invoke the tool.
+            5. Return the edited (or new) protocol path, a short change
+               summary, and the latest `analysis` return. Only claim
+               verification when the tool returned `ok`.
+            6. Do **not** attach to CDP, open playwright-cli, or tap the ODD.
 
             ## Playwright / UI recovery (commented out)
             # Action — UI: when you must tap, confirm, retry, navigate, or
@@ -211,6 +236,7 @@ def build_protocol_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path)
             """
         ),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[analysis],
         capabilities=[
             Filesystem(),
             Shell(),

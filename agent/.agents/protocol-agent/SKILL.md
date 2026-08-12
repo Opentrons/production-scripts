@@ -103,23 +103,29 @@ modify** the protocol so recovery continues without a human reseating the deck
    - **MUST OPEN** `opentrons-flex-protocol-authoring` first
    - Then only nested skills under `.agents/opentrons-flex-skills/` that match
      the required change (deck, tips, liquid handling, modules, moves, …)
-   - Open `flex-protocol-simulation` **last** if you produce a draft and need
-     the analysis/repair contract
+   - Open `flex-protocol-simulation` **last** for the analysis/repair contract
 4. Apply a **minimal** patch that fixes the stated root cause, or author a
    rearrange/repair protocol when matching the observed deck / moving labware
    is cleaner. Do not invent Protocol API rules from memory — follow the Flex
    skills.
-5. Do **not** attach to CDP, open `playwright-cli`, or tap the ODD.
-6. Return:
+5. **Analysis gate (mandatory):** After every create or modify, **invoke the
+   function tool named `analysis`** with the protocol path.
+   - If it returns `ok` — verified; do not open analysis files.
+   - If it returns `not-ok` — query `opentrons_analysis.json` with efficient
+     commands (do not cat the whole file), repair, re-call `analysis`.
+   Narrating analysis without calling the tool is not allowed.
+6. Do **not** attach to CDP, open `playwright-cli`, or tap the ODD.
+7. Return:
    - path of the edited (or new) protocol file
    - short summary of what changed and why
-   - any residual risks / unverified status (analysis is host-owned)
+   - latest `analysis` return (`ok` / `not-ok`)
 
 ### Anti-patterns (Protocol agent)
 
 - Rewriting the whole protocol when a local edit suffices
 - Opening every Flex skill "just in case"
-- Claiming the protocol is verified without a host analysis `result == "ok"`
+- Finishing without calling `analysis` after a protocol create/modify
+- Claiming the protocol is verified without `opentrons_result == "ok"`
 - Driving the ODD or re-running full log triage unless the brief is missing critical file paths
 - Leaving an automatable deck mismatch for a human to fix by hand
 

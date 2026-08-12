@@ -9,3 +9,7 @@ agent/.playwright-cli
 agent/.config/
 agent/error.jpg
 agent/protocol.py
+agent/.agents/
+agent/job_summary.json
+agent/opentrons_analysis.json
+agent/protocol
