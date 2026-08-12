@@ -67,13 +67,18 @@ protocol — only the camera (or explicit unknown/occlusion) can do that.
 
 ## When to open Flex skills
 
-**Open them to evaluate or propose changes to this protocol** — not to narrate
-the photo. Via `skill-context`:
+**Open them to evaluate this protocol for diagnosis** — not to narrate the
+photo, and not to apply the write yourself when you are the Error agent. Via
+`skill-context`:
 
 1. `opentrons-flex-protocol-authoring` first
 2. Only nested skills the protocol actually uses (`flex-deck-conventions`,
    `flex-tip-management`, `flex-liquid-handling`, module / move skills, …)
-3. `flex-protocol-simulation` only if you produce an edited draft
+3. If diagnosis says the protocol must change → open `protocol-agent` and call
+   the **Protocol agent** tool (that agent uses Flex skills to write/patch).
+   Do not edit the `.py` as Error agent.
+4. `flex-protocol-simulation` only when producing an edited draft (Protocol
+   agent)
 
 Use skill rules as the yardstick; do not invent API constraints from memory.
 

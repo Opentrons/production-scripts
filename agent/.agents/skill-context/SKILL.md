@@ -7,7 +7,8 @@ description: >
   Playwright, or any other skill. Nested Flex skills are not in the top-level
   skill index; discover them from this catalog or with the commands below.
   Routes robot failures to robot-log-triage (logs + error.jpg + protocol.py),
-  UI recovery to playwright-cli, and protocol/deck fixes to
+  UI recovery to playwright-cli, protocol *writes/patches* to the Protocol
+  agent tool via protocol-agent, and Flex technique detail to
   opentrons-flex-skills.
   SKIP never when skills may apply.
 ---
@@ -78,7 +79,8 @@ prefer those docs + API lookup tools over memorizing identifiers from skill bodi
 
 | Skill | Path | Use when |
 |---|---|---|
-| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` + `error.jpg` + `protocol.py` — find error kind/code and physical evidence without dumping multi-MB files. Diagnosis only for UI taps; hand off to Flex skills when the fix is a protocol/deck change. |
+| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` + `error.jpg` + `protocol.py` — find error kind/code and physical evidence without dumping multi-MB files. Diagnosis only for UI taps; for protocol *writes*, open `protocol-agent` and call the Protocol agent tool (do not patch `.py` yourself). |
+| `protocol-agent` | `.agents/protocol-agent/SKILL.md` | **MUST OPEN** when diagnosis says the Protocol API source must change. Error agent: invoke the **Protocol agent** tool with a repair brief — do not rewrite the protocol yourself. Protocol agent (when invoked): use `opentrons-flex-skills` to write/patch. **SKIP** setup-only, UI-only, or incomplete diagnoses. |
 
 ### Actions on the robot UI / browser
 
@@ -143,9 +145,10 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 
 | Task | After this skill, open | Then maybe |
 |---|---|---|
-| Write / edit a Flex `.py` protocol | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
+| Write / edit a Flex `.py` protocol (you are Protocol agent, or authoring standalone) | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
 | Place modules or resolve slot errors | `flex-deck-conventions` | module skill for the hardware involved |
-| Diagnose robot run / screen error from logs + `error.jpg` + `protocol.py` | `robot-log-triage` | then `playwright-cli` for UI recovery; and/or Flex authoring if the fix is a protocol/deck change |
+| Diagnose robot run / screen error from logs + `error.jpg` + `protocol.py` | `robot-log-triage` | then `playwright-cli` for UI recovery; and/or `protocol-agent` → Protocol agent tool if the fix is a protocol change |
+| Protocol must change after a completed diagnosis (Error agent) | `protocol-agent` | call Protocol agent tool; do not patch the `.py` yourself |
 | Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 
@@ -160,3 +163,5 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 - Skipping `error.jpg` or `protocol.py` during triage when present.
 - Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
 - Evaluating a failing protocol without opening `opentrons-flex-protocol-authoring`.
+- As Error agent: rewriting `protocol.py` yourself instead of opening `protocol-agent` and calling the Protocol agent tool.
+- Calling Protocol agent before diagnosis is complete, or for setup/UI-only fixes.

@@ -8,8 +8,10 @@ description: >
   — without loading multi-MB logs into context. Use for any robot run failure
   when analyzing logs/latest, error.jpg, and/or a provided protocol .py.
   MUST OPEN for diagnosis. Diagnose first, then hand off: open playwright-cli
-  for on-device UI recovery; evaluate/fix the protocol with
-  opentrons-flex-skills via skill-context (do not invent API rules).
+  for on-device UI recovery; evaluate the protocol with opentrons-flex-skills
+  via skill-context (do not invent API rules); when the fix requires a
+  protocol change, open protocol-agent and call the Protocol agent tool —
+  do not rewrite the protocol yourself.
   SKIP pure protocol authoring with no failure evidence.
 ---
 
@@ -202,12 +204,15 @@ Root cause: <one clear statement; setup contradictions outrank symptom labels>
 Recommended fix:
   - <UI recovery via playwright-cli>, and/or
   - <setup / consumables / human recovery steps if applicable>
-  - <protocol change via which Flex skill(s), if applicable>
+  - <if protocol must change: open protocol-agent and call Protocol agent
+     tool — include required change + Flex skills that apply; do not edit .py yourself>
 ```
 
 Stop mining once this template is filled **and** §5 is complete when those
 artifacts exist. For on-device taps/confirms/retries, open `playwright-cli`
-next — do not guess UI interactions here.
+next — do not guess UI interactions here. When the recommended fix includes a
+protocol change, open `protocol-agent` and invoke the **Protocol agent** tool
+with a self-contained repair brief — do not patch the protocol source yourself.
 
 ## Anti-patterns
 
@@ -224,3 +229,5 @@ next — do not guess UI interactions here.
 - Inventing Protocol API / deck rules instead of opening Flex skills.
 - Performing touchscreen actions without opening `playwright-cli`.
 - Opening every Flex skill; open only those the protocol uses.
+- Rewriting the protocol yourself when the fix is a protocol change — open
+  `protocol-agent` and call the Protocol agent tool instead.

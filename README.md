@@ -23,7 +23,9 @@ logs, diagnose the failure, and perform recovery directly on the touchscreen.
 4. **Diagnose** (`main.py` + `agent_setup.py`) — starts a local sandbox (via
    the OpenAI Agents SDK) and runs an "Error agent" that triages logs,
    `error.jpg`, and the provided protocol to find the root cause and
-   recommended fix, using Flex protocol skills to evaluate the protocol.
+   recommended fix. When the fix requires a protocol change, it hands off to
+   the **Protocol agent** tool, which uses Flex protocol skills to write or
+   modify the protocol.
 
 ```
 test.py  ──runs protocol──▶  Flex ODD (CDP)
@@ -35,7 +37,8 @@ test.py  ──runs protocol──▶  Flex ODD (CDP)
                               (sandboxed AI agent)
                                         │
                           agent/skills/  (skill-context → robot-log-triage
-                                          → opentrons-flex-skills;
+                                          → protocol-agent tool when protocol
+                                            must change → opentrons-flex-skills;
                                           playwright-cli when UI action needed)
                                         │
                                         ▼
@@ -62,15 +65,20 @@ through a single entry point:
 - **`skill-context`** — first-layer router; always opened first to decide
   which other skills apply.
 - **`robot-log-triage`** — root-cause diagnosis from the log bundle, `error.jpg`,
-  and `protocol.py` without loading full logs; hands off to Flex skills to
-  evaluate or fix the protocol.
+  and `protocol.py` without loading full logs; hands off to `protocol-agent`
+  when the fix requires a protocol change.
+- **`protocol-agent`** — when diagnosis says the Protocol API source must
+  change: Error agent invokes the **Protocol agent** tool (do not rewrite
+  `.py` yourself); Protocol agent uses `opentrons-flex-skills` to write/patch.
+  Skip for setup-only or UI-only fixes.
 - **`playwright-cli`** — for on-screen action when explicitly required (tap,
   confirm, navigate, retry); not the default in root-cause mode.
 - **`opentrons-odd`** — ODD screen-map and tap conventions, used alongside
   `playwright-cli` when driving the touchscreen.
 - **`opentrons-flex-skills/`** — nested catalog for authoring *and* reviewing
   Flex Python Protocol API protocols (deck, liquid handling, tips, modules,
-  gripper moves, simulation). Open during triage to check the failing protocol.
+  gripper moves, simulation). Error agent opens these to *evaluate* the
+  failing protocol; Protocol agent opens them to *write or modify* it.
 
 `agent/.agents/` is the sandbox-mounted copy of `agent/skills/` produced when
 the agent runs; treat `agent/skills/` as the source of truth when editing
