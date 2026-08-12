@@ -6,8 +6,9 @@ description: >
   MUST OPEN first on every turn that needs skill context — before Flex, ODD,
   Playwright, or any other skill. Nested Flex skills are not in the top-level
   skill index; discover them from this catalog or with the commands below.
-  Routes robot failures to robot-log-triage (logs + error.jpg), UI recovery to
-  playwright-cli, and protocol/deck fixes to opentrons-flex-skills.
+  Routes robot failures to robot-log-triage (logs + error.jpg + protocol.py),
+  protocol evaluation/edits to opentrons-flex-skills, and UI recovery to
+  playwright-cli only when on-device taps are explicitly required.
   SKIP never when skills may apply.
 ---
 
@@ -27,7 +28,8 @@ frontmatter + targeted `grep` over reading every `SKILL.md` end-to-end.
 ## Workflow
 
 1. **Start here** — you already opened `skill-context`; do not open peers yet.
-2. **Classify the task** (Flex protocol write, ODD touchscreen, robot log triage, browser/Playwright, other).
+2. **Classify the task** (Flex protocol write, robot failure root-cause, ODD
+   touchscreen, browser/Playwright, other).
 3. **Match a skill** from the catalog below (or discover with the commands).
 4. **Confirm with frontmatter** — read only the YAML `description` (`OPEN` / `SKIP` / `MUST OPEN`).
 5. **Open that skill** only if the trigger matches. Then read `SKILL.md` body sections you need.
@@ -52,7 +54,7 @@ Suggested open order — skip anything the request does not need:
 
 | Priority | Skill | Role |
 |---|---|---|
-| 1 | `opentrons-flex-protocol-authoring` | **MUST OPEN** first for every Flex protocol write (scaffold, params, routing) |
+| 1 | `opentrons-flex-protocol-authoring` | **MUST OPEN** first for every Flex protocol write **or** failure-time protocol review |
 | 2 | `flex-liquid-handling` | NGS / indexing PCR / reaction mix / primers / ≤50 µL accuracy work |
 | 2 | `flex-tip-management` | Tip strategy, nozzle modes, ≤5 µL `configure_for_volume`, tip-rack math |
 | 3 | `flex-deck-conventions` | Slots, modules, fixtures, named vessels |
@@ -72,17 +74,17 @@ opentrons-flex-skills/<skill-name>/SKILL.md
 Flex skills often point at `/workspace/knowledge/python-api/` for signatures;
 prefer those docs + API lookup tools over memorizing identifiers from skill bodies.
 
-### Robot logs / error analysis
+### Robot failure / root-cause analysis
 
 | Skill | Path | Use when |
 |---|---|---|
-| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` **and** `error.jpg` (onboard deck still) — find error kind/code and physical evidence without dumping multi-MB files. Diagnosis only for UI taps; hand off to Flex skills when the fix is a protocol/deck change. |
+| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run failure from `logs/latest` + `error.jpg` + `protocol.py` — root cause without dumping multi-MB logs. Then open Flex skills to evaluate the protocol. |
 
 ### Actions on the robot UI / browser
 
 | Skill | Path | Use when |
 |---|---|---|
-| `playwright-cli` | `.agents/playwright-cli/SKILL.md` | **MUST OPEN** for any UI action (snapshot, click, type, navigate, confirm recovery). Required after log triage when the fix is on-screen. |
+| `playwright-cli` | `.agents/playwright-cli/SKILL.md` | **Only when** the task explicitly requires UI action (tap, confirm, navigate, recovery). Not the default after triage in root-cause mode. |
 | `opentrons-odd` | `.agents/opentrons-odd/SKILL.md` | ODD screen map / tap conventions — open **after** `playwright-cli` when driving the touchscreen |
 
 ## Efficient discovery commands
@@ -113,7 +115,7 @@ rg -n --glob '**/SKILL.md' '^(name|description):' -A 8
 ### Find which skill mentions a topic
 
 ```bash
-rg -n -i --glob '**/SKILL.md' 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\\.log|error.?recovery'
+rg -n -i --glob '**/SKILL.md' 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\\.log|error.?recovery|protocol\\.py'
 ```
 
 Search references without opening unrelated skills:
@@ -143,8 +145,8 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 |---|---|---|
 | Write / edit a Flex `.py` protocol | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
 | Place modules or resolve slot errors | `flex-deck-conventions` | module skill for the hardware involved |
-| Diagnose robot run / screen error from logs + `error.jpg` | `robot-log-triage` | then `playwright-cli` for UI recovery; and/or Flex authoring if the fix is a protocol/deck change |
-| Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
+| Diagnose robot failure (logs + `error.jpg` + `protocol.py`) | `robot-log-triage` | then Flex authoring (+ nested skills the protocol uses) to evaluate/fix the protocol |
+| Perform on-device UI action (explicitly requested) | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 
 ## Anti-patterns
@@ -155,6 +157,6 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 - Loading a whole `references/` directory when one file is named in the skill body.
 - Using `cat` on large `SKILL.md` files when `head` / `rg -C` would answer the question.
 - Dumping whole `api.log` / `serial.log` into context — use `robot-log-triage` instead.
-- Skipping `error.jpg` during triage when the file is present.
-- Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
-- Editing a protocol from triage findings without opening `opentrons-flex-protocol-authoring`.
+- Skipping `error.jpg` or `protocol.py` during triage when present.
+- Opening `playwright-cli` during root-cause diagnosis when no UI action was requested.
+- Evaluating a failing protocol without opening `opentrons-flex-protocol-authoring`.

@@ -68,15 +68,18 @@ the image or with `flex-deck-conventions` only when proposing a protocol edit.
 
 ## Correlate with logs (required)
 
-Image alone is ambiguous; logs alone miss physical seating. Always pair:
+Image alone is ambiguous; logs alone miss physical seating; protocol alone
+misses what actually happened. Always pair all three when present — see also
+[protocol.md](protocol.md).
 
-| Log signal | Ask of the image |
+| Log / protocol signal | Ask of the image |
 |---|---|
 | Tip / pickup failure | Head over a tip rack? Tips present in the target area? Rack seated? |
 | Collision / stall / overpressure | Head buried or skewed into labware? Path blocked? |
 | Wrong labware / missing labware | Slot empty or unexpected vessel where protocol expected another? |
 | Gripper / moveLabware fault | Labware mid-move, unlatched module, chute blocked? |
 | Module fault | Module visible state consistent with the firmware/UI kind? |
+| Protocol `load_*` slots | Does visible labware match declared loads for those slots? |
 
 If the image **contradicts** the run log (e.g. tip rack empty but logs show a
 later aspirate), prefer physical state + engine traceback over a single UI
@@ -85,16 +88,15 @@ string, and call out the contradiction.
 ## When the fix is a protocol change
 
 If diagnosis points to deck layout, tip strategy, liquid-handling parameters,
-module usage, or other authoring issues — **not** a one-tap UI recovery — open
-Flex skills via `skill-context` (do not invent Protocol API from memory):
+module usage, or other authoring issues — open Flex skills via `skill-context`
+(do not invent Protocol API from memory):
 
 1. `opentrons-flex-protocol-authoring` first for any `.py` edit
-2. Then only the nested skills that match the fault (`flex-deck-conventions`,
-   `flex-tip-management`, `flex-liquid-handling`, module skills, etc.)
+2. Then only the nested skills that match what the protocol uses
 3. `flex-protocol-simulation` last if a draft was changed
 
-Still use `playwright-cli` for any on-device recovery taps before/while a
-protocol fix is prepared.
+Root-cause mode: report the recommended protocol change; do not drive the ODD
+unless explicitly asked.
 
 ## Anti-patterns
 

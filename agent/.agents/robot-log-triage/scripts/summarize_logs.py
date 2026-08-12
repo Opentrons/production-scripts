@@ -223,6 +223,34 @@ def main() -> int:
     if not found_image:
         print("  (no error.jpg found under log dir / parents / cwd — continue with logs only)")
 
+    protocol_candidates = [
+        root / "protocol.py",
+        root.parent / "protocol.py",
+        root.parent.parent / "protocol.py",
+        Path.cwd() / "protocol.py",
+    ]
+    seen_p: set[Path] = set()
+    found_protocol = False
+    print("\n== protocol ==")
+    for cand in protocol_candidates:
+        try:
+            resolved = cand.resolve()
+        except OSError:
+            continue
+        if resolved in seen_p or not cand.is_file():
+            continue
+        seen_p.add(resolved)
+        print(
+            f"  {_size(cand):>6}  {cand}  ← read + evaluate via Flex skills "
+            "(references/protocol.md; manually provided)"
+        )
+        found_protocol = True
+    if not found_protocol:
+        print(
+            "  (no protocol.py — look for a manually provided .py in CWD, "
+            "or continue with logs/image only)"
+        )
+
     run_log = root / "run_log.json"
     if run_log.exists():
         summarize_run_log(run_log)
@@ -263,11 +291,12 @@ def main() -> int:
 
     print(
         "\n== next =="
-        "\n  If error.jpg exists, open/read it and apply references/error-image.md."
+        "\n  If error.jpg exists, open/read it (references/error-image.md)."
+        "\n  If protocol.py exists, read it and evaluate with opentrons-flex-skills"
+        "\n  (references/protocol.md)."
         "\n  Expand ONE api.log window around Exception/ERROR_RECOVERY "
         "(sed -n 'L-30,L+50p')."
-        "\n  See robot-log-triage/SKILL.md — do not cat full logs."
-        "\n  UI recovery → playwright-cli; protocol/deck fix → opentrons-flex-skills."
+        "\n  See robot-log-triage/SKILL.md — root cause first; do not cat full logs."
     )
     return 0
 

@@ -6,7 +6,8 @@ Collected by `robot_logs.get_logs()` into a zip named like
 | File | Typical size | Format | Use for |
 |---|---|---|---|
 | `run_log.json` | KB–MB | JSON run document | Failed commands, `errors[]`, protocol id, pipettes |
-| `error.jpg` | ~100KB–few MB | JPEG deck still | Physical state at failure (gantry, labware, tips); often downloaded beside the sandbox as `error.jpg`, not inside the zip — see [error-image.md](error-image.md) |
+| `error.jpg` | ~100KB–few MB | JPEG deck still | Physical state at failure; often beside sandbox CWD — see [error-image.md](error-image.md) |
+| `protocol.py` (or other provided `.py`) | small–medium | Python Protocol API | Manually placed source for this run — see [protocol.md](protocol.md) |
 | `odd_console.log` | 100KB–1MB | CSV `timestamp,level,message` | UI-named error kinds (`error kind <NAME>`, …) |
 | `api.log` | 1–2MB | syslog-style text | Tracebacks, `ERROR_RECOVERY`, engine exceptions |
 | `touchscreen.log` | 1–2MB | syslog-style text | App/Sentry mirrors of UI errors |
