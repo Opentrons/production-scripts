@@ -9,3 +9,4 @@ agent/.playwright-cli
 agent/.config/
 agent/error.jpg
 agent/protocol.py
+database/chats.db

@@ -14,11 +14,34 @@ import test
 import robot_logs
 import zipfile
 
+from database.db_setup import setup
+from database.database import create_chat, add_message, get_history
+
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR / "agent"
 HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def build_error_prompt() -> str:
+    return (
+        "Analyze the error on screen and perform the necessary actions to fix it. "
+        "Use logs/latest, error.jpg, and the manually provided protocol source "
+        "(prefer .py in root) to diagnose, then recover via playwright-cli / "
+        "protocol edits as needed."
+    )
+
+
+def build_input(chat_id: str | None, prompt: str):
+    if not chat_id:
+        chat_id = create_chat(title="Error analysis")
+    history = get_history(chat_id)
+    messages = [{"role": m["role"], "content": m["content"]} for m in history]
+    messages.append({"role": "user", "content": prompt})
+    add_message(chat_id, "user", prompt)
+    return chat_id, messages
+
 
 async def get_logs():
     latest = LOGS_DIR / "latest"
@@ -46,9 +69,12 @@ def get_image():
     (HOST_REPO_DIR / "error.jpg").write_bytes(image.content)
     return image.content
 
-async def error_agent():
+async def error_agent(chat_id: str | None = None) -> str:
     await get_logs()
     get_image()
+
+    prompt = build_error_prompt()
+    chat_id, input_messages = build_input(chat_id, prompt)
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
@@ -57,30 +83,39 @@ async def error_agent():
 
     result = Runner.run_streamed(
         agent_setup.build_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
-        "Analyze the error on screen and perform the necessary actions to fix it. "
-        "Use logs/latest, error.jpg, and the manually provided protocol source "
-        "(prefer .py in root) to diagnose, then recover via playwright-cli / "
-        "protocol edits as needed.",
+        input_messages,
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
             workflow_name="Error analysis",
         ),
         max_turns=30
     )
+    assistant_parts: list[str] = []
     async for event in result.stream_events():
         if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
             print(event.data.delta, end="", flush=True)
+            assistant_parts.append(event.data.delta)
+
+    assistant_text = "".join(assistant_parts)
+    if assistant_text:
+        add_message(chat_id, "assistant", assistant_text)
+
+    print(f"chat_id={chat_id}", flush=True)
+    return chat_id
 
 async def main():
+    setup()
+    # None = new chat; set a prior chat_id string to continue that conversation.
+    chat_id = None
     async with test.connect() as page:
         while True:
             await test.start(page)
             if await test.wait_for_run_outcome(page) == "error":
-                await error_agent()
+                chat_id = await error_agent(chat_id=chat_id)
             await test.reset(page)
             await test.reverse(page)
             if await test.wait_for_run_outcome(page) == "error":
-                await error_agent()
+                chat_id = await error_agent(chat_id=chat_id)
             await test.reset(page)
 
 if __name__ == "__main__":
