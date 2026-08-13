@@ -1,12 +1,14 @@
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / "chats.db"
+DB_PATH = Path(__file__).resolve().parent / "chats.db"
+
+
 def setup():
-    con = sqlite3.connect("chats.db")
+    con = sqlite3.connect(DB_PATH)
     cur = con.cursor()
     cur.executescript("""
-    CREATE TABLE IF NOT EXISTS chats (
+        CREATE TABLE IF NOT EXISTS chats (
             chat_id   TEXT PRIMARY KEY,
             title     TEXT,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -25,6 +27,7 @@ def setup():
     """)
     con.commit()
     con.close()
+
 
 if __name__ == "__main__":
     setup()

@@ -1,7 +1,8 @@
 import sqlite3
-from pathlib import Path
-from database.db_setup import DB_PATH
 import uuid
+
+from database.db_setup import DB_PATH
+
 
 def get_conn():
     con = sqlite3.connect(DB_PATH)
@@ -9,25 +10,28 @@ def get_conn():
     con.execute("PRAGMA foreign_keys = ON")
     return con
 
-def create_chat(title: str | None=None) -> str:
-    chat_id = str(uuid.uuid64())
+
+def create_chat(title: str | None = None) -> str:
+    chat_id = str(uuid.uuid4())
     with get_conn() as con:
         con.execute(
             "INSERT INTO chats (chat_id, title) VALUES (?, ?)",
-            (chat_id, title)
+            (chat_id, title),
         )
     return chat_id
+
 
 def add_message(chat_id: str, role: str, content: str) -> None:
     with get_conn() as con:
         con.execute(
             "INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)",
-            (chat_id, role, content)
+            (chat_id, role, content),
         )
         con.execute(
             "UPDATE chats SET updated_at = datetime('now') WHERE chat_id = ?",
-            (chat_id,)
+            (chat_id,),
         )
+
 
 def get_history(chat_id: str) -> list[dict]:
     with get_conn() as con:
@@ -38,7 +42,6 @@ def get_history(chat_id: str) -> list[dict]:
             WHERE chat_id = ?
             ORDER BY id ASC
             """,
-            (chat_id,)
+            (chat_id,),
         ).fetchall()
     return [dict(row) for row in rows]
-
