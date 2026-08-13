@@ -17,12 +17,12 @@ requirements = {
 SLOTS = {
     "PARTIAL_TIP_RACK_1000": ["A1", "B3"],
     "SRC_RESERVOIR": "B1",
-    "LABWARE": ["D2"],
+    "LABWARE": ["C1"],
 }
 
 def run(protocol: ProtocolContext):
     # add labware
-    reservoir_12well = protocol.load_labware('opentrons_tough_12_reservoir_22ml', 'D2')
+    reservoir_12well = protocol.load_labware('opentrons_tough_12_reservoir_22ml', 'C1')
     tip_rack_partial_1 = protocol.load_labware(
         "opentrons_flex_96_tiprack_1000ul", str(SLOTS["PARTIAL_TIP_RACK_1000"][0])
     )
@@ -35,7 +35,7 @@ def run(protocol: ProtocolContext):
     # add liquid to first column of 12 well reservoir
     pipette.configure_nozzle_layout(
         style=COLUMN,
-        start="E1",
+        start="A1",
         tip_racks=[tip_rack_partial_1]
     )
 

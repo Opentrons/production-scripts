@@ -36,7 +36,10 @@ only.
 Work against the source; write short factual observations.
 
 1. **Declared deck** — `load_labware` / `load_module` / trash / chute: which
-   slots, which load names?
+   Flex slots, which load names? Resolve slot maps, lists, and constants to a
+   concrete slot ID. Record deck slots separately from well names and from
+   nozzle `start` / `configure_nozzle_layout` values — the same token can mean
+   a deck slot, a well, or a nozzle start.
 2. **Instruments** — pipette model(s), mounts, tip racks attached.
 3. **Tip / nozzle strategy** — full rack vs partial, `configure_nozzle_layout`,
    tip tracking / reuse.
@@ -47,7 +50,8 @@ Work against the source; write short factual observations.
    agree with each other inside the file?
 
 Do not claim a protocol bug from vibe alone. Prefer contradictions with the
-camera, the failed command params, or Flex skill rules.
+camera or the failed command params. Flex skill rules come **after** that
+map — they do not replace it.
 
 ## Correlate with logs + camera (required)
 
@@ -67,18 +71,21 @@ protocol — only the camera (or explicit unknown/occlusion) can do that.
 
 ## When to open Flex skills
 
-**Open them to evaluate this protocol for diagnosis** — not to narrate the
-photo, and not to apply the write yourself when you are the Error agent. Via
-`skill-context`:
+**Open them after the expected-vs-observed map in `SKILL.md` is filled** —
+to check API/procedural legality, not to narrate the photo, and not to apply
+the write yourself when you are the Error agent. Via `skill-context`:
 
 1. `opentrons-flex-protocol-authoring` first
 2. Only nested skills the protocol actually uses (`flex-deck-conventions`,
    `flex-tip-management`, `flex-liquid-handling`, module / move skills, …)
-3. If diagnosis says the protocol must change → open `protocol-agent` and call
-   the **Protocol agent** tool (that agent uses Flex skills to write/patch).
-   Do not edit the `.py` as Error agent.
+3. **TEMPORARILY DISABLED:** do not open `protocol-agent` / call
+   `protocol_agent` — if the protocol must change, describe the edit in
+   Recommended fix only. Do not edit the `.py` as Error agent.
+   # Re-enable later: If diagnosis says the protocol must change → open
+   # `protocol-agent` and call the **Protocol agent** tool (that agent uses
+   # Flex skills to write/patch). Do not edit the `.py` as Error agent.
 4. `flex-protocol-simulation` only when producing an edited draft (Protocol
-   agent)
+   agent — currently disabled)
 
 Use skill rules as the yardstick; do not invent API constraints from memory.
 
@@ -86,7 +93,10 @@ Use skill rules as the yardstick; do not invent API constraints from memory.
 
 - Skipping the provided protocol source when it exists
 - Assuming one sample protocol's deck or tip pattern applies to the next failure
-- Declaring “protocol matches the deck” without an intended/claimed/observed pass
+- Declaring “protocol matches the deck” without an intended/claimed/observed
+  per-load table
+- Treating a `load_labware` location argument as a well or nozzle `start`
+- Opening Flex authoring before the deck map has a verdict on each load
 - Long rewrites of the whole file when only the failing step matters
 - Opening every Flex skill "just in case"
 - Inventing that the harness downloaded the protocol when it was placed manually

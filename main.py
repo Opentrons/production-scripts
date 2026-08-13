@@ -6,7 +6,7 @@ from agents.run import RunConfig
 from agents.sandbox import SandboxRunConfig
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 from openai.types.responses import ResponseTextDeltaEvent
-import requests, shutil
+import requests, shutil, json
 
 import agent_setup
 import test
@@ -47,9 +47,42 @@ def get_image():
     (HOST_REPO_DIR / "error.jpg").write_bytes(image.content)
     return image.content
 
+def get_protocol():
+    headers = {"opentrons-version": "*"}
+    base = f"http://{test.ROBOT_IP}:31950"
+    run = requests.get(
+        f"{base}/runs", headers=headers, params={"pageLength": 1}, timeout=10
+    ).json()["data"][0]
+    protocol = requests.get(
+        f"{base}/protocols/{run['protocolId']}", headers=headers, timeout=10
+    ).json()["data"]
+    analysis_id = protocol["analysisSummaries"][-1]["id"]
+    analysis = requests.get(
+        f"{base}/protocols/{protocol['id']}/analyses/{analysis_id}/asDocument",
+        headers=headers,
+        timeout=30,
+    ).json()
+    (HOST_REPO_DIR / "protocol_intent.json").write_text(
+        json.dumps(
+            {
+                "protocol_id": protocol["id"],
+                "created_at": protocol["createdAt"],
+                "files": protocol["files"],
+                "commands": [
+                    {"commandType": c["commandType"], "params": c["params"]}
+                    for c in analysis["commands"]
+                    if c["commandType"].startswith("load")
+                    or c["commandType"] == "configureNozzleLayout"
+                ],
+            },
+            indent=2,
+        )
+    )
+
 async def error_agent():
     await get_logs()
     get_image()
+    get_protocol()
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
@@ -60,13 +93,21 @@ async def error_agent():
     result = Runner.run_streamed(
         agent_setup.build_error_agent(MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
         "Diagnose the root cause of this robot failure using logs/latest, "
-        "error.jpg, and the manually provided protocol source (prefer "
-        ".py file in root). Do not perform on-device UI actions. Keep humans "
-        "out of the recovery loop: if a protocol edit or rearrange/repair "
-        "protocol can fix the failure (including deck mismatches vs the "
-        "camera), you must call the protocol_agent tool — do not only "
-        "announce a handoff or ask a human to reseat labware. Report the "
-        "root cause and recommended fix.",
+        "error.jpg, protocol_intent.json (authoritative: the protocol the "
+        "robot actually ran), and the local protocol .py in root (a working "
+        "copy that may be stale). Do not perform on-device UI actions. "
+        # TEMPORARILY DISABLED — re-enable protocol agent later
+        # "Keep humans out of the recovery loop: if a protocol edit or "
+        # "rearrange/repair protocol can fix the failure, you must call the "
+        # "protocol_agent tool — do not only announce a handoff or ask a human "
+        # "to reseat labware. "
+        "The protocol_agent tool is temporarily disabled — do not call it or "
+        "edit protocol source; if a protocol change would help, describe it in "
+        "the recommended fix. Prefer HTTP fixit recovery when the same run can "
+        "continue. "
+        f"Robot HTTP API base: http://{test.ROBOT_IP}:31950 "
+        "(use this IP for error-recovery-fixit curl/requests). "
+        "Report the root cause and recommended fix.",
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
             workflow_name="Error analysis",

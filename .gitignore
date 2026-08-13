@@ -11,5 +11,7 @@ agent/error.jpg
 agent/protocol.py
 agent/.agents/
 agent/job_summary.json
+agent/protocol_intent.json
 agent/opentrons_analysis.json
 agent/protocol
+agent/*.zip
