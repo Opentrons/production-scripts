@@ -63,6 +63,17 @@ def _size(p: Path) -> str:
     return f"{n}B"
 
 
+def _slot_from_location(location: object) -> str:
+    if isinstance(location, dict):
+        slot = location.get("slotName") or location.get("addressableAreaName")
+        if slot:
+            return str(slot)
+        return json.dumps(location, default=str)[:80]
+    if location is None:
+        return "?"
+    return str(location)
+
+
 def summarize_run_log(path: Path) -> None:
     print(f"\n== {path.name} ==")
     try:
@@ -80,6 +91,10 @@ def summarize_run_log(path: Path) -> None:
     ]
     proto = data.get("protocol") or {}
     meta = proto.get("metadata") if isinstance(proto, dict) else None
+    labware = data.get("labware") or []
+    labware_by_id = {
+        lw.get("id"): lw for lw in labware if isinstance(lw, dict) and lw.get("id")
+    }
 
     print(f"  status: {data.get('status')}  ok: {data.get('ok')}")
     print(f"  hasEverEnteredErrorRecovery: {data.get('hasEverEnteredErrorRecovery')}")
@@ -92,17 +107,56 @@ def summarize_run_log(path: Path) -> None:
     elif data.get("protocolId"):
         print(f"  protocolId: {data.get('protocolId')}")
 
+    print("  claimed labware:")
+    if not labware:
+        print("    (none)")
+    for lw in labware:
+        if not isinstance(lw, dict):
+            continue
+        print(
+            f"    {lw.get('loadName')} @ {_slot_from_location(lw.get('location'))}"
+        )
+
+    loads = [
+        c
+        for c in commands
+        if str(c.get("commandType") or "").startswith("load")
+    ]
+    if loads:
+        print("  load commands:")
+        for cmd in loads[:20]:
+            params = cmd.get("params") or {}
+            name = (
+                params.get("loadName")
+                or params.get("pipetteName")
+                or params.get("moduleType")
+                or "?"
+            )
+            slot = _slot_from_location(params.get("location"))
+            print(
+                f"    {cmd.get('commandType')} {name} slot={slot} "
+                f"status={cmd.get('status')}"
+            )
+
     for i, err in enumerate(errors[:5]):
         print(f"  error[{i}]: {json.dumps(err, default=str)[:400]}")
 
     for i, cmd in enumerate(failed[:8]):
+        params = cmd.get("params") or {}
+        labware_id = params.get("labwareId")
+        resolved = labware_by_id.get(labware_id) if labware_id else None
         slim = {
             "commandType": cmd.get("commandType"),
             "status": cmd.get("status"),
-            "error": cmd.get("error"),
-            "startedAt": cmd.get("startedAt"),
-            "completedAt": cmd.get("completedAt"),
+            "wellName": params.get("wellName"),
+            "labwareId": labware_id,
         }
+        if resolved:
+            slim["labwareLoadName"] = resolved.get("loadName")
+            slim["labwareSlot"] = _slot_from_location(resolved.get("location"))
+        slim["error"] = cmd.get("error")
+        slim["startedAt"] = cmd.get("startedAt")
+        slim["completedAt"] = cmd.get("completedAt")
         print(f"  failed[{i}]: {json.dumps(slim, default=str)[:500]}")
 
     if not commands and data.get("status") in (None, "idle", "stopped"):
@@ -229,6 +283,29 @@ def main() -> int:
         root.parent.parent / "protocol.py",
         Path.cwd() / "protocol.py",
     ]
+    search_dirs: list[Path] = []
+    for d in (root, root.parent, root.parent.parent, Path.cwd()):
+        if d not in search_dirs:
+            search_dirs.append(d)
+    skip_dir_names = {"logs", "skills", ".agents", "__pycache__", ".tmp", "Library"}
+    for d in search_dirs:
+        if not d.is_dir() or d.name in skip_dir_names:
+            continue
+        protocol_candidates.append(d / "protocol.py")
+        protocol_candidates.extend(sorted(d.glob("*.py")))
+        proto_subdir = d / "protocol"
+        if proto_subdir.is_dir():
+            protocol_candidates.extend(sorted(proto_subdir.glob("*.py")))
+    skip_names = {
+        "summarize_logs.py",
+        "validate.py",
+        "odd_helpers.py",
+        "run_playwright.py",
+        "analysis.py",
+        "agent_setup.py",
+        "main.py",
+        "robot_logs.py",
+    }
     seen_p: set[Path] = set()
     found_protocol = False
     print("\n== protocol ==")
@@ -239,16 +316,52 @@ def main() -> int:
             continue
         if resolved in seen_p or not cand.is_file():
             continue
+        if cand.name in skip_names or cand.name.startswith("test"):
+            continue
+        if "skills" in cand.parts or ".agents" in cand.parts:
+            continue
         seen_p.add(resolved)
         print(
-            f"  {_size(cand):>6}  {cand}  ← read + evaluate via Flex skills "
-            "(references/protocol.md; manually provided)"
+            f"  {_size(cand):>6}  {cand}  ← local working copy, may be STALE "
+            "(references/protocol.md; reconcile against protocol_intent.json)"
         )
         found_protocol = True
     if not found_protocol:
         print(
-            "  (no protocol.py — look for a manually provided .py in CWD, "
-            "or continue with logs/image only)"
+            "  (no protocol .py beside the log dir / sandbox CWD — "
+            "continue with logs/image only)"
+        )
+
+    print("\n== protocol_intent.json (authoritative intent) ==")
+    intent = None
+    for d in search_dirs:
+        cand = d / "protocol_intent.json"
+        if cand.is_file():
+            try:
+                intent = json.loads(cand.read_text())
+            except (OSError, ValueError):
+                continue
+            print(f"  {cand}")
+            break
+    if intent is None:
+        print("  (missing — fall back to run_log claimed slots for intent)")
+    else:
+        print(f"  protocol_id: {intent.get('protocol_id')}")
+        print(f"  created_at:  {intent.get('created_at')}")
+        print(f"  files:       {json.dumps(intent.get('files'), default=str)}")
+        for c in intent.get("commands", []):
+            p = c.get("params", {})
+            loc = (p.get("location") or {}).get("slotName")
+            name = p.get("loadName") or p.get("pipetteName")
+            cfg = p.get("configurationParams")
+            print(
+                f"    {c.get('commandType')} "
+                + (f"{name} slot={loc}" if name else json.dumps(cfg, default=str))
+            )
+        print(
+            "  ^ intended slots/nozzle come from HERE, not the local .py. "
+            "If the .py disagrees, it is undeployed — a stale artifact, "
+            "NOT a slot disagree."
         )
 
     run_log = root / "run_log.json"
@@ -291,9 +404,11 @@ def main() -> int:
 
     print(
         "\n== next =="
-        "\n  If error.jpg exists, open/read it (references/error-image.md)."
-        "\n  If protocol.py exists, read it and evaluate with opentrons-flex-skills"
-        "\n  (references/protocol.md)."
+        "\n  If error.jpg exists, open/read it (references/error-image.md)"
+        "\n  and inventory Flex slots independently of run_log slot names."
+        "\n  If a protocol .py exists, extract declared load slots from source"
+        "\n  (references/protocol.md). Fill the intended/claimed/observed"
+        "\n  per-load table (SKILL.md §5) before opening Flex authoring."
         "\n  Expand ONE api.log window around Exception/ERROR_RECOVERY "
         "(sed -n 'L-30,L+50p')."
         "\n  See robot-log-triage/SKILL.md — root cause first; do not cat full logs."

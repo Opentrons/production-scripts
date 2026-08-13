@@ -16,7 +16,7 @@ shows up, not a checklist of expected failures.
 | `systemUpdate/... fetch release manifest` | Background update checks |
 | `enable_error_recovery_camera` (feature flag spam) | Not an error event |
 
-Always `rg -v 'stop_requested'` on `api.log` / `serial.log` before reading hits.
+Always `grep -v 'stop_requested'` on `api.log` / `serial.log` before reading hits.
 
 ## High-signal pattern *classes*
 
@@ -39,12 +39,12 @@ communication — or entirely different codes. **Derive from the current files.*
 - `unrecoverable` + any other `error_code` → treat as real hardware/firmware fault
 - Correlate with a nearby engine traceback when both exist
 
-## Suggested first rg (kind-agnostic)
+## Suggested first grep (kind-agnostic)
 
 ```bash
-rg -n 'ERROR_RECOVERY|Exception raised by protocol|ProtocolCommandFailedError|ExceptionInProtocolError|error kind |error_code=ErrorCodeField\(value=' \
+grep -nE 'ERROR_RECOVERY|Exception raised by protocol|ProtocolCommandFailedError|ExceptionInProtocolError|error kind |command\.[A-Z_]+:|error_code=ErrorCodeField\(value=' \
   api.log odd_console.log touchscreen.log \
-  | rg -v 'stop_requested' \
+  | grep -v 'stop_requested' \
   | tail -80
 ```
 

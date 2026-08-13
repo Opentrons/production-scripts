@@ -50,10 +50,19 @@ kind or the protocol’s expected slots.
    - Hovering above labware, pressed into it, or clear of the deck?
    - Tilted / skewed vs square to the deck (possible crash or stall)?
 2. **Deck inventory (independent)**
-   - Which slots look occupied vs empty? What kind of item in each
+   - Which Flex cells look occupied vs empty? What kind of item in each
      (tip rack, reservoir, plate, module, unknown)?
-   - Prefer approximate position when labels are unclear (“column 2, near
-     back”) over inventing a precise slot ID you cannot justify.
+   - Use labels that are *in this frame*: column numbers along an edge, the
+     printed A1–D4 legend, and row depth. On a typical door-side still the
+     near edge of the deck is row D and the far edge is row A; numbered marks
+     1–4 are columns. Confirm against whatever legend is actually visible —
+     do not assume a prior photo’s angle.
+   - Name the Flex slot (`A1`–`D4`) when those cues support it. If they do
+     not, record a region (`column N, front/mid/back`) and mark the exact ID
+     **unknown** — still keep the region; a different column or a different
+     front/back row than the protocol load is a contradiction later.
+   - Write this inventory **before** reading `run_log` slot names. Never copy
+     an engine `slotName` into the camera column.
 3. **Failed-command locus**
    - Does the head sit over the same region the failed `commandType` /
      params imply?
@@ -69,10 +78,9 @@ kind or the protocol’s expected slots.
    - Thermocycler lid state, heater-shaker latch, waste chute occupancy —
      only if relevant to the logged error.
 
-Do **not** invent slot IDs you cannot see. Prefer “middle of column 2, near
-front” over guessing `C2` when labels are unclear; refine with deck diagram in
-the image or with `flex-deck-conventions` when the reconciliation needs a
-precise ID. Mark occluded slots **unknown**, not empty-by-assumption.
+Do **not** invent a slot ID the frame cannot support, and do **not** fill
+gaps from the log. Prefer a region plus **unknown** over copying software
+locations. Mark occluded slots **unknown**, not empty-by-assumption.
 
 ## Correlate with logs + protocol (required)
 
@@ -82,8 +90,10 @@ misses what actually happened. Always pair all three when present — see also
 
 Reasoning order:
 
-1. Build the independent deck inventory (above).
-2. Compare to protocol **intended** loads and run_log **claimed** locations.
+1. Build the independent deck inventory (above) using visible Flex-grid cues.
+2. Compare each protocol **intended** load to that inventory. Then compare
+   `run_log` **claimed** locations as a third column — do not let claimed
+   overwrite observed.
 3. Only then ask whether the logged error kind is a setup contradiction’s
    symptom or a surviving hardware/consumable explanation.
 
@@ -95,13 +105,16 @@ Reasoning order:
 | Occlusion / bad angle | What can you *not* assert? |
 
 If the image **contradicts** intended or claimed state, that contradiction is
-a first-class finding — do not paper over it by narrating only the UI string.
+a first-class finding — do not paper over it by narrating only the UI string,
+and do not treat a matching engine slot as proof the camera agrees with the
+protocol.
 
 ## When the fix is a protocol change
 
 If diagnosis points to deck layout, tip strategy, liquid-handling parameters,
 module usage, or other authoring issues — open Flex skills via `skill-context`
-(do not invent Protocol API from memory):
+**after** the expected-vs-observed map in `SKILL.md` is filled (do not invent
+Protocol API from memory):
 
 1. `opentrons-flex-protocol-authoring` first for any `.py` edit
 2. Then only the nested skills that match what the protocol uses
@@ -117,5 +130,7 @@ unless explicitly asked.
 - Treating one sample photo’s labware layout as universal
 - Long scenic descriptions; keep observations tied to reconciliation + the failing command
 - Claiming a precise slot/well you cannot see under the gantry
+- Copying `run_log` `slotName` into the camera inventory
+- Treating a column-number note as agreement with an engine slot in that column
 - Opening Flex authoring skills only to narrate the photo — open them when the
-  **remediation** is a protocol/deck change
+  **remediation** is a protocol/deck change, and only after the deck map

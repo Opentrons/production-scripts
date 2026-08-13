@@ -3,6 +3,7 @@ from pathlib import Path
 
 DB_PATH = Path(__file__).resolve().parent / "chats.db"
 
+
 def setup():
     con = sqlite3.connect(DB_PATH)
     cur = con.cursor()
@@ -26,6 +27,7 @@ def setup():
     """)
     con.commit()
     con.close()
+
 
 if __name__ == "__main__":
     setup()

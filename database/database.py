@@ -3,11 +3,13 @@ import uuid
 
 from database.db_setup import DB_PATH
 
+
 def get_conn():
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     return con
+
 
 def create_chat(title: str | None = None) -> str:
     chat_id = str(uuid.uuid4())
@@ -17,6 +19,7 @@ def create_chat(title: str | None = None) -> str:
             (chat_id, title),
         )
     return chat_id
+
 
 def add_message(chat_id: str, role: str, content: str) -> None:
     with get_conn() as con:
@@ -28,6 +31,7 @@ def add_message(chat_id: str, role: str, content: str) -> None:
             "UPDATE chats SET updated_at = datetime('now') WHERE chat_id = ?",
             (chat_id,),
         )
+
 
 def get_history(chat_id: str) -> list[dict]:
     with get_conn() as con:

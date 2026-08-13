@@ -5,7 +5,9 @@ description: >
   dry-run, safety interlocks, step groups (API 2.29+), and which skills to open next.
   MUST OPEN first for every Flex protocol write — including trivial single transfers
   (step groups, scaffold patterns, dry-run, params). Skipping authoring is incorrect.
-  SKIP never when writing a Flex protocol.
+  SKIP never when writing a Flex protocol. During robot-log-triage, open only after
+  the intended/claimed/observed per-load map is filled; this skill checks API
+  legality and must not replace that map.
   Prefer lookup_api_method / the injected API cheatsheet for signatures
   alongside this skill; howto docs live under
   /workspace/knowledge/python-api/docs/.
@@ -70,7 +72,7 @@ do not invent a parallel layout.
 
 Use `lookup_api_method` (or `search_api_reference` when sandbox is off) for APIs
 you will use (`group_steps`, `define_liquid`, `move_labware`, liquid classes,
-module methods). For howto prose, `rg` / `read_file` the cheatsheet targets —
+module methods). For howto prose, `grep` / `read_file` the cheatsheet targets —
 especially `/workspace/knowledge/python-api/docs/groups.md`. Pull `find_examples`
 only when a similar workflow exists. Do not re-open this skill’s references for
 signatures the corpus already returned.
