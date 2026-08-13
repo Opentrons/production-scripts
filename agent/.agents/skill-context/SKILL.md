@@ -7,16 +7,19 @@ description: >
   Playwright, or any other skill. Nested Flex skills are not in the top-level
   skill index; discover them from this catalog or with the commands below.
   Routes robot failures to robot-log-triage (logs + error.jpg + protocol.py),
-  UI recovery to playwright-cli, and protocol/deck fixes to
+  HTTP fixit / AWAITING_RECOVERY recovery to error-recovery-fixit, UI
+  recovery to playwright-cli, and Flex technique detail to
   opentrons-flex-skills.
+  TEMPORARILY DISABLED: protocol-agent / protocol_agent handoff — do not open
+  or invoke; describe protocol edits in diagnosis only.
   SKIP never when skills may apply.
 ---
 
 # Skill Context — First Layer
 
 This is the **entry skill**. Open it before any other skill. Everything else
-(Flex protocol skills, log triage, Playwright actions, ODD) comes after you
-decide it applies here.
+(Flex protocol skills, log triage, HTTP fixit recovery, Playwright actions, ODD)
+comes after you decide it applies here.
 
 Skills are mounted under `.agents/` in the sandbox (host: `agent/skills/`).
 Each skill is a directory with a `SKILL.md` plus optional `references/`,
@@ -28,8 +31,8 @@ frontmatter + targeted `grep` over reading every `SKILL.md` end-to-end.
 ## Workflow
 
 1. **Start here** — you already opened `skill-context`; do not open peers yet.
-2. **Classify the task** (Flex protocol write, robot failure / recovery, ODD
-   touchscreen, browser/Playwright, other).
+2. **Classify the task** (Flex protocol write, robot failure / recovery,
+   HTTP fixit / AWAITING_RECOVERY, ODD touchscreen, browser/Playwright, other).
 3. **Match a skill** from the catalog below (or discover with the commands).
 4. **Confirm with frontmatter** — read only the YAML `description` (`OPEN` / `SKIP` / `MUST OPEN`).
 5. **Open that skill** only if the trigger matches. Then read `SKILL.md` body sections you need.
@@ -54,7 +57,7 @@ Suggested open order — skip anything the request does not need:
 
 | Priority | Skill | Role |
 |---|---|---|
-| 1 | `opentrons-flex-protocol-authoring` | **MUST OPEN** first for every Flex protocol write **or** failure-time protocol review |
+| 1 | `opentrons-flex-protocol-authoring` | **MUST OPEN** first for every Flex protocol write, and for failure-time API review **only after** `robot-log-triage` §5 (per-load map) is filled |
 | 2 | `flex-liquid-handling` | NGS / indexing PCR / reaction mix / primers / ≤50 µL accuracy work |
 | 2 | `flex-tip-management` | Tip strategy, nozzle modes, ≤5 µL `configure_for_volume`, tip-rack math |
 | 3 | `flex-deck-conventions` | Slots, modules, fixtures, named vessels |
@@ -78,7 +81,9 @@ prefer those docs + API lookup tools over memorizing identifiers from skill bodi
 
 | Skill | Path | Use when |
 |---|---|---|
-| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` + `error.jpg` + `protocol.py` — find error kind/code and physical evidence without dumping multi-MB files. Diagnosis only for UI taps; hand off to Flex skills when the fix is a protocol/deck change. |
+| `robot-log-triage` | `.agents/robot-log-triage/SKILL.md` | **MUST OPEN** to diagnose any run/on-screen failure from `logs/latest` + `error.jpg` + `protocol.py` — find error kind/code and physical evidence without dumping multi-MB files. Fill the intended/claimed/observed per-load map **before** Flex authoring. Diagnosis only for UI taps. For in-run HTTP fixit recovery (`awaiting-recovery*`), open `error-recovery-fixit`. **TEMPORARILY DISABLED:** do not open `protocol-agent` or call `protocol_agent`; if a protocol edit would help, describe it in Recommended fix only. |
+| `protocol-agent` | `.agents/protocol-agent/SKILL.md` | **TEMPORARILY DISABLED — SKIP always.** (Re-enable later.) Was: **MUST OPEN** when an automated Protocol API fix can recover the run — including camera-vs-protocol deck mismatches. Error agent: invoke `protocol_agent` with a repair brief — do not rewrite the protocol yourself. Protocol agent: use `opentrons-flex-skills` to write/patch or author a rearrange protocol. Prefer protocol repair over human deck reset. |
+| `error-recovery-fixit` | `.agents/error-recovery-fixit/SKILL.md` | **MUST OPEN** when recovering a run stuck in `awaiting-recovery*` by posting protocol-engine **fixit** commands (HTTP/`curl`/Python REPL) — gripper/stacker recovery, home, resume/stop actions. Not for normal protocol authoring. Prefer after triage when motion/recovery can continue the same run without a protocol rewrite or ODD taps. |
 
 ### Actions on the robot UI / browser
 
@@ -89,7 +94,7 @@ prefer those docs + API lookup tools over memorizing identifiers from skill bodi
 
 ## Efficient discovery commands
 
-Run from the skills root (`.agents/`). Prefer `rg` if available; otherwise `grep -R`.
+Run from the skills root (`.agents/`). Use `grep` — `rg` is not installed.
 
 ### List all skills (including nested Flex)
 
@@ -109,27 +114,27 @@ done
 Name + description only:
 
 ```bash
-rg -n --glob '**/SKILL.md' '^(name|description):' -A 8
+grep -rnE --include=SKILL.md -A 8 '^(name|description):' .
 ```
 
 ### Find which skill mentions a topic
 
 ```bash
-rg -n -i --glob '**/SKILL.md' 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\\.log|error.?recovery|protocol\\.py'
+grep -rniE --include=SKILL.md 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\.log|error.?recovery|protocol\.py' .
 ```
 
 Search references without opening unrelated skills:
 
 ```bash
-rg -n -i --glob '**/references/**' 'push_out|air_gap|configure_for_volume'
+grep -rniE 'push_out|air_gap|configure_for_volume' --include='*.md' */references/ */*/references/
 ```
 
 ### Peek before full-read
 
 ```bash
 head -n 80 opentrons-flex-skills/flex-liquid-handling/SKILL.md
-rg -n '^## ' opentrons-flex-skills/flex-tip-management/SKILL.md
-rg -n -C 5 'configure_for_volume' opentrons-flex-skills/flex-tip-management/SKILL.md
+grep -n '^## ' opentrons-flex-skills/flex-tip-management/SKILL.md
+grep -n -C 5 'configure_for_volume' opentrons-flex-skills/flex-tip-management/SKILL.md
 ```
 
 ### Locate supporting files for one skill only
@@ -143,9 +148,11 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 
 | Task | After this skill, open | Then maybe |
 |---|---|---|
-| Write / edit a Flex `.py` protocol | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
+| Write / edit a Flex `.py` protocol (you are Protocol agent, or authoring standalone) | `opentrons-flex-protocol-authoring` | liquid/tip/deck/modules as needed; simulation last |
 | Place modules or resolve slot errors | `flex-deck-conventions` | module skill for the hardware involved |
-| Diagnose robot run / screen error from logs + `error.jpg` + `protocol.py` | `robot-log-triage` | then `playwright-cli` for UI recovery; and/or Flex authoring if the fix is a protocol/deck change |
+| Diagnose robot run / screen error from logs + `error.jpg` + `protocol.py` | `robot-log-triage` | fill the per-load map first; Flex authoring only after that map; `error-recovery-fixit` for in-run HTTP fixits; `playwright-cli` only for UI recovery. **TEMPORARILY DISABLED:** do not open `protocol-agent` / call `protocol_agent` — describe protocol edits in Recommended fix only |
+| Automated protocol recovery after a completed diagnosis (Error agent) | ~~`protocol-agent`~~ | **TEMPORARILY DISABLED — SKIP.** (Re-enable later.) Was: call `protocol_agent`; do not patch the `.py` yourself; prefer protocol edit/rearrange over human deck reset |
+| Issue fixit commands / resume a run in `awaiting-recovery*` via HTTP | `error-recovery-fixit` | after triage when the same run can continue with fixit motion/resume (not a protocol rewrite) |
 | Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 
@@ -155,8 +162,14 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 - Reading every skill under `opentrons-flex-skills/` for a single-module protocol.
 - Opening `flex-protocol-simulation` before a draft exists.
 - Loading a whole `references/` directory when one file is named in the skill body.
-- Using `cat` on large `SKILL.md` files when `head` / `rg -C` would answer the question.
+- Using `cat` on large `SKILL.md` files when `head` / `grep -C` would answer the question.
 - Dumping whole `api.log` / `serial.log` into context — use `robot-log-triage` instead.
 - Skipping `error.jpg` or `protocol.py` during triage when present.
+- Opening Flex authoring during triage before the intended/claimed/observed
+  per-load map is filled, or using Flex API patterns to override a slot/item
+  disagree.
 - Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
-- Evaluating a failing protocol without opening `opentrons-flex-protocol-authoring`.
+- As Error agent: rewriting `protocol.py` yourself (protocol agent is also temporarily disabled — describe the needed edit only).
+- # TEMPORARILY DISABLED with protocol agent — re-enable later:
+# - As Error agent: rewriting `protocol.py` yourself instead of opening `protocol-agent` and calling `protocol_agent`.
+# - Calling `protocol_agent` before diagnosis is complete, or skipping it for deck/setup mismatches that a protocol edit or rearrange protocol could fix.
