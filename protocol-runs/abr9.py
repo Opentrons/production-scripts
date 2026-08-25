@@ -2,9 +2,9 @@ from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright
 
-ROBOT_IP = "10.14.68.113"
+ROBOT_IP = "10.14.19.68"
 CDP_URL = f"http://{ROBOT_IP}:9223"
-START_PROTOCOL = "Thermo MagMax RNA Extraction: Cells Multi-Channel + Plate Reader"
+START_PROTOCOL = "Thermo MagMax RNA Extraction: Cells Multi-Channel + Plate Reader NOABRFOLDER"
 REVERSE_PROTOCOL = "Reverse Thermo MagMax RNA Extraction: Cells Multi-Channel"
 
 
@@ -33,7 +33,7 @@ async def protocol_row(page, name, date_added):
 
 
 async def reverse(page):
-    row = await protocol_row(page, REVERSE_PROTOCOL, "8/7/26")
+    row = await protocol_row(page, REVERSE_PROTOCOL, "8/24/26")
     await tap(page, row)
     await tap(page, "Start setup")
     play = page.get_by_role("button", name="play")
@@ -45,11 +45,16 @@ async def reverse(page):
 
 
 async def start(page):
-    row = await protocol_row(page, START_PROTOCOL, "8/7/26")
+    row = await protocol_row(page, START_PROTOCOL, "6/17/26")
     await tap(page, row)
     await tap(page, "Start setup")
+    await tap(page, "Confirm values")
+    offsets = page.get_by_text("Labware Offsets", exact=True)
+    await offsets.wait_for(state="visible", timeout=100_000)
+    await tap(page, offsets)
+    await tap(page, "Apply offsets")
     play = page.get_by_role("button", name="play")
-    await play.wait_for(state="visible", timeout=10_000)
+    await play.wait_for(state="visible", timeout=100_000)
     await tap(page, play)
     start_btn = page.get_by_role("button", name="Start run")
     await start_btn.wait_for(state="visible", timeout=10_000)
