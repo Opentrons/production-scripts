@@ -1,3 +1,4 @@
+import re
 from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright
@@ -23,8 +24,9 @@ async def tap(page, target, exact=True):
     await page.wait_for_timeout(1500)
 
 
-async def protocol_row(page, name, date_added):
+async def protocol_row(page, name, date_added, timeout=60_000):
     cells = page.get_by_text(name, exact=True)
+    await cells.first.wait_for(state="visible", timeout=timeout)
     for i in range(await cells.count()):
         row = cells.nth(i).locator("xpath=ancestor::div[2]")
         if date_added in await row.inner_text():
@@ -67,20 +69,33 @@ async def error(page):
 
 async def reset(page):
     await tap(page, "Return to dashboard")
+    # The tap only kicks off an async dismiss of the current run; the app calls
+    # navigate('/dashboard') when that settles, which clobbers any route we set
+    # in the meantime. Let it land before hash-routing away.
+    await page.wait_for_function(
+        "() => window.location.hash.startsWith('#/dashboard')", timeout=180_000
+    )
     await goto_route(page, "#/protocols")
+    # The list renders an empty state until useAllProtocolsQuery resolves.
+    await page.get_by_text("Date Added", exact=True).wait_for(
+        state="visible", timeout=60_000
+    )
 
 
 async def wait_for_run_outcome(page, timeout=600_000) -> str:
-    completed = page.get_by_text("Run completed", exact=True)
+    # The summary header is one of "Run completed", "Run completed with
+    # warnings", "Run failed", "Run canceled" or "Run canceled with errors".
+    summary = page.get_by_text(re.compile(r"^Run (completed|failed|canceled)")).first
     errored = page.get_by_text("Launch recovery mode", exact=True)
-    await completed.or_(errored).first.wait_for(state="visible", timeout=timeout)
+    await summary.or_(errored).first.wait_for(state="visible", timeout=timeout)
     if await error(page):
         return "error"
+    header = (await summary.inner_text()).strip()
     await page.mouse.click(40, 41)
     await page.get_by_text("Return to dashboard", exact=True).wait_for(
         state="visible", timeout=30_000
     )
-    return "completed"
+    return "completed" if header.startswith("Run completed") else "error"
 
 
 async def wait_for_run_complete(page, timeout=600_000):
