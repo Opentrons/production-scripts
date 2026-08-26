@@ -5,7 +5,7 @@ from playwright.async_api import async_playwright
 ROBOT_IP = "10.14.19.114"
 CDP_URL = f"http://{ROBOT_IP}:9223"
 START_PROTOCOL = "Olink Target 96/ 48 v3 Deck"
-REVERSE_PROTOCOL = "Reverse Olink Target 96/ 48 v3 Deck"
+REVERSE_PROTOCOL = "Reverse Olink Target 96/48 v3 Deck"
 
 
 async def goto_route(page, route):
@@ -110,10 +110,10 @@ async def run():
     async with connect() as page:
         while True:
             await start(page)
-            await wait_for_run_complete(page)
+            await wait_for_run_outcome(page)
             await reset(page)
             await reverse(page)
-            await wait_for_run_complete(page)
+            await wait_for_run_outcome(page)
             await reset(page)
 
 
