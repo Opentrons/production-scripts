@@ -10,7 +10,7 @@ import requests, shutil, json
 
 from agent import agent_setup, build_prompts
 from database import db_setup, database
-from logging import logs
+from logs import log
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR / "sandbox"

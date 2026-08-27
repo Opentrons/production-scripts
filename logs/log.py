@@ -3,7 +3,6 @@ import zipfile
 import json
 import requests
 from pathlib import Path
-from robot_logs import get_logs as get_robot_logs
 
 HOST_REPO_DIR = Path(__file__).parent.parent / "sandbox"
 
