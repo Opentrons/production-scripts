@@ -1,64 +1,77 @@
 # ai-abr
 
-Automated run-and-recovery harness for an Opentrons Flex robot. A driver script
-cycles a robot through protocols over its on-device display (ODD), and any time
-a run ends in an error, a sandboxed AI agent is spun up to pull the robot's
-logs, diagnose the failure, and perform recovery directly on the touchscreen.
+Automated run-and-recovery harness for an Opentrons Flex robot. A per-robot
+driver cycles the Flex through protocols over its on-device display (ODD), and
+any time a run ends in an error, a sandboxed AI agent is spun up to pull the
+robot's logs, diagnose the failure, and perform recovery directly on the
+touchscreen.
 
 ## How it works
 
-1. **Drive the robot** (`test.py`) — connects to the Flex's ODD over Chrome
-   DevTools Protocol (CDP) with Playwright, starts a protocol, waits for it to
-   finish, and resets for the next run. It alternates between a "fill" and a
-   "reverse/empty" protocol in a loop.
-2. **Detect failure** — after each run, `test.py` checks whether the ODD is
+1. **Drive the robot** (`protocol_runs/<robot>.py`) — connects to the Flex's
+   ODD over Chrome DevTools Protocol (CDP) with Playwright, starts a protocol,
+   waits for it to finish, and resets for the next run. It alternates between a
+   "fill" and a "reverse/empty" protocol in a loop. `main.py` selects which
+   robot module to load (`python3 main.py abr4`).
+2. **Detect failure** — after each run, the driver checks whether the ODD is
    showing "Run completed" or "Launch recovery mode" (i.e. an error).
-3. **Collect logs** (`robot_logs.py`) — on error, pulls `api.log`,
-   `server.log`, `serial.log`, `touchscreen.log`, the weston journal (SSH),
-   the ODD console (CDP), calibration/instrument/module data, `VERSION.json`,
-   and the latest run log, then zips them into `agent/logs/latest/`. The
-   harness also downloads the onboard error-recovery camera still as
-   `agent/error.jpg` when available. Place the failing protocol source in
-   `agent/` manually for now (prefer `agent/protocol.py`).
-4. **Diagnose** (`main.py` + `agent_setup.py`) — starts a local sandbox (via
-   the OpenAI Agents SDK) and runs an "Error agent" that triages logs,
-   `error.jpg`, and the provided protocol to find the root cause and
-   recommended fix. (**Protocol agent temporarily disabled** — when re-enabled,
-   protocol-change fixes hand off to the **Protocol agent** tool, which uses
-   Flex protocol skills to write or modify the protocol.)
+3. **Collect logs** (`logs/`) — on error, pulls `api.log`, `server.log`,
+   `serial.log`, `touchscreen.log`, the weston journal (SSH), the ODD console
+   (CDP), calibration/instrument/module data, `VERSION.json`, and the latest
+   run log, then zips them into `sandbox/logs/latest/`. Also downloads the
+   onboard error-recovery camera still as `sandbox/error.jpg` when available,
+   and writes `sandbox/protocol_intent.json` from the robot's analysis of the
+   protocol that just ran.
+4. **Diagnose** (`agent/`) — starts a local sandbox (via the OpenAI Agents
+   SDK) and runs an "Error agent" that triages logs, `error.jpg`, and
+   protocol intent to find the root cause and recommended fix. Chat history is
+   stored in `database/`. (**Protocol agent temporarily disabled** — when
+   re-enabled, protocol-change fixes hand off to the **Protocol agent** tool,
+   which uses Flex protocol skills to write or modify the protocol.)
 
 ```
-test.py  ──runs protocol──▶  Flex ODD (CDP)
+main.py <robot>
    │
-   └─ on error ─▶ robot_logs.py ──▶ agent/logs/latest/*.zip
-                                        │
-                                        ▼
-                              main.py + agent_setup.py
-                              (sandboxed AI agent)
-                                        │
-                          agent/skills/  (skill-context → robot-log-triage
-                                          → [protocol-agent TEMPORARILY DISABLED]
-                                          → opentrons-flex-skills for review;
-                                          error-recovery-fixit for HTTP fixits;
-                                          playwright-cli when UI action needed)
-                                        │
-                                        ▼
-                              root-cause diagnosis (+ optional ODD taps)
+   └─▶ protocol_runs/<robot>.py  ──runs protocol──▶  Flex ODD (CDP)
+              │
+              └─ on error ─▶ logs/ ──▶ sandbox/logs/latest/*.zip
+                                           │
+                                           ▼
+                                 agent/ (agent_runner + agent_setup)
+                                 (sandboxed AI agent)
+                                           │
+                                 sandbox/skills/  (skill-context → robot-log-triage
+                                                   → [protocol-agent TEMPORARILY DISABLED]
+                                                   → opentrons-flex-skills for review;
+                                                   error-recovery-fixit for HTTP fixits;
+                                                   playwright-cli when UI action needed)
+                                           │
+                                           ▼
+                                 root-cause diagnosis (+ optional ODD taps)
 ```
 
 ## Repo layout
 
 | Path | Purpose |
 |---|---|
-| `test.py` | Playwright/CDP driver: connects to the robot's ODD, starts/resets protocols, detects run outcome (`completed` / `error`) |
-| `robot_logs.py` | Standalone log collector (HTTP, SSH, CDP) — bundles a robot's logs into a single zip |
-| `agent_setup.py` | Builds the sandbox manifest and the `SandboxAgent` ("Error agent") with its instructions and capabilities |
-| `main.py` | Entry point — orchestrates the run loop, log collection on error, and the sandboxed agent invocation |
-| `db.py` | Placeholder for persistence (currently unused) |
-| `agent/skills/` | Skill library the agent draws on (see below); mounted into the sandbox as `agent/.agents/` |
-| `agent/logs/latest/` | Most recently collected log bundle (gitignored) |
+| `main.py` | CLI entry — `python3 main.py <robot>` loads `protocol_runs.<robot>` |
+| `robots.py` | Name → IP map for known ABR robots |
+| `protocol_runs/` | Per-robot Playwright/CDP drivers (`abr4.py`, `abr6.py`, …): start/reset protocols, detect run outcome |
+| `agent/` | Sandboxed agent package |
+| `agent/agent_runner.py` | Invokes summary/error agents (sandbox session, CDP attach, streaming) |
+| `agent/agent_setup.py` | Builds the sandbox manifest and `SandboxAgent`s (Error / Summary; Protocol agent temporarily disabled) |
+| `agent/build_prompts.py` | System/user prompts and chat-history wiring |
+| `logs/` | Robot log collection helpers |
+| `logs/robot_logs.py` | Standalone collector (HTTP, SSH, CDP) — bundles a robot's logs into a single zip |
+| `logs/log.py` | Pulls logs, `error.jpg`, and `protocol_intent.json` into `sandbox/` for the agent |
+| `logs/analysis.py` | Protocol Analysis API client (used when Protocol agent is re-enabled) |
+| `database/` | SQLite chat persistence (`chats.db`) for agent conversations |
+| `sandbox/` | Host root mounted into the sandbox |
+| `sandbox/skills/` | Skill library the agent draws on (see below); source of truth when editing skills |
+| `sandbox/.agents/` | Sandbox-mounted copy of `sandbox/skills/` produced when the agent runs (gitignored) |
+| `sandbox/logs/latest/` | Most recently collected log bundle |
 
-### Skills (`agent/skills/`)
+### Skills (`sandbox/skills/`)
 
 Progressive-disclosure skills the sandboxed agent opens on demand, routed
 through a single entry point:
@@ -66,7 +79,7 @@ through a single entry point:
 - **`skill-context`** — first-layer router; always opened first to decide
   which other skills apply.
 - **`robot-log-triage`** — root-cause diagnosis from the log bundle, `error.jpg`,
-  and `protocol.py` without loading full logs; fills an intended/claimed/observed
+  and protocol intent without loading full logs; fills an intended/claimed/observed
   per-load map before Flex authoring. (**Protocol-agent handoff temporarily
   disabled** — describe needed protocol edits in Recommended fix only.)
 - **`protocol-agent`** — **TEMPORARILY DISABLED.** When re-enabled: diagnosis
@@ -86,9 +99,8 @@ through a single entry point:
   legality **after** the triage deck map; Protocol agent opens them to
   *write or modify* a protocol.
 
-`agent/.agents/` is the sandbox-mounted copy of `agent/skills/` produced when
-the agent runs; treat `agent/skills/` as the source of truth when editing
-skills.
+`sandbox/.agents/` is the sandbox-mounted copy of `sandbox/skills/`; treat
+`sandbox/skills/` as the source of truth when editing skills.
 
 ## Setup
 
@@ -106,25 +118,32 @@ OPENAI_API_KEY=...
 OPENAI_BASE_URL=...   # optional, if routing through a custom endpoint
 ```
 
-In `test.py`, set `ROBOT_IP` to your Flex's IP address (the ODD must be
-reachable on port `9223` for CDP, and `31950` for the HTTP API) and update
-`START_PROTOCOL` / `REVERSE_PROTOCOL` (and their "Date Added" match strings)
-to match protocols already uploaded to the robot.
+In `robots.py`, confirm the robot name maps to the correct IP. In the matching
+`protocol_runs/<robot>.py`, set `ROBOT_IP` (the ODD must be reachable on port
+`9223` for CDP, and `31950` for the HTTP API) and update `START_PROTOCOL` /
+`REVERSE_PROTOCOL` (and their "Date Added" match strings) to match protocols
+already uploaded to the robot.
 
-SSH access (`root@<robot-ip>`) is used by `robot_logs.py` to pull the weston
-journal — make sure key-based SSH to the robot works if you want that log.
+SSH access (`root@<robot-ip>`) is used by `logs/robot_logs.py` to pull the
+weston journal — make sure key-based SSH to the robot works if you want that
+log.
 
 ## Usage
 
-Run the full loop (drive protocols, collect logs and invoke the agent on
-error):
+Run a robot's protocol loop via the CLI entry (loads `protocol_runs.<robot>`):
 
 ```bash
-python3 main.py
+python3 main.py abr4
+```
+
+Or run a driver directly:
+
+```bash
+python3 protocol_runs/abr4.py
 ```
 
 Collect a robot's logs on their own, without running the agent:
 
 ```bash
-python3 robot_logs.py <robot-ip> <storage-directory>
+python3 logs/robot_logs.py <robot-ip> <storage-directory>
 ```
