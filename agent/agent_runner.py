@@ -8,14 +8,9 @@ from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 from openai.types.responses import ResponseTextDeltaEvent
 import requests, shutil, json
 
-import agent_setup
-import robot_logs
-import zipfile
-import logging
-import build_prompts
-
-from database.db_setup import setup
-from database.database import add_message
+from agent import agent_setup, build_prompts
+from database import db_setup, database
+from logging import logs
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR / "sandbox"
@@ -30,8 +25,8 @@ async def summary_agent(chat_id: str | None = None) -> str:
     """
     Run the summary agent.
     """
-    await logging.get_logs()
-    await logging.get_protocol()
+    await logs.get_logs()
+    await logs.get_protocol()
 
     prompt = build_prompts.build_summary_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
@@ -51,13 +46,13 @@ async def summary_agent(chat_id: str | None = None) -> str:
     return result
 
 
-async def error_agent(chat_id: str | None = None) -> str:
+async def error_agent(chat_id: str | None = None, CDP_URL: str = None) -> str:
     """
     Run the error agent.
     """
-    await logging.get_logs()
-    await logging.get_image()
-    await logging.get_protocol()
+    await logs.get_logs()
+    await logs.get_image()
+    await logs.get_protocol()
 
     prompt = build_prompts.build_error_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
@@ -65,7 +60,7 @@ async def error_agent(chat_id: str | None = None) -> str:
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
-    await session.exec("playwright-cli", "attach", f"--cdp={test.CDP_URL}")
+    await session.exec("playwright-cli", "attach", f"--cdp={CDP_URL}")
 
     result = Runner.run_streamed(
         agent_setup.build_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),

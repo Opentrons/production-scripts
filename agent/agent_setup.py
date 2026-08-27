@@ -7,7 +7,7 @@ from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 # from openai.types.responses import ResponseTextDeltaEvent
-import build_prompts
+from agent import build_prompts
 # TEMPORARILY DISABLED with protocol agent — re-enable later
 # from analysis import analysis as run_protocol_analysis
 
@@ -49,7 +49,6 @@ def sandbox_manifest(host_repo_dir: Path) -> Manifest:
                 "PWTEST_DAEMON_SESSION_DIR": str(daemon),
             }
         ),
-        # Seatbelt denies /private/etc by default; curl/LibreSSL needs openssl.cnf.
         extra_path_grants=(
             SandboxPathGrant(
                 path="/private/etc/ssl",
