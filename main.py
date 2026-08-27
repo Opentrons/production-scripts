@@ -10,3 +10,4 @@ args = parser.parse_args()
 
 mod = importlib.import_module(f"protocol_runs.{args.robot}")
 
+asyncio.run(mod.run())
