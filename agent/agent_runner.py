@@ -25,8 +25,8 @@ async def summary_agent(chat_id: str | None = None) -> str:
     """
     Run the summary agent.
     """
-    await logs.get_logs()
-    await logs.get_protocol()
+    await log.get_logs()
+    await log.get_protocol()
 
     prompt = build_prompts.build_summary_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
@@ -50,9 +50,9 @@ async def error_agent(chat_id: str | None = None, CDP_URL: str = None) -> str:
     """
     Run the error agent.
     """
-    await logs.get_logs()
-    await logs.get_image()
-    await logs.get_protocol()
+    await log.get_logs()
+    await log.get_image()
+    await log.get_protocol()
 
     prompt = build_prompts.build_error_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
