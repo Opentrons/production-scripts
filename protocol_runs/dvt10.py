@@ -1,5 +1,7 @@
 import re
 from contextlib import asynccontextmanager
+import asyncio
+from agent import agent_runner
 
 from playwright.async_api import async_playwright
 
@@ -131,9 +133,13 @@ async def run():
     async with connect() as page:
         pending = set()
         def _spawn_summary():
-            task = asyncio.create_task(agent_runner.summary_agent())
-            pending.add(task)
-            task.add_done_callback(pending.discard)
+            try:
+                print("Spawning summary agent")
+                task = asyncio.create_task(agent_runner.summary_agent())
+                pending.add(task)
+                task.add_done_callback(pending.discard)
+            except Exception as e:
+                print(f"Error spawning summary agent: {e}")
 
         while True:
             await start(page)
@@ -147,5 +153,4 @@ async def run():
 
 
 if __name__ == "__main__":
-    import asyncio
     asyncio.run(run())
