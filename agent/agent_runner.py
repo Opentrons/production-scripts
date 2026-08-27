@@ -12,9 +12,10 @@ import agent_setup
 import robot_logs
 import zipfile
 import logging
+import build_prompts
 
 from database.db_setup import setup
-from database.database import create_chat, add_message, get_history
+from database.database import add_message
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR / "sandbox"
@@ -25,42 +26,6 @@ MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
 
 
-def build_error_prompt() -> str:
-    """
-    Build the prompt for the error agent.
-    """
-    return (
-        "Analyze the error on screen and perform the necessary actions to fix it. "
-        "Use logs/latest, error.jpg, and the manually provided protocol source "
-        "(prefer .py in root) to diagnose, then recover via playwright-cli / "
-        "protocol edits as needed."
-    )
-
-
-def build_input(chat_id: str | None, prompt: str):
-    """
-    Build the input for the agent.
-    """
-    if not chat_id:
-        chat_id = create_chat(title="Error analysis")
-    history = get_history(chat_id)
-    messages = [{"role": m["role"], "content": m["content"]} for m in history]
-    messages.append({"role": "user", "content": prompt})
-    add_message(chat_id, "user", prompt)
-    return chat_id, messages
-
-
-def build_summary_prompt() -> str:
-    """
-    Build the prompt for the summary agent.
-    """
-    return (
-        "Analyze the run logs and protocol intent to provide a summary of the run. "
-        "Use logs/latest, protocol_intent.json, and the manually provided protocol source "
-        "(prefer .py in root) to diagnose, then recover via playwright-cli / "
-        "protocol edits as needed. The summary should be in markdown format."
-    )
-
 async def summary_agent(chat_id: str | None = None) -> str:
     """
     Run the summary agent.
@@ -68,8 +33,8 @@ async def summary_agent(chat_id: str | None = None) -> str:
     await logging.get_logs()
     await logging.get_protocol()
 
-    prompt = build_summary_prompt()
-    chat_id, input_messages = build_input(chat_id, prompt)
+    prompt = build_prompts.build_summary_prompt()
+    chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
@@ -85,6 +50,7 @@ async def summary_agent(chat_id: str | None = None) -> str:
     )
     return result
 
+
 async def error_agent(chat_id: str | None = None) -> str:
     """
     Run the error agent.
@@ -93,8 +59,8 @@ async def error_agent(chat_id: str | None = None) -> str:
     await logging.get_image()
     await logging.get_protocol()
 
-    prompt = build_error_prompt()
-    chat_id, input_messages = build_input(chat_id, prompt)
+    prompt = build_prompts.build_error_prompt()
+    chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
