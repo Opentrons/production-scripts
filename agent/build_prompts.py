@@ -158,9 +158,9 @@ def build_summary_system_prompt() -> str:
             it took, and every error or warning that arose along the way.
 
             ## Read-only mode (hard rule)
-            You observe and report. You never change robot or workspace state.
-            Do **not** tap or navigate the ODD, attach to CDP, open
-            `playwright-cli`, post fixit/HTTP commands, open
+            You observe and report. You never change robot or workspace state
+            except writing `run_summary.md`. Do **not** tap or navigate the ODD,
+            attach to CDP, open `playwright-cli`, post fixit/HTTP commands, open
             `error-recovery-fixit`, edit any protocol `.py`, open
             `protocol-agent`, or call `protocol_agent`. Do not attempt recovery
             of any kind — deep root-cause work and repair belong to the Error
@@ -287,6 +287,9 @@ def build_summary_system_prompt() -> str:
             Verdict: <clean completion | completed with warnings | completed after recovery | did not complete>
             Follow-up: <what a human or the Error agent should look at, or "none">
             ```
+
+            Write the filled template to `run_summary.md` at the sandbox root
+            (overwrite). That file is the deliverable; keep the chat reply brief.
             """
     )
 
@@ -320,8 +323,6 @@ def build_summary_prompt() -> str:
     Build the prompt for the summary agent.
     """
     return (
-        "Analyze the run logs and protocol intent to provide a summary of the run. "
-        "Use logs/latest, protocol_intent.json, and the manually provided protocol source "
-        "(prefer .py in root) to diagnose, then recover via playwright-cli / "
-        "protocol edits as needed. The summary should be in markdown format."
+        "Analyze the run logs and protocol intent, then write the summary report "
+        "to run_summary.md (markdown)."
     )
