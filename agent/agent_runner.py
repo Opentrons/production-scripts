@@ -13,7 +13,7 @@ from database import db_setup, database
 from logs import log
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
-HOST_REPO_DIR = EXAMPLE_DIR / "sandbox"
+HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
 HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
@@ -21,12 +21,12 @@ MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
 
 
-async def summary_agent(chat_id: str | None = None) -> str:
+async def summary_agent(robot_ip: str, chat_id: str | None = None) -> str:
     """
     Run the summary agent.
     """
-    await log.get_logs()
-    await log.get_protocol()
+    await log.get_logs(robot_ip)
+    log.get_protocol(robot_ip)
 
     prompt = build_prompts.build_summary_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
@@ -46,13 +46,13 @@ async def summary_agent(chat_id: str | None = None) -> str:
     return result
 
 
-async def error_agent(chat_id: str | None = None, CDP_URL: str = None) -> str:
+async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = None) -> str:
     """
     Run the error agent.
     """
-    await log.get_logs()
-    await log.get_image()
-    await log.get_protocol()
+    await log.get_logs(robot_ip)
+    log.get_image(robot_ip)
+    log.get_protocol(robot_ip)
 
     prompt = build_prompts.build_error_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)

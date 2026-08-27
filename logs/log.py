@@ -4,9 +4,11 @@ import json
 import requests
 from pathlib import Path
 
+from logs.robot_logs import get_logs as get_robot_logs
+
 HOST_REPO_DIR = Path(__file__).parent.parent / "sandbox"
 
-async def get_logs():
+async def get_logs(robot_ip: str):
     """
     Get the logs from the robot.
     """
@@ -15,16 +17,16 @@ async def get_logs():
         shutil.rmtree(latest)
     latest.mkdir(parents=True)
 
-    zip_path = Path(get_robot_logs(latest, ("ROBOT_IP")))
+    zip_path = Path(get_robot_logs(latest, robot_ip))
     with zipfile.ZipFile(zip_path) as zf:
         zf.extractall(latest)
 
-def get_image():
+def get_image(robot_ip: str):
     """
     Get the image from the robot.
     """
     headers = {"opentrons-version": "*"}
-    base = f"http://{test.ROBOT_IP}:31950"
+    base = f"http://{robot_ip}:31950"
     run_id = requests.get(
         f"{base}/runs", headers=headers, params={"pageLength": 1}, timeout=10
     ).json()["data"][0]["id"]
@@ -38,12 +40,12 @@ def get_image():
     (HOST_REPO_DIR / "error.jpg").write_bytes(image.content)
     return image.content
 
-def get_protocol():
+def get_protocol(robot_ip: str):
     """
     Get the protocol from the robot.
     """
     headers = {"opentrons-version": "*"}
-    base = f"http://{test.ROBOT_IP}:31950"
+    base = f"http://{robot_ip}:31950"
     run = requests.get(
         f"{base}/runs", headers=headers, params={"pageLength": 1}, timeout=10
     ).json()["data"][0]

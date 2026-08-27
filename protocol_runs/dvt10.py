@@ -135,7 +135,7 @@ async def run():
         def _spawn_summary():
             try:
                 print("Spawning summary agent")
-                task = asyncio.create_task(agent_runner.summary_agent())
+                task = asyncio.create_task(agent_runner.summary_agent(ROBOT_IP))
                 pending.add(task)
                 task.add_done_callback(pending.discard)
             except Exception as e:
