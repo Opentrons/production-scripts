@@ -1,10 +1,12 @@
 #from agent import agent_runner
 import argparse
 import robots
+import asyncio
+import importlib
 
 parser = argparse.ArgumentParser("Connect to a robot")
 parser.add_argument("robot", type=str, help="The robot to connect to")
 args = parser.parse_args()
 
-CDP_URL = robots.robots[args.robot]
-print(f"Connecting to {args.robot} at {CDP_URL}")
+mod = importlib.import_module(f"protocol_runs.{args.robot}")
+
