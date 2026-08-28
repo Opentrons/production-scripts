@@ -4,12 +4,13 @@ description: >
   First-layer skills router and catalog: which skill to open for a task, and how
   to read only what is needed with find/grep/head instead of loading whole trees.
   MUST OPEN first on every turn that needs skill context — before Flex, ODD,
-  Playwright, or any other skill. Nested Flex skills are not in the top-level
-  skill index; discover them from this catalog or with the commands below.
+  Playwright, Jira MCP, or any other skill. Nested Flex and Jira MCP skills are
+  not in the top-level skill index; discover them from this catalog or with
+  the commands below.
   Routes robot failures to robot-log-triage (logs + error.jpg + protocol.py),
   HTTP fixit / AWAITING_RECOVERY recovery to error-recovery-fixit, UI
-  recovery to playwright-cli, and Flex technique detail to
-  opentrons-flex-skills.
+  recovery to playwright-cli, Flex technique detail to
+  opentrons-flex-skills, and Jira/Confluence MCP work to jira-mcp-skills.
   TEMPORARILY DISABLED: protocol-agent / protocol_agent handoff — do not open
   or invoke; describe protocol edits in diagnosis only.
   SKIP never when skills may apply.
@@ -18,8 +19,8 @@ description: >
 # Skill Context — First Layer
 
 This is the **entry skill**. Open it before any other skill. Everything else
-(Flex protocol skills, log triage, HTTP fixit recovery, Playwright actions, ODD)
-comes after you decide it applies here.
+(Flex protocol skills, log triage, HTTP fixit recovery, Playwright actions, ODD,
+Jira MCP) comes after you decide it applies here.
 
 Skills are mounted under `.agents/` in the sandbox (host: `agent/skills/`).
 Each skill is a directory with a `SKILL.md` plus optional `references/`,
@@ -32,7 +33,8 @@ frontmatter + targeted `grep` over reading every `SKILL.md` end-to-end.
 
 1. **Start here** — you already opened `skill-context`; do not open peers yet.
 2. **Classify the task** (Flex protocol write, robot failure / recovery,
-   HTTP fixit / AWAITING_RECOVERY, ODD touchscreen, browser/Playwright, other).
+   HTTP fixit / AWAITING_RECOVERY, ODD touchscreen, browser/Playwright,
+   Jira/Confluence MCP, other).
 3. **Match a skill** from the catalog below (or discover with the commands).
 4. **Confirm with frontmatter** — read only the YAML `description` (`OPEN` / `SKIP` / `MUST OPEN`).
 5. **Open that skill** only if the trigger matches. Then read `SKILL.md` body sections you need.
@@ -92,11 +94,33 @@ prefer those docs + API lookup tools over memorizing identifiers from skill bodi
 | `playwright-cli` | `.agents/playwright-cli/SKILL.md` | **MUST OPEN** for any UI action (snapshot, click, type, navigate, confirm recovery). Required after log triage when the fix is on-screen. |
 | `opentrons-odd` | `.agents/opentrons-odd/SKILL.md` | ODD screen map / tap conventions — open **after** `playwright-cli` when driving the touchscreen |
 
+### Jira / Atlassian MCP (`.agents/jira-mcp-skills/`)
+
+These live under a nested folder. Open them by path after this skill says they
+apply. Namespace: `plugin-atlassian-atlassian`.
+
+| Priority | Skill | Role |
+|---|---|---|
+| 1 | `jira-mcp-usage` | **MUST OPEN** first for every Jira/Confluence MCP call — auth, `cloudId`, invocation, tool map |
+| 2 | `jira-search` | Rovo `search`, JQL, pagination, field selection |
+| 2 | `jira-project-metadata` | Projects, issue types, required fields, users, link types |
+| 3 | `jira-issue-lifecycle` | Get / create / edit / comment / transition / worklog / link |
+
+Paths (from skills root `.agents/`):
+
+```text
+jira-mcp-skills/<skill-name>/SKILL.md
+```
+
+Do not invent MCP tool names. Writes (create/edit/transition/comment) need
+explicit user intent. Default `cloudId` for this workspace is
+`https://opentrons.atlassian.net`.
+
 ## Efficient discovery commands
 
 Run from the skills root (`.agents/`). Use `grep` — `rg` is not installed.
 
-### List all skills (including nested Flex)
+### List all skills (including nested Flex / Jira MCP)
 
 ```bash
 find . -name SKILL.md | sort
@@ -120,7 +144,7 @@ grep -rnE --include=SKILL.md -A 8 '^(name|description):' .
 ### Find which skill mentions a topic
 
 ```bash
-grep -rniE --include=SKILL.md 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\.log|error.?recovery|protocol\.py' .
+grep -rniE --include=SKILL.md 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\.log|error.?recovery|protocol\.py|jira|cloudId|JQL' .
 ```
 
 Search references without opening unrelated skills:
@@ -155,6 +179,7 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 | Issue fixit commands / resume a run in `awaiting-recovery*` via HTTP | `error-recovery-fixit` | after triage when the same run can continue with fixit motion/resume (not a protocol rewrite) |
 | Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
+| Jira/Confluence MCP (search, ticket, comment, transition) | `jira-mcp-usage` | `jira-search` / `jira-project-metadata` / `jira-issue-lifecycle` as needed |
 
 ## Anti-patterns
 
@@ -169,6 +194,7 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
   per-load map is filled, or using Flex API patterns to override a slot/item
   disagree.
 - Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
+- Calling Atlassian MCP tools without opening `jira-mcp-usage`, or inventing tool names / `cloudId`s.
 - As Error agent: rewriting `protocol.py` yourself (protocol agent is also temporarily disabled — describe the needed edit only).
 - # TEMPORARILY DISABLED with protocol agent — re-enable later:
 # - As Error agent: rewriting `protocol.py` yourself instead of opening `protocol-agent` and calling `protocol_agent`.

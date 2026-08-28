@@ -8,6 +8,7 @@ from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 # from openai.types.responses import ResponseTextDeltaEvent
 from agent import build_prompts
+from ticketing.jira import attach_jira_file, create_jira_issue
 # TEMPORARILY DISABLED with protocol agent — re-enable later
 # from analysis import analysis as run_protocol_analysis
 
@@ -76,6 +77,13 @@ def sandbox_manifest(host_repo_dir: Path) -> Manifest:
 #     if isinstance(data, ResponseTextDeltaEvent) and data.delta:
 #         print(data.delta, end="", flush=True)
 
+class _JiraFilesystem(Filesystem):
+    """Filesystem without apply_patch (`custom` tools are rejected by this model)."""
+
+    def tools(self):
+        return [t for t in super().tools() if getattr(t, "name", None) != "apply_patch"]
+
+
 def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
     """
     Build the summary agent.
@@ -90,6 +98,27 @@ def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
         tools=[],
         capabilities=[
             Filesystem(),
+            Shell(),
+            Skills(
+                from_=LocalDir(src=HOST_SKILLS_DIR),
+            ),
+        ],
+    )
+
+def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the Jira agent.
+    """
+    return SandboxAgent(
+        name="Jira agent",
+        model=model,
+        instructions=(
+            build_prompts.build_jira_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[create_jira_issue, attach_jira_file],
+        capabilities=[
+            _JiraFilesystem(),
             Shell(),
             Skills(
                 from_=LocalDir(src=HOST_SKILLS_DIR),

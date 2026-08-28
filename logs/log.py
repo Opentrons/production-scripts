@@ -30,14 +30,18 @@ def get_image(robot_ip: str):
     run_id = requests.get(
         f"{base}/runs", headers=headers, params={"pageLength": 1}, timeout=10
     ).json()["data"][0]["id"]
-    image_id = requests.get(
+    images = requests.get(
         f"{base}/dataFiles/{run_id}/images", headers=headers, timeout=10
-    ).json()["data"][0]["id"]
+    ).json()["data"]
+    dest = HOST_REPO_DIR / "error.jpg"
+    if not images:
+        dest.unlink(missing_ok=True)
+        return None
     image = requests.get(
-        f"{base}/dataFiles/{image_id}/download", headers=headers, timeout=30
+        f"{base}/dataFiles/{images[0]['id']}/download", headers=headers, timeout=30
     )
     image.raise_for_status()
-    (HOST_REPO_DIR / "error.jpg").write_bytes(image.content)
+    dest.write_bytes(image.content)
     return image.content
 
 def get_protocol(robot_ip: str):
