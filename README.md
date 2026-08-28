@@ -98,6 +98,9 @@ through a single entry point:
   gripper moves, simulation). Error agent opens these to *evaluate* API
   legality **after** the triage deck map; Protocol agent opens them to
   *write or modify* a protocol.
+- **`jira-mcp-skills/`** — nested catalog for the Atlassian Rovo MCP
+  (`plugin-atlassian-atlassian`): auth/`cloudId`, search/JQL, project metadata,
+  and issue create/edit/comment/transition. Open `jira-mcp-usage` first.
 
 `sandbox/.agents/` is the sandbox-mounted copy of `sandbox/skills/`; treat
 `sandbox/skills/` as the source of truth when editing skills.

@@ -113,7 +113,7 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
             Filesystem(),
             Shell(),
             Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
+                from_=LocalDir(src=HOST_SKILLS_DIR / "jira-mcp-skills"),
             ),
         ],
     )
