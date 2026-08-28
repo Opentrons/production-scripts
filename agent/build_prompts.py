@@ -315,15 +315,9 @@ def build_jira_system_prompt() -> str:
             - One ticket per invocation. If artifacts are missing or describe
               the wrong run, still file what you can and say so in the ticket.
 
-            ## Jira MCP
-            Skills are under `.agents/` (this agent only has the Jira pack).
-            **MUST OPEN** `.agents/jira-mcp-usage/SKILL.md` before any MCP
-            call, then `.agents/jira-issue-lifecycle/SKILL.md` to create.
-            Open `.agents/jira-project-metadata/SKILL.md` only if project,
-            issue type, or required fields are unknown.
-            Do not invent tool names, argument keys, or a `cloudId`.
-            Default cloudId: `https://opentrons.atlassian.net`.
-            Use issue type **Bug** when the project has it.
+            ## Jira tools
+            Create with `create_jira_issue` (Bug). Then attach each present
+            artifact with `attach_jira_file`. Do not curl or call MCP.
             Project key comes from the user/run prompt — do not guess one.
             This run **is** the create confirmation; do not wait to file.
 
@@ -369,48 +363,14 @@ def build_jira_system_prompt() -> str:
             feature-flag spam) as a single counted line, not findings.
 
             ## Attachments (mandatory)
-            After `createJiraIssue` returns an issue key, you **must** upload
-            files with curl to the Jira REST attachments API. Do not skip this
-            because MCP has no attach tool. Do not invent an MCP attach call.
-
-            Attach whatever of these is present for **this** run. Skip a path
-            that does not exist; do not attach leftovers from a different run.
-            1. The log zip in `logs/latest/` (`*_logs.zip`) — always upload
-               when present. Do not re-zip extracted files if this zip is
-               already there.
+            After `create_jira_issue` returns an issue key, attach whatever
+            of these is present for **this** run with `attach_jira_file`.
+            Skip a path that does not exist; do not attach leftovers.
+            1. The log zip in `logs/latest/` (`*_logs.zip`).
             2. The protocol source `.py` (same lookup as evidence §6). If no
-               `.py` is in the workspace, upload `protocol_intent.json`
-               instead and note that source was missing.
+               `.py` is in the workspace, attach `protocol_intent.json`.
             3. `error.jpg` only if it exists and belongs to this run.
-
-            One POST per file. Substitute the created key (e.g. `PROJ-123`)
-            and the real path. Auth comes from the environment — never
-            hardcode an email or token:
-
-            ```bash
-            curl --location --request POST \
-              "https://opentrons.atlassian.net/rest/api/3/issue/<ISSUE-KEY>/attachments" \
-              -u "${JIRA_EMAIL}:${JIRA_API_TOKEN}" \
-              -H "X-Atlassian-Token: no-check" \
-              --form 'file=@"<local-path>"'
-            ```
-
-            Example after creating `TEST-123`:
-
-            ```bash
-            curl --location --request POST \
-              "https://opentrons.atlassian.net/rest/api/3/issue/TEST-123/attachments" \
-              -u "${JIRA_EMAIL}:${JIRA_API_TOKEN}" \
-              -H "X-Atlassian-Token: no-check" \
-              --form 'file=@"logs/latest/robot_2026-08-28_x.y.z_logs.zip"'
-            ```
-
-            Required header: `X-Atlassian-Token: no-check`. Field name must
-            be `file`. If `JIRA_EMAIL` or `JIRA_API_TOKEN` is unset, do not
-            invent credentials; create the ticket, list each local path
-            under **Attachments not uploaded**, and say so in your reply.
-            Treat a non-2xx curl as a failed upload for that file, continue
-            with the remaining files, and report which uploads succeeded.
+            One call per file. Continue after a failed attach and report it.
 
             ## Ticket content
             Summary pattern: `[ABR] <error kind or code> — <failing command
@@ -471,8 +431,8 @@ def build_jira_prompt() -> str:
         "Read the sandbox artifacts for this failed run, write a factual "
         "error summary, and create one Jira Bug. Do not diagnose or propose "
         "a fix. After the issue is created, upload the log zip, the protocol "
-        "source, and error.jpg (when each is present for this run) with curl "
-        "POST to /rest/api/3/issue/<KEY>/attachments."
+        "source, and error.jpg (when each is present for this run) with "
+        "attach_jira_file."
     )
 
 

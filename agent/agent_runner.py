@@ -11,7 +11,6 @@ import requests, shutil, json
 from agent import agent_setup, build_prompts
 from database import db_setup, database
 from logs import log
-from ticketing import jira_mcp
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
@@ -121,17 +120,13 @@ async def jira_agent(robot_ip: str) -> str:
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
 
-    await jira_mcp.atlassian.connect()
-    try:
-        result = Runner.run_streamed(
-            agent_setup.build_jira_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
-            prompt,
-            run_config=RunConfig(
-                sandbox=SandboxRunConfig(session=session),
-                workflow_name="Jira ticket",
-            ),
-        )
-        return result
-    finally:
-        await jira_mcp.atlassian.cleanup()
+    result = Runner.run_streamed(
+        agent_setup.build_jira_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
+        prompt,
+        run_config=RunConfig(
+            sandbox=SandboxRunConfig(session=session),
+            workflow_name="Jira ticket",
+        ),
+    )
+    return result
 
