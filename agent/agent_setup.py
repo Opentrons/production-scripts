@@ -97,6 +97,27 @@ def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
         ],
     )
 
+def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the Jira agent.
+    """
+    return SandboxAgent(
+        name="Jira agent",
+        model=model,
+        instructions=(
+            build_prompts.build_jira_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            Shell(),
+            Skills(
+                from_=LocalDir(src=HOST_SKILLS_DIR),
+            ),
+        ],
+    )
+
     
 def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
     """
