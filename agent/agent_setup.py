@@ -77,6 +77,13 @@ def sandbox_manifest(host_repo_dir: Path) -> Manifest:
 #     if isinstance(data, ResponseTextDeltaEvent) and data.delta:
 #         print(data.delta, end="", flush=True)
 
+class _JiraFilesystem(Filesystem):
+    """Filesystem without apply_patch (`custom` tools are rejected by this model)."""
+
+    def tools(self):
+        return [t for t in super().tools() if getattr(t, "name", None) != "apply_patch"]
+
+
 def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
     """
     Build the summary agent.
@@ -111,7 +118,7 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
         tools=[create_jira_issue, attach_jira_file],
         capabilities=[
-            Filesystem(),
+            _JiraFilesystem(),
             Shell(),
             Skills(
                 from_=LocalDir(src=HOST_SKILLS_DIR),

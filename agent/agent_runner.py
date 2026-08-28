@@ -128,5 +128,11 @@ async def jira_agent(robot_ip: str) -> str:
             workflow_name="Jira ticket",
         ),
     )
+    async for event in result.stream_events():
+        if event.type == "raw_response_event" and isinstance(
+            event.data, ResponseTextDeltaEvent
+        ):
+            print(event.data.delta, end="", flush=True)
+    print(flush=True)
     return result
 

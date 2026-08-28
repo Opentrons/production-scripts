@@ -316,9 +316,9 @@ def build_jira_system_prompt() -> str:
               the wrong run, still file what you can and say so in the ticket.
 
             ## Jira tools
-            Create with `create_jira_issue` (Bug). Then attach each present
-            artifact with `attach_jira_file`. Do not curl or call MCP.
-            Project key comes from the user/run prompt — do not guess one.
+            Create with `create_jira_issue` (Bug under epic **RQA-6052**).
+            Then attach each present artifact with `attach_jira_file`.
+            Do not curl, call MCP, or pick a different epic.
             This run **is** the create confirmation; do not wait to file.
 
             ## Context budget
@@ -429,10 +429,10 @@ def build_jira_prompt() -> str:
     """
     return (
         "Read the sandbox artifacts for this failed run, write a factual "
-        "error summary, and create one Jira Bug. Do not diagnose or propose "
-        "a fix. After the issue is created, upload the log zip, the protocol "
-        "source, and error.jpg (when each is present for this run) with "
-        "attach_jira_file."
+        "error summary, and create one Jira Bug under epic RQA-6052. "
+        "Do not diagnose or propose a fix. After the issue is created, "
+        "upload the log zip, the protocol source, and error.jpg (when each "
+        "is present for this run) with attach_jira_file."
     )
 
 

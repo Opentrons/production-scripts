@@ -5,6 +5,7 @@ import requests
 from agents import function_tool
 
 JIRA = "https://opentrons.atlassian.net"
+EPIC_KEY = "RQA-6052"
 SANDBOX = Path(__file__).resolve().parent.parent / "sandbox"
 
 
@@ -13,17 +14,19 @@ def _auth():
 
 
 @function_tool
-def create_jira_issue(project_key: str, summary: str, description: str) -> str:
-    """Create a Jira Bug. Returns the issue key and browse URL."""
+def create_jira_issue(summary: str, description: str) -> str:
+    """Create a Jira Bug under epic RQA-6052. Returns the issue key and browse URL."""
     r = requests.post(
         f"{JIRA}/rest/api/2/issue",
         auth=_auth(),
         json={
             "fields": {
-                "project": {"key": project_key},
+                "project": {"key": "RQA"},
                 "summary": summary,
                 "issuetype": {"name": "Bug"},
                 "description": description,
+                "parent": {"key": EPIC_KEY},
+                "customfield_10014": EPIC_KEY,
             }
         },
     )
