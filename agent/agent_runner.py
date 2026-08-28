@@ -11,6 +11,7 @@ import requests, shutil, json
 from agent import agent_setup, build_prompts
 from database import db_setup, database
 from logs import log
+from ticketing import jira_mcp
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
@@ -102,4 +103,35 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = 
 
     print(f"chat_id={chat_id}", flush=True)
     return chat_id
+
+
+async def jira_agent(robot_ip: str) -> str:
+    """
+    Run the Jira agent.
+    """
+    await log.get_logs(robot_ip)
+    log.get_image(robot_ip)
+    log.get_protocol(robot_ip)
+
+    prompt = build_prompts.build_jira_prompt()
+    chat_id = database.create_chat(title="Jira ticket")
+    database.add_message(chat_id, "user", prompt)
+
+    client = UnixLocalSandboxClient()
+    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+    await session.start()
+
+    await jira_mcp.atlassian.connect()
+    try:
+        result = Runner.run_streamed(
+            agent_setup.build_jira_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
+            prompt,
+            run_config=RunConfig(
+                sandbox=SandboxRunConfig(session=session),
+                workflow_name="Jira ticket",
+            ),
+        )
+        return result
+    finally:
+        await jira_mcp.atlassian.cleanup()
 

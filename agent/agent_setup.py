@@ -8,6 +8,7 @@ from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 # from openai.types.responses import ResponseTextDeltaEvent
 from agent import build_prompts
+from ticketing import jira_mcp
 # TEMPORARILY DISABLED with protocol agent — re-enable later
 # from analysis import analysis as run_protocol_analysis
 
@@ -109,6 +110,7 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
         ),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
         tools=[],
+        mcp_servers=[jira_mcp.atlassian],
         capabilities=[
             Filesystem(),
             Shell(),

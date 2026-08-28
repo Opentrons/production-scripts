@@ -1,3 +1,5 @@
+import os
+
 from agents.mcp import MCPServerStreamableHttp
 
 atlassian = MCPServerStreamableHttp(
@@ -10,5 +12,3 @@ atlassian = MCPServerStreamableHttp(
     },
     cache_tools_list=True,
 )
-
-await atlassian.connect()
