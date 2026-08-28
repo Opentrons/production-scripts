@@ -21,7 +21,7 @@ MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
 
 
-async def summary_agent(robot_ip: str, chat_id: str | None = None) -> str:
+async def summary_agent(robot_ip: str) -> str:
     """
     Run the summary agent.
     """
@@ -29,7 +29,8 @@ async def summary_agent(robot_ip: str, chat_id: str | None = None) -> str:
     log.get_protocol(robot_ip)
 
     prompt = build_prompts.build_summary_prompt()
-    chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
+    chat_id = database.create_chat(title="Summary analysis")
+    database.add_message(chat_id, "user", prompt)
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
@@ -37,7 +38,7 @@ async def summary_agent(robot_ip: str, chat_id: str | None = None) -> str:
 
     result = Runner.run_streamed(
         agent_setup.build_summary_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
-        input_messages,
+        prompt,
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
             workflow_name="Summary analysis",
