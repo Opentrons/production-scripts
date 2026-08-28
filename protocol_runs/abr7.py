@@ -35,7 +35,7 @@ async def protocol_row(page, name, date_added, timeout=60_000):
 
 
 async def reverse(page):
-    row = await protocol_row(page, REVERSE_PROTOCOL, "8/26/26")
+    row = await protocol_row(page, REVERSE_PROTOCOL, "8/28/26")
     await tap(page, row)
     await tap(page, "Start setup")
     await tap(page, "Confirm values")
