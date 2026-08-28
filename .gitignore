@@ -2,8 +2,9 @@
 .env
 .DS_Store
 __pycache__/
-agent/logs/
-agent/Library/
-agent/.tmp/
-agent/.playwright-cli
-agent/.config/
+sandbox/.agents/
+database/chats.db
+sandbox/Library/
+sandbox/.opentrons/
+sandbox/logs
+sandbox/protocol_intent.json
