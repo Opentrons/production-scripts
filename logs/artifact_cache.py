@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 from logs import log
+import requests
+
+HOST_REPO_DIR = Path(__file__).parent.parent / "sandbox"
 
 @dataclass
 class RunArtifacts:
@@ -11,6 +14,19 @@ class RunArtifacts:
 
 _cache: dict[str, RunArtifacts] = {}
 
+def _latest_run_id(robot_ip: str) -> str:
+    headers = {"opentrons-version": "*"}
+    base = f"http://{robot_ip}:31950"
+    data = requests.get(
+        f"{base}/runs",
+        headers=headers,
+        params={"pageLength": 1},
+        timeout=10,
+    ).json()["data"]
+    if not data:
+        raise RuntimeError("No runs found")
+    return data[0]["id"]
+
 async def ensure_artifacts(robot_ip: str, *, need_image: bool = False) -> RunArtifacts:
     run_id = _latest_run_id(robot_ip)
 
@@ -18,15 +34,15 @@ async def ensure_artifacts(robot_ip: str, *, need_image: bool = False) -> RunArt
     if hit is not None:
         if need_image and (hit.error_image is None or not hit.error_image.exists()):
             log.get_image(robot_ip)
-            hit.error_image = HOST_REPO_DIR / "sandbox" / "error.jpg"
+            hit.error_image = HOST_REPO_DIR / "error.jpg"
         return hit
 
     await log.get_logs(robot_ip)
-    log.get_protocol(robot_ip)
+    log.get_protocol(robot_ip)  
     error_image = None
     if need_image:
         log.get_image(robot_ip)
-        error_image = HOST_REPO_DIR / "sandbox" / "error.jpg"
+        error_image = HOST_REPO_DIR / "error.jpg"
 
     art = RunArtifacts(
         run_id=run_id,
