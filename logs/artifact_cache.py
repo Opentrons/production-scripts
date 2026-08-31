@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
-import log
+from logs import log
 
 @dataclass
 class RunArtifacts:
@@ -18,7 +18,7 @@ async def ensure_artifacts(robot_ip: str, *, need_image: bool = False) -> RunArt
     if hit is not None:
         if need_image and (hit.error_image is None or not hit.error_image.exists()):
             log.get_image(robot_ip)
-            hit.error_image = HOST_IMAGES_DIR / "error.jpg"
+            hit.error_image = HOST_REPO_DIR / "sandbox" / "error.jpg"
         return hit
 
     await log.get_logs(robot_ip)
@@ -26,7 +26,7 @@ async def ensure_artifacts(robot_ip: str, *, need_image: bool = False) -> RunArt
     error_image = None
     if need_image:
         log.get_image(robot_ip)
-        error_image = HOST_IMAGES_DIR / "error.jpg"
+        error_image = HOST_REPO_DIR / "sandbox" / "error.jpg"
 
     art = RunArtifacts(
         run_id=run_id,

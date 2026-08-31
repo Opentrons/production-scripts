@@ -12,6 +12,7 @@ from agent import agent_setup, build_prompts
 from database import db_setup, database
 from logs import log
 from logs.token_count import calculate_cost
+from logs.artifact_cache import ensure_artifacts
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
@@ -27,8 +28,7 @@ async def summary_agent(robot_ip: str) -> str:
     """
     Run the summary agent.
     """
-    await log.get_logs(robot_ip)
-    log.get_protocol(robot_ip)
+    await ensure_artifacts(robot_ip, need_image=True)
 
     prompt = build_prompts.build_summary_prompt()
     chat_id = database.create_chat(title="Summary analysis")
