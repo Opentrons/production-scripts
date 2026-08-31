@@ -1,9 +1,10 @@
 import re
+import asyncio
 from contextlib import asynccontextmanager
-
 from playwright.async_api import async_playwright
+from agent import agent_runner
 
-ROBOT_IP = "10.14.19.111"
+ROBOT_IP = "10.14.19.71"
 CDP_URL = f"http://{ROBOT_IP}:9223"
 START_PROTOCOL = "Minipreps with 96-Channel Pipette (Return Tips) - Short Collar"
 REVERSE_PROTOCOL = "Reverse Minipreps with 96-Channel Pipette (Return Tips) - Short Collar"
@@ -16,8 +17,8 @@ async def goto_route(page, route):
 
 async def tap(page, target, exact=True):
     if isinstance(target, str):
-        target = page.get_by_text(target, exact=exact).first
-    await target.wait_for(state="visible", timeout=10_000)
+        target = page.get_by_text(target, exact=True).first
+    await target.wait_for(state="visible", timeout=100_000)
     await target.scroll_into_view_if_needed()
     box = await target.bounding_box()
     await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -35,7 +36,7 @@ async def protocol_row(page, name, date_added, timeout=60_000):
 
 
 async def reverse(page):
-    row = await protocol_row(page, REVERSE_PROTOCOL, "8/24/26")
+    row = await protocol_row(page, REVERSE_PROTOCOL, "8/31/26")
     await tap(page, row)
     await tap(page, "Start setup")
     await tap(page, "Confirm values")
@@ -46,13 +47,16 @@ async def reverse(page):
     play = page.get_by_role("button", name="play")
     await play.wait_for(state="visible", timeout=10_000)
     await tap(page, play)
-    start_btn = page.get_by_role("button", name="Start run")
+    start_btn = page.get_by_role("button", name="Start run").first
     await start_btn.wait_for(state="visible", timeout=10_000)
     await tap(page, start_btn)
+    proceed_btn = page.get_by_role("button", name="Proceed to run").first
+    await proceed_btn.wait_for(state="visible", timeout=10_000)
+    await tap(page, proceed_btn)
 
 
 async def start(page):
-    row = await protocol_row(page, START_PROTOCOL, "8/24/26")
+    row = await protocol_row(page, START_PROTOCOL, "8/31/26")
     await tap(page, row)
     await tap(page, "Start setup")
     await tap(page, "Confirm values")
@@ -63,9 +67,12 @@ async def start(page):
     play = page.get_by_role("button", name="play")
     await play.wait_for(state="visible", timeout=100_000)
     await tap(page, play)
-    start_btn = page.get_by_role("button", name="Start run")
+    start_btn = page.get_by_role("button", name="Start run").first
     await start_btn.wait_for(state="visible", timeout=10_000)
     await tap(page, start_btn)
+    proceed_btn = page.get_by_role("button", name="Proceed to run").first
+    await proceed_btn.wait_for(state="visible", timeout=10_000)
+    await tap(page, proceed_btn)
 
 
 async def error(page):
@@ -74,22 +81,16 @@ async def error(page):
 
 async def reset(page):
     await tap(page, "Return to dashboard")
-    # The tap only kicks off an async dismiss of the current run; the app calls
-    # navigate('/dashboard') when that settles, which clobbers any route we set
-    # in the meantime. Let it land before hash-routing away.
     await page.wait_for_function(
         "() => window.location.hash.startsWith('#/dashboard')", timeout=180_000
     )
     await goto_route(page, "#/protocols")
-    # The list renders an empty state until useAllProtocolsQuery resolves.
     await page.get_by_text("Date Added", exact=True).wait_for(
         state="visible", timeout=60_000
     )
 
 
-async def wait_for_run_outcome(page, timeout=600_000) -> str:
-    # The summary header is one of "Run completed", "Run completed with
-    # warnings", "Run failed", "Run canceled" or "Run canceled with errors".
+async def wait_for_run_outcome(page, timeout=0) -> str:
     summary = page.get_by_text(re.compile(r"^Run (completed|failed|canceled)")).first
     errored = page.get_by_text("Launch recovery mode", exact=True)
     await summary.or_(errored).first.wait_for(state="visible", timeout=timeout)
@@ -103,10 +104,17 @@ async def wait_for_run_outcome(page, timeout=600_000) -> str:
     return "completed" if header.startswith("Run completed") else "error"
 
 
-async def wait_for_run_complete(page, timeout=600_000):
+async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
     if outcome == "error":
-        raise RuntimeError("run ended on Error screen")
+        await agent_runner.jira_agent(ROBOT_IP)
+        answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
+        if answer not in ("y", "yes"):
+            raise SystemExit("terminated by user after error")
+    response = await agent_runner.summary_agent(ROBOT_IP)
+    usage = response.context_wrapper.usage
+    calculate_cost(usage)
+    
 
 
 @asynccontextmanager
@@ -121,14 +129,13 @@ async def connect():
 async def run():
     async with connect() as page:
         while True:
-            await start(page)
             await wait_for_run_complete(page)
             await reset(page)
             await reverse(page)
             await wait_for_run_complete(page)
             await reset(page)
+            await start(page)
 
 
 if __name__ == "__main__":
-    import asyncio
     asyncio.run(run())
