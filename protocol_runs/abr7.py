@@ -3,6 +3,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from playwright.async_api import async_playwright
 from agent import agent_runner
+from logs.token_count import calculate_cost
 
 ROBOT_IP = "10.14.19.71"
 CDP_URL = f"http://{ROBOT_IP}:9223"
