@@ -118,6 +118,7 @@ async def connect():
     async with async_playwright() as playwright:
         browser = await playwright.chromium.connect_over_cdp(CDP_URL)
         page = browser.contexts[0].pages[0]
+        await goto_route(page, "#/protocols")
         yield page
 
 
@@ -134,6 +135,7 @@ async def run():
                 print(f"Error spawning summary agent: {e}")
 
         while True:
+            await start(page)
             await wait_for_run_complete(page)
             _spawn_summary()
             await reset(page)
@@ -141,7 +143,6 @@ async def run():
             await wait_for_run_complete(page)
             _spawn_summary()
             await reset(page)
-            await start(page)
 
 
 if __name__ == "__main__":

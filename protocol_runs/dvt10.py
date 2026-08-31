@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import asyncio
 from agent import agent_runner
 from playwright.async_api import async_playwright
+from logs.token_count import calculate_cost
 
 ROBOT_IP = "10.14.19.113"
 CDP_URL = f"http://{ROBOT_IP}:9223"
@@ -114,10 +115,22 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
     if outcome == "error":
-        await agent_runner.jira_agent(ROBOT_IP)
+        print("Run ended on Error screen. Spawning Jira summary agent")
+        response = await agent_runner.jira_agent(ROBOT_IP)
+        usage = response.context_wrapper.usage
+        total_cost, input_tokens, output_tokens = calculate_cost(usage)
+        print(f"Total cost: ${total_cost:.6f}")
+        print(f"Input tokens: {input_tokens}")
+        print(f"Output tokens: {output_tokens}")   
         answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
         if answer not in ("y", "yes"):
             raise SystemExit("terminated by user after error")
+    response = await agent_runner.summary_agent(ROBOT_IP)
+    usage = response.context_wrapper.usage
+    total_cost, input_tokens, output_tokens = calculate_cost(usage)
+    print(f"Total cost: ${total_cost:.6f}")
+    print(f"Input tokens: {input_tokens}")
+    print(f"Output tokens: {output_tokens}")
 
 
 @asynccontextmanager
@@ -142,7 +155,7 @@ async def run():
                 print(f"Error spawning summary agent: {e}")
 
         while True:
-            # await start(page)
+            await start(page)
             await wait_for_run_complete(page)
             _spawn_summary()
             await reset(page)
