@@ -109,9 +109,6 @@ async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
     if outcome == "error":
         await agent_runner.jira_agent(ROBOT_IP)
-        answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
-        if answer not in ("y", "yes"):
-            raise SystemExit("terminated by user after error")
     response = await agent_runner.summary_agent(ROBOT_IP)
     usage = response.context_wrapper.usage
     calculate_cost(usage)
