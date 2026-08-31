@@ -1,7 +1,8 @@
 import re
+import asyncio
 from contextlib import asynccontextmanager
-
 from playwright.async_api import async_playwright
+from agent import agent_runner
 
 ROBOT_IP = "10.14.19.71"
 CDP_URL = f"http://{ROBOT_IP}:9223"
@@ -16,7 +17,7 @@ async def goto_route(page, route):
 
 async def tap(page, target, exact=True):
     if isinstance(target, str):
-        target = page.get_by_text(target, exact=exact).first
+        target = page.get_by_text(target, exact=True).first
     await target.wait_for(state="visible", timeout=100_000)
     await target.scroll_into_view_if_needed()
     box = await target.bounding_box()
@@ -80,23 +81,16 @@ async def error(page):
 
 async def reset(page):
     await tap(page, "Return to dashboard")
-    # The tap only kicks off an async dismiss of the current run; the app calls
-    # navigate('/dashboard') when that settles, which clobbers any route we set
-    # in the meantime. Let it land before hash-routing away.
     await page.wait_for_function(
         "() => window.location.hash.startsWith('#/dashboard')", timeout=180_000
     )
     await goto_route(page, "#/protocols")
-    # The list renders an empty state until useAllProtocolsQuery resolves.
     await page.get_by_text("Date Added", exact=True).wait_for(
         state="visible", timeout=60_000
     )
 
 
 async def wait_for_run_outcome(page, timeout=0) -> str:
-    # timeout=0: wait indefinitely until the run finishes or errors
-    # The summary header is one of "Run completed", "Run completed with
-    # warnings", "Run failed", "Run canceled" or "Run canceled with errors".
     summary = page.get_by_text(re.compile(r"^Run (completed|failed|canceled)")).first
     errored = page.get_by_text("Launch recovery mode", exact=True)
     await summary.or_(errored).first.wait_for(state="visible", timeout=timeout)
@@ -113,7 +107,7 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
     if outcome == "error":
-        await jira_agent(ROBOT_IP)
+        await agent_runner.jira_agent(ROBOT_IP)
         answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
         if answer not in ("y", "yes"):
             raise SystemExit("terminated by user after error")
@@ -124,21 +118,31 @@ async def connect():
     async with async_playwright() as playwright:
         browser = await playwright.chromium.connect_over_cdp(CDP_URL)
         page = browser.contexts[0].pages[0]
-        await goto_route(page, "#/protocols")
         yield page
 
 
 async def run():
     async with connect() as page:
+        pending = set()
+        def _spawn_summary():
+            try:
+                print("Spawning summary agent")
+                task = asyncio.create_task(agent_runner.summary_agent(ROBOT_IP))
+                pending.add(task)
+                task.add_done_callback(pending.discard)
+            except Exception as e:
+                print(f"Error spawning summary agent: {e}")
+
         while True:
-            await start(page)
             await wait_for_run_complete(page)
+            _spawn_summary()
             await reset(page)
             await reverse(page)
             await wait_for_run_complete(page)
+            _spawn_summary()
             await reset(page)
+            await start(page)
 
 
 if __name__ == "__main__":
-    import asyncio
     asyncio.run(run())
