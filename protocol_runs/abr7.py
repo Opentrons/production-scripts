@@ -111,6 +111,10 @@ async def wait_for_run_complete(page, timeout=0):
         answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
         if answer not in ("y", "yes"):
             raise SystemExit("terminated by user after error")
+    response = await agent_runner.summary_agent(ROBOT_IP)
+    usage = response.context_wrapper.usage
+    calculate_cost(usage)
+    
 
 
 @asynccontextmanager
@@ -124,25 +128,13 @@ async def connect():
 
 async def run():
     async with connect() as page:
-        pending = set()
-        def _spawn_summary():
-            try:
-                print("Spawning summary agent")
-                task = asyncio.create_task(agent_runner.summary_agent(ROBOT_IP))
-                pending.add(task)
-                task.add_done_callback(pending.discard)
-            except Exception as e:
-                print(f"Error spawning summary agent: {e}")
-
         while True:
-            await start(page)
             await wait_for_run_complete(page)
-            _spawn_summary()
             await reset(page)
             await reverse(page)
             await wait_for_run_complete(page)
-            _spawn_summary()
             await reset(page)
+            await start(page)
 
 
 if __name__ == "__main__":

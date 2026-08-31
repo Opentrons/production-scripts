@@ -11,6 +11,7 @@ import requests, shutil, json
 from agent import agent_setup, build_prompts
 from database import db_setup, database
 from logs import log
+from logs.token_count import calculate_cost
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
@@ -19,6 +20,7 @@ LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
+SUMMARY_AGENT_MAX_TURNS = 100
 
 
 async def summary_agent(robot_ip: str) -> str:
@@ -43,7 +45,14 @@ async def summary_agent(robot_ip: str) -> str:
             sandbox=SandboxRunConfig(session=session),
             workflow_name="Summary analysis",
         ),
+        max_turns=SUMMARY_AGENT_MAX_TURNS,
     )
+    async for event in result.stream_events():
+        if event.type == "raw_response_event" and isinstance(
+            event.data, ResponseTextDeltaEvent
+        ):
+            print(event.data.delta, end="", flush=True)   
+    print(flush=True)
     return result
 
 
