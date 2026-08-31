@@ -60,9 +60,7 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = 
     """
     Run the error agent.
     """
-    await log.get_logs(robot_ip)
-    log.get_image(robot_ip)
-    log.get_protocol(robot_ip)
+    await ensure_artifacts(robot_ip, need_image=True)
 
     prompt = build_prompts.build_error_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
@@ -117,9 +115,7 @@ async def jira_agent(robot_ip: str) -> str:
     """
     Run the Jira agent.
     """
-    await log.get_logs(robot_ip)
-    log.get_image(robot_ip)
-    log.get_protocol(robot_ip)
+    await ensure_artifacts(robot_ip, need_image=False)
 
     prompt = build_prompts.build_jira_prompt()
     chat_id = database.create_chat(title="Jira ticket")
