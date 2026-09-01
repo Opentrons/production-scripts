@@ -6,7 +6,7 @@ sandbox/.agents/
 database/chats.db
 sandbox/Library/
 sandbox/.opentrons/
-sandbox/logs
+
 sandbox/protocol_intent.json
 sandbox/run_summary.md
 

@@ -1,0 +1,4747 @@
+{
+  "commands": [
+    {
+      "id": "f7351c16-bf27-4275-aa44-04baa70904a9",
+      "key": "50c7ae73a4e3f7129874f39dfb514803",
+      "commandType": "home",
+      "createdAt": "2026-09-01T13:21:19.011494Z",
+      "startedAt": "2026-09-01T13:21:19.016166Z",
+      "completedAt": "2026-09-01T13:21:27.729502Z",
+      "status": "succeeded",
+      "params": {},
+      "notes": []
+    },
+    {
+      "id": "cf99e1c1-3298-4fee-a4a7-8334115e630a",
+      "key": "8511b05ba5565bf0e6dcccd800e2ee23",
+      "commandType": "loadModule",
+      "createdAt": "2026-09-01T13:21:27.734357Z",
+      "startedAt": "2026-09-01T13:21:27.735225Z",
+      "completedAt": "2026-09-01T13:21:27.740810Z",
+      "status": "succeeded",
+      "params": {
+        "model": "heaterShakerModuleV1",
+        "location": {
+          "slotName": "D1"
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "039d6ba0-0a93-49f7-82b1-f0ed4b1c8e10",
+      "key": "b97e4480a1578eb15e73787ba193bdd5",
+      "commandType": "loadModule",
+      "createdAt": "2026-09-01T13:21:27.746080Z",
+      "startedAt": "2026-09-01T13:21:27.747266Z",
+      "completedAt": "2026-09-01T13:21:27.754056Z",
+      "status": "succeeded",
+      "params": {
+        "model": "temperatureModuleV2",
+        "location": {
+          "slotName": "D3"
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "74707811-1341-434b-b364-51a0002922ad",
+      "key": "dde8d6bda911c45c85095a893fe03859",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:27.762700Z",
+      "startedAt": "2026-09-01T13:21:27.764735Z",
+      "completedAt": "2026-09-01T13:21:27.821349Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "moduleId": "7e60ff29-f161-4324-83ed-79c2b2660399"
+        },
+        "loadName": "opentrons_96_well_aluminum_block",
+        "namespace": "opentrons",
+        "version": 1
+      },
+      "notes": []
+    },
+    {
+      "id": "98a6d069-3686-456a-930d-93a9afb153ee",
+      "key": "2104f5857945e83bb1223f1209bc92ca",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:27.839845Z",
+      "startedAt": "2026-09-01T13:21:27.841068Z",
+      "completedAt": "2026-09-01T13:21:27.859338Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "labwareId": "b9571e48-c89a-4322-8d67-4a219e9acf9f"
+        },
+        "loadName": "opentrons_96_wellplate_200ul_pcr_full_skirt",
+        "namespace": "opentrons",
+        "version": 4,
+        "displayName": "Elution Plate"
+      },
+      "notes": []
+    },
+    {
+      "id": "f830ccce-212b-41ca-a2f7-a5b3cb4d4423",
+      "key": "430bee107b87159f73a2e3d23b99fc3d",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:27.868989Z",
+      "startedAt": "2026-09-01T13:21:27.870700Z",
+      "completedAt": "2026-09-01T13:21:27.871844Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "EMPTY",
+        "labwareId": "77357f6c-7121-42a0-8e44-553ef6f43020",
+        "volumeByWell": {
+          "A1": 0.0,
+          "B1": 0.0,
+          "C1": 0.0,
+          "D1": 0.0,
+          "E1": 0.0,
+          "F1": 0.0,
+          "G1": 0.0,
+          "H1": 0.0,
+          "A2": 0.0,
+          "B2": 0.0,
+          "C2": 0.0,
+          "D2": 0.0,
+          "E2": 0.0,
+          "F2": 0.0,
+          "G2": 0.0,
+          "H2": 0.0,
+          "A3": 0.0,
+          "B3": 0.0,
+          "C3": 0.0,
+          "D3": 0.0,
+          "E3": 0.0,
+          "F3": 0.0,
+          "G3": 0.0,
+          "H3": 0.0,
+          "A4": 0.0,
+          "B4": 0.0,
+          "C4": 0.0,
+          "D4": 0.0,
+          "E4": 0.0,
+          "F4": 0.0,
+          "G4": 0.0,
+          "H4": 0.0,
+          "A5": 0.0,
+          "B5": 0.0,
+          "C5": 0.0,
+          "D5": 0.0,
+          "E5": 0.0,
+          "F5": 0.0,
+          "G5": 0.0,
+          "H5": 0.0,
+          "A6": 0.0,
+          "B6": 0.0,
+          "C6": 0.0,
+          "D6": 0.0,
+          "E6": 0.0,
+          "F6": 0.0,
+          "G6": 0.0,
+          "H6": 0.0,
+          "A7": 0.0,
+          "B7": 0.0,
+          "C7": 0.0,
+          "D7": 0.0,
+          "E7": 0.0,
+          "F7": 0.0,
+          "G7": 0.0,
+          "H7": 0.0,
+          "A8": 0.0,
+          "B8": 0.0,
+          "C8": 0.0,
+          "D8": 0.0,
+          "E8": 0.0,
+          "F8": 0.0,
+          "G8": 0.0,
+          "H8": 0.0,
+          "A9": 0.0,
+          "B9": 0.0,
+          "C9": 0.0,
+          "D9": 0.0,
+          "E9": 0.0,
+          "F9": 0.0,
+          "G9": 0.0,
+          "H9": 0.0,
+          "A10": 0.0,
+          "B10": 0.0,
+          "C10": 0.0,
+          "D10": 0.0,
+          "E10": 0.0,
+          "F10": 0.0,
+          "G10": 0.0,
+          "H10": 0.0,
+          "A11": 0.0,
+          "B11": 0.0,
+          "C11": 0.0,
+          "D11": 0.0,
+          "E11": 0.0,
+          "F11": 0.0,
+          "G11": 0.0,
+          "H11": 0.0,
+          "A12": 0.0,
+          "B12": 0.0,
+          "C12": 0.0,
+          "D12": 0.0,
+          "E12": 0.0,
+          "F12": 0.0,
+          "G12": 0.0,
+          "H12": 0.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "7b6202ce-fc5f-488f-ad29-fe695afc70f0",
+      "key": "aad484ed765bea15b5f86bbe4de388de",
+      "commandType": "loadLidStack",
+      "createdAt": "2026-09-01T13:21:27.908044Z",
+      "startedAt": "2026-09-01T13:21:27.909592Z",
+      "completedAt": "2026-09-01T13:21:27.966197Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "slotName": "C3"
+        },
+        "loadName": "opentrons_tough_universal_lid",
+        "namespace": "opentrons",
+        "version": 2,
+        "quantity": 2
+      },
+      "notes": []
+    },
+    {
+      "id": "d3b609db-8278-485c-becf-8ade0fd148d7",
+      "key": "d83653762c25d01f1a05dc60ed5c7316",
+      "commandType": "loadModule",
+      "createdAt": "2026-09-01T13:21:27.981108Z",
+      "startedAt": "2026-09-01T13:21:27.982694Z",
+      "completedAt": "2026-09-01T13:21:28.000178Z",
+      "status": "succeeded",
+      "params": {
+        "model": "magneticBlockV1",
+        "location": {
+          "slotName": "C1"
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "d8865917-834d-4868-888b-17601cbb2515",
+      "key": "1308b3cc607b53a311fe9feef3c190cc",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:28.042648Z",
+      "startedAt": "2026-09-01T13:21:28.047681Z",
+      "completedAt": "2026-09-01T13:21:28.093384Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "slotName": "C2"
+        },
+        "loadName": "opentrons_tough_1_reservoir_300ml",
+        "namespace": "opentrons",
+        "version": 2,
+        "displayName": "Liquid Waste"
+      },
+      "notes": []
+    },
+    {
+      "id": "d86d9881-2272-4498-8209-b449d3266e6a",
+      "key": "9d3b442dfb2d2968b479c2702730ab3c",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:28.110354Z",
+      "startedAt": "2026-09-01T13:21:28.111515Z",
+      "completedAt": "2026-09-01T13:21:28.189691Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "slotName": "D2"
+        },
+        "loadName": "opentrons_tough_12_reservoir_22ml",
+        "namespace": "opentrons",
+        "version": 2,
+        "displayName": "Reagent Reservoir 1"
+      },
+      "notes": []
+    },
+    {
+      "id": "21f38cf0-1a6e-4513-b1f5-f6086b0deb6d",
+      "key": "04e07b44c6cef53567478545d6526344",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:28.310129Z",
+      "startedAt": "2026-09-01T13:21:28.319918Z",
+      "completedAt": "2026-09-01T13:21:28.357051Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "EMPTY",
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "volumeByWell": {
+          "A1": 0.0,
+          "A2": 0.0,
+          "A3": 0.0,
+          "A4": 0.0,
+          "A5": 0.0,
+          "A6": 0.0,
+          "A7": 0.0,
+          "A8": 0.0,
+          "A9": 0.0,
+          "A10": 0.0,
+          "A11": 0.0,
+          "A12": 0.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "fd36ad1a-ed54-4598-94ca-18b8c8f9f07e",
+      "key": "92459c7e528f7f8a1ccb858d88162cda",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:28.436223Z",
+      "startedAt": "2026-09-01T13:21:28.463718Z",
+      "completedAt": "2026-09-01T13:21:28.651695Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "slotName": "A1"
+        },
+        "loadName": "opentrons_flex_96_tiprack_1000ul",
+        "namespace": "opentrons",
+        "version": 1,
+        "displayName": "Tips 1"
+      },
+      "notes": []
+    },
+    {
+      "id": "70bfae37-7573-4263-beb3-75620ade8490",
+      "key": "5097c0f706416880b8cf09c569e37afd",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:28.775982Z",
+      "startedAt": "2026-09-01T13:21:28.796425Z",
+      "completedAt": "2026-09-01T13:21:28.820001Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "slotName": "A2"
+        },
+        "loadName": "opentrons_flex_96_tiprack_1000ul",
+        "namespace": "opentrons",
+        "version": 1,
+        "displayName": "Tips 2"
+      },
+      "notes": []
+    },
+    {
+      "id": "9097686b-5013-4dfe-abca-356f1616f95a",
+      "key": "20507be7ed978a296933958a336e414d",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:28.855877Z",
+      "startedAt": "2026-09-01T13:21:28.857442Z",
+      "completedAt": "2026-09-01T13:21:28.860322Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "slotName": "B1"
+        },
+        "loadName": "opentrons_flex_96_tiprack_1000ul",
+        "namespace": "opentrons",
+        "version": 1,
+        "displayName": "Tips 3"
+      },
+      "notes": []
+    },
+    {
+      "id": "ae6837b6-d082-4f5e-9515-f45940a28ec1",
+      "key": "37054978be603194e5be042bf17e5c4c",
+      "commandType": "loadPipette",
+      "createdAt": "2026-09-01T13:21:28.886218Z",
+      "startedAt": "2026-09-01T13:21:28.887549Z",
+      "completedAt": "2026-09-01T13:21:28.972088Z",
+      "status": "succeeded",
+      "params": {
+        "pipetteName": "p1000_multi_flex",
+        "mount": "left",
+        "tipOverlapNotAfterVersion": "v3",
+        "liquidPresenceDetection": false
+      },
+      "notes": []
+    },
+    {
+      "id": "051e544e-8bde-4b2b-8aaa-53d6a043d552",
+      "key": "2f7624c2b31bb5bd6845bb3be4662180",
+      "commandType": "loadLabware",
+      "createdAt": "2026-09-01T13:21:29.034426Z",
+      "startedAt": "2026-09-01T13:21:29.042838Z",
+      "completedAt": "2026-09-01T13:21:29.252878Z",
+      "status": "succeeded",
+      "params": {
+        "location": {
+          "moduleId": "206da4f7-9421-496a-acbe-da564f5b2341"
+        },
+        "loadName": "nest_96_wellplate_2ml_deep",
+        "namespace": "opentrons",
+        "version": 5,
+        "displayName": "Extracted Sample Plate"
+      },
+      "notes": []
+    },
+    {
+      "id": "bc3bf532-d91f-4b54-83a6-95935f17a1c4",
+      "key": "e00b417b071a5a7a408404b29625a276",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:29.311992Z",
+      "startedAt": "2026-09-01T13:21:29.323919Z",
+      "completedAt": "2026-09-01T13:21:29.325462Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "EMPTY",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "A1": 0.0,
+          "B1": 0.0,
+          "C1": 0.0,
+          "D1": 0.0,
+          "E1": 0.0,
+          "F1": 0.0,
+          "G1": 0.0,
+          "H1": 0.0,
+          "A2": 0.0,
+          "B2": 0.0,
+          "C2": 0.0,
+          "D2": 0.0,
+          "E2": 0.0,
+          "F2": 0.0,
+          "G2": 0.0,
+          "H2": 0.0,
+          "A3": 0.0,
+          "B3": 0.0,
+          "C3": 0.0,
+          "D3": 0.0,
+          "E3": 0.0,
+          "F3": 0.0,
+          "G3": 0.0,
+          "H3": 0.0,
+          "A4": 0.0,
+          "B4": 0.0,
+          "C4": 0.0,
+          "D4": 0.0,
+          "E4": 0.0,
+          "F4": 0.0,
+          "G4": 0.0,
+          "H4": 0.0,
+          "A5": 0.0,
+          "B5": 0.0,
+          "C5": 0.0,
+          "D5": 0.0,
+          "E5": 0.0,
+          "F5": 0.0,
+          "G5": 0.0,
+          "H5": 0.0,
+          "A6": 0.0,
+          "B6": 0.0,
+          "C6": 0.0,
+          "D6": 0.0,
+          "E6": 0.0,
+          "F6": 0.0,
+          "G6": 0.0,
+          "H6": 0.0,
+          "A7": 0.0,
+          "B7": 0.0,
+          "C7": 0.0,
+          "D7": 0.0,
+          "E7": 0.0,
+          "F7": 0.0,
+          "G7": 0.0,
+          "H7": 0.0,
+          "A8": 0.0,
+          "B8": 0.0,
+          "C8": 0.0,
+          "D8": 0.0,
+          "E8": 0.0,
+          "F8": 0.0,
+          "G8": 0.0,
+          "H8": 0.0,
+          "A9": 0.0,
+          "B9": 0.0,
+          "C9": 0.0,
+          "D9": 0.0,
+          "E9": 0.0,
+          "F9": 0.0,
+          "G9": 0.0,
+          "H9": 0.0,
+          "A10": 0.0,
+          "B10": 0.0,
+          "C10": 0.0,
+          "D10": 0.0,
+          "E10": 0.0,
+          "F10": 0.0,
+          "G10": 0.0,
+          "H10": 0.0,
+          "A11": 0.0,
+          "B11": 0.0,
+          "C11": 0.0,
+          "D11": 0.0,
+          "E11": 0.0,
+          "F11": 0.0,
+          "G11": 0.0,
+          "H11": 0.0,
+          "A12": 0.0,
+          "B12": 0.0,
+          "C12": 0.0,
+          "D12": 0.0,
+          "E12": 0.0,
+          "F12": 0.0,
+          "G12": 0.0,
+          "H12": 0.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "99176324-832b-4abc-af54-278e107fa32c",
+      "key": "5fc39cda34ac48f40b27d156b6f9555b",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:29.465090Z",
+      "startedAt": "2026-09-01T13:21:29.468917Z",
+      "completedAt": "2026-09-01T13:21:29.474226Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "A1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "b7285542-0c64-4cb8-b693-7076eca6791e",
+      "key": "77c77f138df30473c8bbe11ecc7ce3fc",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:29.682412Z",
+      "startedAt": "2026-09-01T13:21:29.684646Z",
+      "completedAt": "2026-09-01T13:21:29.685554Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "B1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "45f7fa2a-be6b-47a4-a7cf-88dcf57b661b",
+      "key": "b744d6f1125892f0148b3d6a3ff4ad1b",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:29.912004Z",
+      "startedAt": "2026-09-01T13:21:29.936326Z",
+      "completedAt": "2026-09-01T13:21:29.937191Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "C1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "a60717ce-2070-4862-bd27-fc1b32b4e544",
+      "key": "b5692a8eb56641155af67d642fec6780",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:29.972111Z",
+      "startedAt": "2026-09-01T13:21:29.973459Z",
+      "completedAt": "2026-09-01T13:21:29.974310Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "D1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "f2fa15c4-e68c-49d3-bbc8-8885fae31f9b",
+      "key": "9d566ba161dc87a22006e56ff13a545b",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:30.108622Z",
+      "startedAt": "2026-09-01T13:21:30.125131Z",
+      "completedAt": "2026-09-01T13:21:30.126139Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "E1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "5fe0db11-4c50-48d2-95c3-59da8b333432",
+      "key": "03a823a7b58695da2139090c35ee8800",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:30.197488Z",
+      "startedAt": "2026-09-01T13:21:30.214344Z",
+      "completedAt": "2026-09-01T13:21:30.215218Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "F1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "d86ca85a-14d7-42e0-bb5d-ab64a7b276d7",
+      "key": "58f0d930854589551815a8bef1dd06a9",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:30.617902Z",
+      "startedAt": "2026-09-01T13:21:30.623185Z",
+      "completedAt": "2026-09-01T13:21:30.624111Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "G1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "025356d8-de5d-4ce7-8953-7e43d7db48b8",
+      "key": "89aace250a9249ff755100fa144a452c",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:30.684936Z",
+      "startedAt": "2026-09-01T13:21:30.756829Z",
+      "completedAt": "2026-09-01T13:21:30.757925Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "H1": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "5d117508-3a5c-4a87-8193-bd69552ca7ad",
+      "key": "a09ddec01cefc404d84ae55c3b90b9cb",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:30.855780Z",
+      "startedAt": "2026-09-01T13:21:30.878862Z",
+      "completedAt": "2026-09-01T13:21:30.880198Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "A2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "5cafbed3-c7b7-40bc-af75-1bf957ba24ef",
+      "key": "ea67812b2954eaf4e5067aa23bc613e1",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:30.971292Z",
+      "startedAt": "2026-09-01T13:21:30.976056Z",
+      "completedAt": "2026-09-01T13:21:30.977459Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "B2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "e29ef3a7-1d0f-4c63-b34f-42189b007111",
+      "key": "c811d2624612c1b11bbe26f056ccede3",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.056165Z",
+      "startedAt": "2026-09-01T13:21:31.058417Z",
+      "completedAt": "2026-09-01T13:21:31.059388Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "C2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "c65536eb-2cae-4730-9bb4-3e08e8757b61",
+      "key": "609caa5c3c5e038cea377ff3271d6df0",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.084836Z",
+      "startedAt": "2026-09-01T13:21:31.087952Z",
+      "completedAt": "2026-09-01T13:21:31.088857Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "D2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "7bd22f20-a3da-4a0d-b8d0-10c452da4c95",
+      "key": "28941ff82a7b7f5ed398400148e7b031",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.141550Z",
+      "startedAt": "2026-09-01T13:21:31.144015Z",
+      "completedAt": "2026-09-01T13:21:31.145402Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "E2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "fcd1df70-1ea3-450b-8144-abcfaa44ce01",
+      "key": "6d377e1632c2b0b99994b4581dc554e8",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.254639Z",
+      "startedAt": "2026-09-01T13:21:31.275917Z",
+      "completedAt": "2026-09-01T13:21:31.277791Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "F2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "94b15624-40a6-4253-ada2-a669128bc27a",
+      "key": "4b7a6b6e1c19a8bff22be3f9779f2011",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.406400Z",
+      "startedAt": "2026-09-01T13:21:31.409759Z",
+      "completedAt": "2026-09-01T13:21:31.411007Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "G2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "888906cc-caef-4849-871a-1c75f1fd6280",
+      "key": "b96c936d18a11eabf4c8f35da810b188",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.476865Z",
+      "startedAt": "2026-09-01T13:21:31.487217Z",
+      "completedAt": "2026-09-01T13:21:31.488203Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "H2": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "7c83b1cd-cfaa-4ded-bd18-3aa092f70d7a",
+      "key": "29038abcef58478e6db2859b01b7325a",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.554421Z",
+      "startedAt": "2026-09-01T13:21:31.556551Z",
+      "completedAt": "2026-09-01T13:21:31.558026Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "A3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "b366c3bd-bf78-45c0-a0d8-7ed3bd794840",
+      "key": "6f0914378cfa15bb827c4c8317603303",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.604616Z",
+      "startedAt": "2026-09-01T13:21:31.610007Z",
+      "completedAt": "2026-09-01T13:21:31.614348Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "B3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "37a504bf-6e35-4d62-b337-4be91cafa6d5",
+      "key": "e4ce639cae0c82d038837db5c1c0bd2f",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.713007Z",
+      "startedAt": "2026-09-01T13:21:31.721387Z",
+      "completedAt": "2026-09-01T13:21:31.722754Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "C3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "5283793c-4655-424d-95b5-7ad128f66c49",
+      "key": "db436212b080eaf22a7db7ef9247fc58",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.779488Z",
+      "startedAt": "2026-09-01T13:21:31.780771Z",
+      "completedAt": "2026-09-01T13:21:31.786420Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "D3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "1c079b23-c429-4026-9ffc-c2b25499c42b",
+      "key": "b72c796a0dc4751a067a8b6bc9858ec0",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.871150Z",
+      "startedAt": "2026-09-01T13:21:31.872345Z",
+      "completedAt": "2026-09-01T13:21:31.874139Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "E3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "a6aa9244-9ce0-4fdf-a0d0-0f9ce414b9a3",
+      "key": "2db10ffc890b566344510f9266fe575e",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.896728Z",
+      "startedAt": "2026-09-01T13:21:31.902454Z",
+      "completedAt": "2026-09-01T13:21:31.903991Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "F3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "7c13f847-0814-49dd-bee4-1cc964f1a401",
+      "key": "2911230dfef85e60136dae86f9706a7c",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:31.945925Z",
+      "startedAt": "2026-09-01T13:21:31.948635Z",
+      "completedAt": "2026-09-01T13:21:31.950929Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "G3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "4aee5a99-3972-4167-a2c6-dfbb59929cb7",
+      "key": "04f66d4d1665d335bcb16a4bde79cb7c",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.043427Z",
+      "startedAt": "2026-09-01T13:21:32.053734Z",
+      "completedAt": "2026-09-01T13:21:32.054755Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "H3": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "f2d9333a-94aa-4113-b32d-5c651d59a646",
+      "key": "79440afa161d18e451fb3e921417e888",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.117758Z",
+      "startedAt": "2026-09-01T13:21:32.126454Z",
+      "completedAt": "2026-09-01T13:21:32.127482Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "A4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "99b85f7a-e0e0-4f5c-bfe5-54c1264b6d4a",
+      "key": "ddee9cfe2ce3e196fb9700c2baa6e440",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.240668Z",
+      "startedAt": "2026-09-01T13:21:32.249155Z",
+      "completedAt": "2026-09-01T13:21:32.250183Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "B4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "1749491a-7b17-492a-a688-214337683990",
+      "key": "8a1abac9f2cd72e2dbb0e8991b46edff",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.331046Z",
+      "startedAt": "2026-09-01T13:21:32.332838Z",
+      "completedAt": "2026-09-01T13:21:32.334077Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "C4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "a6742d29-6ff2-4dd3-bf6e-1ee963c8ea39",
+      "key": "79ec8750e3a816c8d895a58ddebad7be",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.468826Z",
+      "startedAt": "2026-09-01T13:21:32.501719Z",
+      "completedAt": "2026-09-01T13:21:32.502918Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "D4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "e8d5ce9b-5784-41b8-a410-105c802fea16",
+      "key": "3e9d85effc857361a9f70509b57257b3",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.635218Z",
+      "startedAt": "2026-09-01T13:21:32.636452Z",
+      "completedAt": "2026-09-01T13:21:32.637478Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "E4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "56adb2ab-db84-4e0c-83a4-3c6530bb051a",
+      "key": "ed1c7021c81784ad825a502a00b0b130",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.670258Z",
+      "startedAt": "2026-09-01T13:21:32.673455Z",
+      "completedAt": "2026-09-01T13:21:32.674539Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "F4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "6a6506d5-f46d-428a-b0b8-d8e46a41c80a",
+      "key": "e817a0b70912401df10c19063e2f601f",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.707587Z",
+      "startedAt": "2026-09-01T13:21:32.710994Z",
+      "completedAt": "2026-09-01T13:21:32.712246Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "G4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "10583a06-8dd9-4f5f-8c21-fe0fafeb8806",
+      "key": "e56dc4884da91fbd0c47f48eafffeaf1",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.762987Z",
+      "startedAt": "2026-09-01T13:21:32.776642Z",
+      "completedAt": "2026-09-01T13:21:32.778724Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "H4": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "b7e481ab-8cb1-415e-a517-24eaf5763f89",
+      "key": "1077a1fdc38b55f3cad1716a22f50604",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.829172Z",
+      "startedAt": "2026-09-01T13:21:32.858978Z",
+      "completedAt": "2026-09-01T13:21:32.860296Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "A5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "7923c382-f6e0-46ce-a6e5-9d243891888a",
+      "key": "94bd05ebacf8b91f8018d4982253361f",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.918880Z",
+      "startedAt": "2026-09-01T13:21:32.923369Z",
+      "completedAt": "2026-09-01T13:21:32.924304Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "B5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "53a54090-a528-431f-90ae-2b75bae28188",
+      "key": "81c0873a50048cc2702aef0205f417a5",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.958176Z",
+      "startedAt": "2026-09-01T13:21:32.961573Z",
+      "completedAt": "2026-09-01T13:21:32.963268Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "C5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "09413f4f-aa6a-43f4-948f-0b2780cb9ac5",
+      "key": "826543ba2005ffef2ae28dc239643678",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:32.983405Z",
+      "startedAt": "2026-09-01T13:21:32.986669Z",
+      "completedAt": "2026-09-01T13:21:32.987941Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "D5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "836f83a6-12b8-4f57-8d53-08303a036773",
+      "key": "5e412827f4d7ae8b11fefc826fd7b46b",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.034951Z",
+      "startedAt": "2026-09-01T13:21:33.036733Z",
+      "completedAt": "2026-09-01T13:21:33.062550Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "E5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "2c2da226-0dc5-4938-b27c-e4025eb6df7c",
+      "key": "529e128cb0b989a36705df96db036d1d",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.126625Z",
+      "startedAt": "2026-09-01T13:21:33.146623Z",
+      "completedAt": "2026-09-01T13:21:33.148069Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "F5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "ff640b08-368c-47a4-9664-940326945bf1",
+      "key": "a185794b6790cfe8418b1a25fd58218e",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.199762Z",
+      "startedAt": "2026-09-01T13:21:33.210589Z",
+      "completedAt": "2026-09-01T13:21:33.211708Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "G5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "30584c11-0e5c-4d97-8ce4-f908d62d8d3f",
+      "key": "a562c6c9ea0bbcd5ba01e49cceb85ded",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.268082Z",
+      "startedAt": "2026-09-01T13:21:33.273710Z",
+      "completedAt": "2026-09-01T13:21:33.275032Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "H5": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "b3245634-d3ba-4743-acbc-b045721d789b",
+      "key": "47f4b189ade4a11b1df648d533fc01b0",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.325626Z",
+      "startedAt": "2026-09-01T13:21:33.336025Z",
+      "completedAt": "2026-09-01T13:21:33.347968Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "A6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "2886368d-3f12-49e7-b7c6-402d1f76a3a4",
+      "key": "821f5d18e30b5dbed21bef3890ab78e6",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.390558Z",
+      "startedAt": "2026-09-01T13:21:33.392249Z",
+      "completedAt": "2026-09-01T13:21:33.393556Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "B6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "e8c13e4a-9555-4349-9d00-c4e44816fc38",
+      "key": "ca68ce4ea7bbae3e3a2dc4ac806f28af",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.446230Z",
+      "startedAt": "2026-09-01T13:21:33.447358Z",
+      "completedAt": "2026-09-01T13:21:33.448207Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "C6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "d6a9f2d2-5218-4e8a-89d1-f834dcabf44b",
+      "key": "07f2514169f65cde3ac159e15f3fa2f0",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.475717Z",
+      "startedAt": "2026-09-01T13:21:33.478030Z",
+      "completedAt": "2026-09-01T13:21:33.479534Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "D6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "bf51670f-46dd-4313-a133-8b2c4f854494",
+      "key": "0c101cfb6504ab829e325f558fc20394",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.526257Z",
+      "startedAt": "2026-09-01T13:21:33.527723Z",
+      "completedAt": "2026-09-01T13:21:33.528751Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "E6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "b874d174-3cfb-4164-bc18-539877c61bc3",
+      "key": "9896f255adcf17090e649afe4c06dbba",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.643286Z",
+      "startedAt": "2026-09-01T13:21:33.650015Z",
+      "completedAt": "2026-09-01T13:21:33.651206Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "F6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "b434d0b5-2d8a-43c0-8a12-446771bfacd6",
+      "key": "cc429cc5521e2664a254873a24d2dd91",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.690138Z",
+      "startedAt": "2026-09-01T13:21:33.691685Z",
+      "completedAt": "2026-09-01T13:21:33.694315Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "G6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "092f082d-8e66-4623-ac93-ee0022065e2a",
+      "key": "b020102560721f1f94de5bf20e95aa4e",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:21:33.750477Z",
+      "startedAt": "2026-09-01T13:21:33.751721Z",
+      "completedAt": "2026-09-01T13:21:33.752707Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "volumeByWell": {
+          "H6": 20.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "a657a2a7-e9b7-43cd-8913-eefc224b9254",
+      "key": "bfd47dcf9f8d91cc78c21aebf94eaa46",
+      "commandType": "comment",
+      "createdAt": "2026-09-01T13:21:33.779483Z",
+      "startedAt": "2026-09-01T13:21:33.791553Z",
+      "completedAt": "2026-09-01T13:21:33.792482Z",
+      "status": "succeeded",
+      "params": {
+        "message": "Returning sample plate from magnetic block to B3."
+      },
+      "notes": []
+    },
+    {
+      "id": "4e638e48-9831-4a21-b4a8-e650142dee00",
+      "key": "4592ab5ca33526d14df16e1caf39c740",
+      "commandType": "moveLabware",
+      "createdAt": "2026-09-01T13:21:33.876835Z",
+      "startedAt": "2026-09-01T13:21:33.878643Z",
+      "completedAt": "2026-09-01T13:22:02.030030Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "newLocation": {
+          "slotName": "B3"
+        },
+        "strategy": "usingGripper"
+      },
+      "notes": []
+    },
+    {
+      "id": "bf883bed-728b-46fa-9a50-59b76ef508a4",
+      "key": "030c4d99d443e7cdb302a6892ec61911",
+      "commandType": "loadLiquid",
+      "createdAt": "2026-09-01T13:22:02.070512Z",
+      "startedAt": "2026-09-01T13:22:02.071705Z",
+      "completedAt": "2026-09-01T13:22:02.072638Z",
+      "status": "succeeded",
+      "params": {
+        "liquidId": "2406145b-5c5c-4fdb-9089-db108123753e",
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "volumeByWell": {
+          "A1": 149190.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "da91ac55-7b59-406f-8b24-ebe9e254bfe2",
+      "key": "fb0eaaa2a767ffd78a8a8be6bbbc7a61",
+      "commandType": "comment",
+      "createdAt": "2026-09-01T13:22:02.103260Z",
+      "startedAt": "2026-09-01T13:22:02.104753Z",
+      "completedAt": "2026-09-01T13:22:02.105430Z",
+      "status": "succeeded",
+      "params": {
+        "message": "Recovering starting water from mixed liquid waste."
+      },
+      "notes": []
+    },
+    {
+      "id": "f340a083-1d54-4377-a2a1-e2cb09f21656",
+      "key": "2f84229f1808c3e244e69ae1ac7a6e9c",
+      "commandType": "pickUpTip",
+      "createdAt": "2026-09-01T13:22:02.131384Z",
+      "startedAt": "2026-09-01T13:22:02.135137Z",
+      "completedAt": "2026-09-01T13:22:10.773248Z",
+      "status": "succeeded",
+      "params": {
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d",
+        "labwareId": "57848751-0249-4fb6-a42a-1cf55cbe9d70",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "7b2228fa-7005-4491-8acd-92d26cad8106",
+      "key": "1ddf4eda01f3b988cebd45d7212dedc5",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:22:10.788676Z",
+      "startedAt": "2026-09-01T13:22:10.789582Z",
+      "completedAt": "2026-09-01T13:22:16.038337Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -37.55
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "df2d699a-91e7-46a8-bfe1-0cdcb2c6c0f1",
+      "key": "9dd616d5904c5b6247013a04ca1690b8",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:22:16.055546Z",
+      "startedAt": "2026-09-01T13:22:16.059636Z",
+      "completedAt": "2026-09-01T13:22:20.456672Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "12d4500c-8590-4d5f-9579-70ff32226554",
+      "key": "7cdc7097d077c7f75edf4c69720d069a",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:22:20.486562Z",
+      "startedAt": "2026-09-01T13:22:20.488342Z",
+      "completedAt": "2026-09-01T13:22:25.827418Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A2",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -37.55
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "3a31396e-e72f-4b2b-bc74-dde4c557dce1",
+      "key": "9d11b3f957a99f1fcf977e28108d4ac4",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:22:25.844309Z",
+      "startedAt": "2026-09-01T13:22:25.845417Z",
+      "completedAt": "2026-09-01T13:22:30.292989Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "bab05a13-1cb1-4484-91a4-d6412bf625f1",
+      "key": "378e67080e7ac188b0f719ee1f0c1ad9",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:22:30.309431Z",
+      "startedAt": "2026-09-01T13:22:30.310611Z",
+      "completedAt": "2026-09-01T13:22:35.787068Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A3",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -37.55
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "815eff04-ca8b-42f0-8978-ba5059c30f60",
+      "key": "9b46c9f90e9c42cc7fff8466219071b6",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:22:35.803106Z",
+      "startedAt": "2026-09-01T13:22:35.806135Z",
+      "completedAt": "2026-09-01T13:22:40.340589Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "6b84472c-e9ff-4f5b-8712-eead8c1e7501",
+      "key": "0e9a36614b43fb81538377d5e8e0abc1",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:22:40.359425Z",
+      "startedAt": "2026-09-01T13:22:40.360521Z",
+      "completedAt": "2026-09-01T13:22:45.854888Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A4",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -37.55
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "64fd4a15-12f2-464c-984c-ee5b620270bc",
+      "key": "26a9ee7eb3a650bcf5c701fb490443fb",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:22:45.869474Z",
+      "startedAt": "2026-09-01T13:22:45.870477Z",
+      "completedAt": "2026-09-01T13:22:50.514690Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "c0502e3e-1721-489e-b0db-7dcb21454056",
+      "key": "b782e232fb5f8ccd54284b8b506f6d10",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:22:50.531362Z",
+      "startedAt": "2026-09-01T13:22:50.532550Z",
+      "completedAt": "2026-09-01T13:22:56.112946Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A5",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -37.55
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "c1b37587-59eb-46fc-8d31-5379c51b5ee4",
+      "key": "a3166148477e3d07c692903a675a57c1",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:22:56.127570Z",
+      "startedAt": "2026-09-01T13:22:56.128522Z",
+      "completedAt": "2026-09-01T13:23:00.782128Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "387f7028-f313-454b-b5a2-424b4a5ec4cd",
+      "key": "0f759d261e0ac60f0b6768d627cde6c8",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:23:00.809957Z",
+      "startedAt": "2026-09-01T13:23:00.811425Z",
+      "completedAt": "2026-09-01T13:23:06.430941Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A6",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -37.55
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "efc405bc-d70d-4306-a669-a7a2fd476434",
+      "key": "22ebce227f57d3a15546ef8c5c538821",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:23:06.448226Z",
+      "startedAt": "2026-09-01T13:23:06.449323Z",
+      "completedAt": "2026-09-01T13:23:10.992636Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 20.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "d7a590cd-2895-47f5-ac7d-82a218a7e9c7",
+      "key": "e2dd0e5fa34fb2e141657afba97cabf7",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:23:11.011951Z",
+      "startedAt": "2026-09-01T13:23:11.013426Z",
+      "completedAt": "2026-09-01T13:23:13.826636Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "5f948388-aa74-4124-8ca0-f5e3f59a110f",
+      "key": "c750aaab28f6b27cdaaf97ebcffc54ab",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:23:13.840972Z",
+      "startedAt": "2026-09-01T13:23:13.842065Z",
+      "completedAt": "2026-09-01T13:23:18.935917Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "76c34ecc-df7b-4680-b8c9-5b3a6e0096d6",
+      "key": "184e0005a18c75df15c69a1e81843148",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:23:18.952008Z",
+      "startedAt": "2026-09-01T13:23:18.953148Z",
+      "completedAt": "2026-09-01T13:23:25.144684Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "ae67a41d-e99e-410a-a5fe-e27c286f3e77",
+      "key": "f05b3c808211dfb0f86568aa3592405e",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:23:25.161499Z",
+      "startedAt": "2026-09-01T13:23:25.162719Z",
+      "completedAt": "2026-09-01T13:23:30.242139Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A2",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "690acaa1-2555-44b3-9f52-36fed85f52c3",
+      "key": "f6576b4220f67ad8e5f9ca6a2c4d6dfd",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:23:30.267087Z",
+      "startedAt": "2026-09-01T13:23:30.268492Z",
+      "completedAt": "2026-09-01T13:23:36.172054Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "fb8c46f1-1d50-4b85-b68b-d0492774a47b",
+      "key": "be286b91995515a3993ae3b02b3f786c",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:23:36.196254Z",
+      "startedAt": "2026-09-01T13:23:36.197512Z",
+      "completedAt": "2026-09-01T13:23:41.663791Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A3",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "0fac67ad-e12b-4868-bda0-7805e6e9b447",
+      "key": "d4dbc15c3b651b9f44cc09c82eb4a17c",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:23:41.681261Z",
+      "startedAt": "2026-09-01T13:23:41.682497Z",
+      "completedAt": "2026-09-01T13:23:48.055836Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "96dd6e8c-0661-450a-9ec4-7856e8a344af",
+      "key": "b9b38ad8c243d22e32b254dac8a28db4",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:23:48.070967Z",
+      "startedAt": "2026-09-01T13:23:48.071924Z",
+      "completedAt": "2026-09-01T13:23:53.139565Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A4",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "bb27f3b1-bd33-45d6-9073-e390dd895e4c",
+      "key": "fdcddda9f2c5961fb6ac03ec2afd2416",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:23:53.157497Z",
+      "startedAt": "2026-09-01T13:23:53.158669Z",
+      "completedAt": "2026-09-01T13:23:59.054533Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "82ebee04-489e-4476-a7c2-7868ce36f4c1",
+      "key": "5c0a6e2fbbcd8bb02d1d7e3d4a342b77",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:23:59.069990Z",
+      "startedAt": "2026-09-01T13:23:59.071063Z",
+      "completedAt": "2026-09-01T13:24:04.116253Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A5",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "1663e113-2a40-4de7-8633-13b0f995cbb7",
+      "key": "c88f841d7ec1ba38901ec24a69328df2",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:24:04.144040Z",
+      "startedAt": "2026-09-01T13:24:04.145058Z",
+      "completedAt": "2026-09-01T13:24:10.122030Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "32223a49-fb87-4762-a921-ad013f979f0a",
+      "key": "09d84cab7e02b4509093a593a816f326",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:24:10.143753Z",
+      "startedAt": "2026-09-01T13:24:10.145042Z",
+      "completedAt": "2026-09-01T13:24:15.271362Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+        "wellName": "A6",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 180.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "5b506273-529c-4ae8-ba1c-f3ca0f61c1fb",
+      "key": "2e7e7aa3b0fe1cc97b5cdb8add50e05c",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:24:15.286049Z",
+      "startedAt": "2026-09-01T13:24:15.287007Z",
+      "completedAt": "2026-09-01T13:24:21.130662Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "6e518844-75ee-4197-a4ad-618f85545be0",
+      "key": "6b769b06ca2c3e01bda30a1a6455e1dc",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:24:21.152181Z",
+      "startedAt": "2026-09-01T13:24:21.153391Z",
+      "completedAt": "2026-09-01T13:24:26.001861Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "77357f6c-7121-42a0-8e44-553ef6f43020",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "082bece5-0cd6-46a5-82af-178cadb98903",
+      "key": "958ade10740688e2aabd20bc3e7e234e",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:24:26.017878Z",
+      "startedAt": "2026-09-01T13:24:26.019270Z",
+      "completedAt": "2026-09-01T13:24:31.894029Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "36a00390-1ad4-416b-bf85-b30cb4a36512",
+      "key": "9baabd010184a46415b3d55461e8b94e",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:24:31.914502Z",
+      "startedAt": "2026-09-01T13:24:31.915525Z",
+      "completedAt": "2026-09-01T13:24:36.741343Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "77357f6c-7121-42a0-8e44-553ef6f43020",
+        "wellName": "A2",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "3981d0c1-eaec-40d8-a784-ff80916b4f42",
+      "key": "15f71751561f2f43f69db2def34474c7",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:24:36.756186Z",
+      "startedAt": "2026-09-01T13:24:36.757258Z",
+      "completedAt": "2026-09-01T13:24:42.510069Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "e05d46b7-cca6-4bb1-ad40-676f6ef1f2e2",
+      "key": "a1bceb6bfafa4ea7f295a7409678c6c5",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:24:42.525811Z",
+      "startedAt": "2026-09-01T13:24:42.526897Z",
+      "completedAt": "2026-09-01T13:24:47.325603Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "77357f6c-7121-42a0-8e44-553ef6f43020",
+        "wellName": "A3",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "e1da8cf5-7c06-46d5-9340-0f45811eec4e",
+      "key": "82ca4da6e9229432b94e096046f61f99",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:24:47.343582Z",
+      "startedAt": "2026-09-01T13:24:47.344639Z",
+      "completedAt": "2026-09-01T13:24:53.160858Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "c10623c4-7e0e-4180-952b-5860fe89a747",
+      "key": "66a24c270341259c3c20eaa6611baf03",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:24:53.180022Z",
+      "startedAt": "2026-09-01T13:24:53.181102Z",
+      "completedAt": "2026-09-01T13:24:58.193382Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "77357f6c-7121-42a0-8e44-553ef6f43020",
+        "wellName": "A4",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "55549527-a653-45d5-94d3-7fa50cf58263",
+      "key": "c16fd86f7f68fb7ba058ea7865341510",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:24:58.211677Z",
+      "startedAt": "2026-09-01T13:24:58.212713Z",
+      "completedAt": "2026-09-01T13:25:04.085044Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "773bfb3e-5a35-428b-bc91-9470ea28ee10",
+      "key": "884f50198e5407a90229124b46a9019b",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:25:04.101822Z",
+      "startedAt": "2026-09-01T13:25:04.102762Z",
+      "completedAt": "2026-09-01T13:25:09.068607Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "77357f6c-7121-42a0-8e44-553ef6f43020",
+        "wellName": "A5",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "37ac33d8-46b5-43c2-9554-ba7b6ea11fa0",
+      "key": "6e5c141088ce2f955c674584e4098cca",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:25:09.086587Z",
+      "startedAt": "2026-09-01T13:25:09.087691Z",
+      "completedAt": "2026-09-01T13:25:15.152057Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "9be42405-52f6-43b7-afa7-58a877ea50d3",
+      "key": "37dcb6ad19cdd9207240475c161a051b",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:25:15.167826Z",
+      "startedAt": "2026-09-01T13:25:15.168894Z",
+      "completedAt": "2026-09-01T13:25:20.115100Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "77357f6c-7121-42a0-8e44-553ef6f43020",
+        "wellName": "A6",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 100.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "8bec9f5c-74fa-43e8-a6ba-f339a9f43961",
+      "key": "e97e83643402ad705a0f481236c3dd5e",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:25:20.132948Z",
+      "startedAt": "2026-09-01T13:25:20.134123Z",
+      "completedAt": "2026-09-01T13:25:28.515172Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "083dafec-194e-4cf5-89a3-368806482352",
+      "key": "c7f8e459073d31d9a3baea4d02a43748",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:25:28.530035Z",
+      "startedAt": "2026-09-01T13:25:28.531191Z",
+      "completedAt": "2026-09-01T13:25:35.889947Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "cee0ebf9-b6ef-4b83-aad8-5c7689f6ca62",
+      "key": "7da6cfcb75d92a5ffc9a78daa6391438",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:25:35.908790Z",
+      "startedAt": "2026-09-01T13:25:35.909985Z",
+      "completedAt": "2026-09-01T13:25:42.356770Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 337.5,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "d7616283-3ff0-4312-acce-239b61e45545",
+      "key": "b357d8702632fa351ed8147eaaf8b8bb",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:25:42.380149Z",
+      "startedAt": "2026-09-01T13:25:42.381459Z",
+      "completedAt": "2026-09-01T13:25:47.865610Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 337.5,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "96989ce9-d097-49d2-b20b-3f2982e4ccd6",
+      "key": "21fd0f4bbc1f9269cc9d9bcbc29f6946",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:25:47.885099Z",
+      "startedAt": "2026-09-01T13:25:47.886913Z",
+      "completedAt": "2026-09-01T13:25:49.355809Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "8396b323-70c2-41c8-b60b-5941bbde95d3",
+      "key": "0b9c68427ee5ddced6bfa5ad1c1c34f1",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:25:49.373151Z",
+      "startedAt": "2026-09-01T13:25:49.374135Z",
+      "completedAt": "2026-09-01T13:25:58.011838Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "3ed75b9d-bb60-455c-80f1-69fb849c653c",
+      "key": "061d094c997838b1251daab1f3926f31",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:25:58.030331Z",
+      "startedAt": "2026-09-01T13:25:58.031421Z",
+      "completedAt": "2026-09-01T13:26:05.529401Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A2",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "70cebd36-8d18-4e59-8801-e7be4daa1551",
+      "key": "c5444d73d80a8ba66748357761836e87",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:26:05.544400Z",
+      "startedAt": "2026-09-01T13:26:05.546658Z",
+      "completedAt": "2026-09-01T13:26:12.084955Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 337.5,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "1fbbba43-81c2-4ea7-9309-faf94a606697",
+      "key": "57201763ac34d8e824d7343f54ff3cae",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:26:12.105458Z",
+      "startedAt": "2026-09-01T13:26:12.106584Z",
+      "completedAt": "2026-09-01T13:26:17.685143Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A2",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 337.5,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "c47483a4-777a-498a-a417-1cb6a67d543d",
+      "key": "800460e4643ce1e69d6265c781f9fdbe",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:26:17.702510Z",
+      "startedAt": "2026-09-01T13:26:17.703604Z",
+      "completedAt": "2026-09-01T13:26:18.925262Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A2",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "f47e6f4b-14b8-4004-bfcf-2fbb45590301",
+      "key": "3ff2ee08039caa36fcaf3fbd94a018d4",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:26:18.944511Z",
+      "startedAt": "2026-09-01T13:26:18.945573Z",
+      "completedAt": "2026-09-01T13:26:27.301011Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "f8488a26-ae74-4b49-82dd-b2c727a278de",
+      "key": "7016dfbcabf2cb189c598bea9296d1db",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:26:27.328273Z",
+      "startedAt": "2026-09-01T13:26:27.329441Z",
+      "completedAt": "2026-09-01T13:26:34.704331Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A3",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "f8997a53-9ddc-4803-844c-149390296bf9",
+      "key": "ac831ca69a8ce257228715be911666ed",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:26:34.718811Z",
+      "startedAt": "2026-09-01T13:26:34.719753Z",
+      "completedAt": "2026-09-01T13:26:43.150884Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 888.75,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "e16d4ce2-e19e-4f55-af94-9b66a5419802",
+      "key": "8566050de54464d9a8189061e870ecf1",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:26:43.168112Z",
+      "startedAt": "2026-09-01T13:26:43.169166Z",
+      "completedAt": "2026-09-01T13:26:50.503621Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A3",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 888.75,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "56a7d806-cc03-42bc-8c12-4942a731eb10",
+      "key": "cbd7b8d82db122d35b873657cf3235f8",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:26:50.522379Z",
+      "startedAt": "2026-09-01T13:26:50.523787Z",
+      "completedAt": "2026-09-01T13:26:52.156563Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A3",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "5ce223a4-0425-493d-9bde-8f257200f3fe",
+      "key": "27bca99e12567da3c2cb535c6cc26543",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:26:52.252088Z",
+      "startedAt": "2026-09-01T13:26:52.254604Z",
+      "completedAt": "2026-09-01T13:27:01.047404Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "fc5c1109-6f61-4f23-b5b9-c38891278907",
+      "key": "4d74f0accf64736d9a4977ba9f8dc733",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:27:01.064443Z",
+      "startedAt": "2026-09-01T13:27:01.065513Z",
+      "completedAt": "2026-09-01T13:27:08.376700Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A4",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "0c12e6d2-d04f-4d18-94f7-bd55284b534d",
+      "key": "4cc473c7d4bff2902e367ac254067553",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:27:08.390969Z",
+      "startedAt": "2026-09-01T13:27:08.391855Z",
+      "completedAt": "2026-09-01T13:27:15.588068Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "c9a53fc2-f2c2-4eab-a935-3cbba8921d0f",
+      "key": "ccf2c10146afb13e7fa4aaad2900eb9d",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:27:15.603454Z",
+      "startedAt": "2026-09-01T13:27:15.604424Z",
+      "completedAt": "2026-09-01T13:27:21.805054Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A4",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "27521326-8471-48e7-b8b4-51a9e02b9e1a",
+      "key": "9e12452ed47b41d55a57f35416336079",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:27:21.828612Z",
+      "startedAt": "2026-09-01T13:27:21.829912Z",
+      "completedAt": "2026-09-01T13:27:22.861209Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A4",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "498403c1-63e1-42c0-b64d-d3870bb7f378",
+      "key": "ab20e89b3be718391ff6b6fd84b20911",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:27:22.916252Z",
+      "startedAt": "2026-09-01T13:27:22.921047Z",
+      "completedAt": "2026-09-01T13:27:31.775650Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "79d23e59-3baa-4e3d-a8e7-9b6b55621f63",
+      "key": "7562a5440bbae8d62c2c3edac4882640",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:27:31.819259Z",
+      "startedAt": "2026-09-01T13:27:31.820306Z",
+      "completedAt": "2026-09-01T13:27:39.162718Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A5",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "e5b8bebc-7645-4b05-9507-c1343474d61d",
+      "key": "8c65ba12c5aaa0537dffd01b6a0cfa2c",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:27:39.180666Z",
+      "startedAt": "2026-09-01T13:27:39.181953Z",
+      "completedAt": "2026-09-01T13:27:46.100106Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "77b68dd6-5872-4c68-9883-73bb46fe070a",
+      "key": "d25f04c153282661b464cba13f55934a",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:27:46.117525Z",
+      "startedAt": "2026-09-01T13:27:46.120173Z",
+      "completedAt": "2026-09-01T13:27:52.282026Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A5",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "e15b3d44-c826-4ec0-a1ff-f8468ae2f705",
+      "key": "091f67ffb9a891b7d2daaf1b5177ce83",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:27:52.304026Z",
+      "startedAt": "2026-09-01T13:27:52.304949Z",
+      "completedAt": "2026-09-01T13:27:53.385686Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A5",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "e7768066-a796-497f-ada7-62a50d6c98b6",
+      "key": "68d53384cef79585ef121ed19a6042ce",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:27:53.419867Z",
+      "startedAt": "2026-09-01T13:27:53.421594Z",
+      "completedAt": "2026-09-01T13:28:02.261267Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "ac3d34a3-a1e7-405a-8e52-5cc96e1a5a89",
+      "key": "cbc96f72a6c584bbc90b243ab3a50865",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:28:02.278805Z",
+      "startedAt": "2026-09-01T13:28:02.279738Z",
+      "completedAt": "2026-09-01T13:28:09.696089Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A6",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "b11cc591-704c-4c47-a63a-e6818aa77f70",
+      "key": "3c99a2983cc7e54b2143b4168f7dea94",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:28:09.712851Z",
+      "startedAt": "2026-09-01T13:28:09.713981Z",
+      "completedAt": "2026-09-01T13:28:16.729090Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "7e9f5362-f5d8-41d1-a97f-4766539c21eb",
+      "key": "376e504d35a6e93e62533e7a3accd87c",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:28:16.743366Z",
+      "startedAt": "2026-09-01T13:28:16.744235Z",
+      "completedAt": "2026-09-01T13:28:22.823006Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A6",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "a34196a0-2289-4649-942d-359c6ddf9dd1",
+      "key": "b714eb09d001de236b4367678255c37b",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:28:22.841252Z",
+      "startedAt": "2026-09-01T13:28:22.844549Z",
+      "completedAt": "2026-09-01T13:28:23.907353Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A6",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "154fb764-ca91-4137-8444-1e8dffd3cba7",
+      "key": "4156e3def1d6a89bf9f2c01a19a3dd53",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:28:23.942616Z",
+      "startedAt": "2026-09-01T13:28:23.946289Z",
+      "completedAt": "2026-09-01T13:28:32.622815Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "501e4950-0422-478b-8ac4-aca8871642e9",
+      "key": "dad602419c1110aaf326be37b34c137c",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:28:32.638308Z",
+      "startedAt": "2026-09-01T13:28:32.639366Z",
+      "completedAt": "2026-09-01T13:28:40.058939Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A7",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "5578b237-1578-482d-9fb3-c002da23c49a",
+      "key": "dfdecae77136a95b51906e6e88950c66",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:28:40.074066Z",
+      "startedAt": "2026-09-01T13:28:40.075107Z",
+      "completedAt": "2026-09-01T13:28:47.241424Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "592482de-2823-4530-90af-de77608d71c0",
+      "key": "50b3532eb642a6fcfebd4e85cc7dd141",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:28:47.261567Z",
+      "startedAt": "2026-09-01T13:28:47.263208Z",
+      "completedAt": "2026-09-01T13:28:53.461525Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A7",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "3cf51963-4847-4420-8599-3c6593f35be7",
+      "key": "8c93f4a3c7ce8f99c99ddf618c1594d8",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:28:53.481602Z",
+      "startedAt": "2026-09-01T13:28:53.482969Z",
+      "completedAt": "2026-09-01T13:28:54.525313Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A7",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "a07fe556-ef1a-4c68-8a4a-576ca6facfc9",
+      "key": "d6f905345a245d231ecc0d0e0c788ccb",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:28:54.553317Z",
+      "startedAt": "2026-09-01T13:28:54.554689Z",
+      "completedAt": "2026-09-01T13:29:03.297836Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "55108709-3423-4ab4-a50b-0b0057933d34",
+      "key": "44c72799d5bce83432f259592f21b645",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:29:03.315460Z",
+      "startedAt": "2026-09-01T13:29:03.316351Z",
+      "completedAt": "2026-09-01T13:29:10.675429Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A8",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "b564956e-08a9-4a04-b226-b3a6daa9ce62",
+      "key": "16bd5da2d32642bd46bb5654eb6db559",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:29:10.694169Z",
+      "startedAt": "2026-09-01T13:29:10.695396Z",
+      "completedAt": "2026-09-01T13:29:17.688792Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "de9d7752-7ad0-4cd7-9c8f-cdf08522e0fa",
+      "key": "e125bb53edb7b849ec60823fafc7665c",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:29:17.705293Z",
+      "startedAt": "2026-09-01T13:29:17.706437Z",
+      "completedAt": "2026-09-01T13:29:23.807325Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A8",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "a5d76bb4-bcb3-4fbf-ba97-0064f5ba15d9",
+      "key": "49135266a3b2142cd606ad21c0d09932",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:29:23.821672Z",
+      "startedAt": "2026-09-01T13:29:23.822602Z",
+      "completedAt": "2026-09-01T13:29:25.064936Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A8",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "fdaffac8-7393-40c6-8b26-adcb0abd6046",
+      "key": "ac1c4dd5ed6d99cb92fe6261fd1e6d70",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:29:25.095474Z",
+      "startedAt": "2026-09-01T13:29:25.096897Z",
+      "completedAt": "2026-09-01T13:29:33.905526Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "af015184-934f-4b8d-9f8d-8205cbb16e48",
+      "key": "6bda2b4a6da1bf2f0464cfd702640c9c",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:29:33.923578Z",
+      "startedAt": "2026-09-01T13:29:33.924698Z",
+      "completedAt": "2026-09-01T13:29:41.249184Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A9",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "cfe626a2-5a15-490b-b2be-2b0681e6045b",
+      "key": "3b36aa420e1ed27f805248b9df5667f7",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:29:41.268225Z",
+      "startedAt": "2026-09-01T13:29:41.269420Z",
+      "completedAt": "2026-09-01T13:29:48.385276Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "3522c4dc-654b-46b4-b99b-3c7fbd97fa50",
+      "key": "2a9016d4747528d56cc547474b45869b",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:29:48.399593Z",
+      "startedAt": "2026-09-01T13:29:48.400566Z",
+      "completedAt": "2026-09-01T13:29:54.567887Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A9",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "42259e74-440c-4ff6-987c-836202191ace",
+      "key": "09db25bedac9c33cfbc9140e395717af",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:29:54.583406Z",
+      "startedAt": "2026-09-01T13:29:54.584350Z",
+      "completedAt": "2026-09-01T13:29:55.901971Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A9",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "b7415ed1-fb07-443a-8758-0a826668242c",
+      "key": "f0bf0ba08196cf107be97a645d7ea52c",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:29:55.935783Z",
+      "startedAt": "2026-09-01T13:29:55.937206Z",
+      "completedAt": "2026-09-01T13:30:04.793248Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "69c53b1d-c524-44fe-b221-16f403dac3a9",
+      "key": "d110906bfec9addba1c9df7d2cc0a3c6",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:30:04.816749Z",
+      "startedAt": "2026-09-01T13:30:04.817747Z",
+      "completedAt": "2026-09-01T13:30:12.115571Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A10",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "cb7233c3-df5a-4902-aaf2-68bea3eb7aed",
+      "key": "8e47e085447e868747fa821e62529544",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:30:12.133091Z",
+      "startedAt": "2026-09-01T13:30:12.134222Z",
+      "completedAt": "2026-09-01T13:30:19.150542Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "a4b58134-fe06-4493-87fc-ed96e2af8168",
+      "key": "31cc993dccac2a8eb6876c7b592345d7",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:30:19.164606Z",
+      "startedAt": "2026-09-01T13:30:19.165485Z",
+      "completedAt": "2026-09-01T13:30:25.235052Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A10",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "597094df-a390-4172-b4f8-e63555f373a6",
+      "key": "a8c7aaf69a8718ac06996a84528ab1c0",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:30:25.249502Z",
+      "startedAt": "2026-09-01T13:30:25.250628Z",
+      "completedAt": "2026-09-01T13:30:26.397853Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A10",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "c4a86448-5c85-48f5-82bf-930e59856dd2",
+      "key": "94558412b17a15008f22ec19624bf624",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:30:26.421623Z",
+      "startedAt": "2026-09-01T13:30:26.423245Z",
+      "completedAt": "2026-09-01T13:30:35.054805Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "41ec45df-8618-4880-a6ac-1715d9061456",
+      "key": "74ebd7f7dca297d39a8cb2a72bc8f386",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:30:35.074627Z",
+      "startedAt": "2026-09-01T13:30:35.075757Z",
+      "completedAt": "2026-09-01T13:30:42.386968Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A11",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "056b0436-ecb7-4c25-8d2b-10bc2a055d78",
+      "key": "ee6dffe872a2bf6f628aeee9b805aad2",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:30:42.409097Z",
+      "startedAt": "2026-09-01T13:30:42.410414Z",
+      "completedAt": "2026-09-01T13:30:49.722604Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "a163a908-de5f-4238-b4cb-ce6c1a0105a6",
+      "key": "cd1e0ba1445ec34ef60399b606cef778",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:30:49.737210Z",
+      "startedAt": "2026-09-01T13:30:49.738338Z",
+      "completedAt": "2026-09-01T13:30:55.823984Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A11",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "6f07ca76-b189-47a4-94df-32d367202d74",
+      "key": "bb9334ef01e8160d0309e197cec157f5",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:30:55.839358Z",
+      "startedAt": "2026-09-01T13:30:55.840550Z",
+      "completedAt": "2026-09-01T13:30:56.910436Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A11",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "f8ae79cb-96e7-42f9-b2a8-a5bd557e0d09",
+      "key": "277c85efbe6c4c4c9aa2df99a284c9c4",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:30:56.943530Z",
+      "startedAt": "2026-09-01T13:30:56.950677Z",
+      "completedAt": "2026-09-01T13:31:05.764499Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "0cc3a03a-5e61-4f08-87be-5e0ed59b00fd",
+      "key": "b77f47a04b5da291d73edeb8c25b756d",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:31:05.778074Z",
+      "startedAt": "2026-09-01T13:31:05.779025Z",
+      "completedAt": "2026-09-01T13:31:13.107906Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A12",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 900.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "8b8e3b1d-f590-4f5c-8bbf-182da66ae84a",
+      "key": "1378c2ba676112eff099ec750a6efa6d",
+      "commandType": "aspirate",
+      "createdAt": "2026-09-01T13:31:13.123322Z",
+      "startedAt": "2026-09-01T13:31:13.124194Z",
+      "completedAt": "2026-09-01T13:31:20.357305Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -41.3
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "f3c061d0-ce20-4e2c-8c55-7ef132f35b35",
+      "key": "3bac784988a21103ba8b4eddf1836e33",
+      "commandType": "dispense",
+      "createdAt": "2026-09-01T13:31:20.373670Z",
+      "startedAt": "2026-09-01T13:31:20.374933Z",
+      "completedAt": "2026-09-01T13:31:26.524387Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A12",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "volume": 525.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "deb8b4db-1ba5-4986-ac4f-4d976186862c",
+      "key": "9d54770e2687dee45f20d4e628083e3e",
+      "commandType": "blowout",
+      "createdAt": "2026-09-01T13:31:26.550136Z",
+      "startedAt": "2026-09-01T13:31:26.551708Z",
+      "completedAt": "2026-09-01T13:31:27.517938Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+        "wellName": "A12",
+        "wellLocation": {
+          "origin": "top",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "volumeOffset": 0.0
+        },
+        "flowRate": 300.0,
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d"
+      },
+      "notes": []
+    },
+    {
+      "id": "6890e893-4070-4bc1-9eed-1f28028edc72",
+      "key": "a319dc80e85f576bd658b284024df253",
+      "commandType": "dropTip",
+      "createdAt": "2026-09-01T13:31:27.538165Z",
+      "startedAt": "2026-09-01T13:31:27.539282Z",
+      "completedAt": "2026-09-01T13:31:36.966748Z",
+      "status": "succeeded",
+      "params": {
+        "pipetteId": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d",
+        "labwareId": "57848751-0249-4fb6-a42a-1cf55cbe9d70",
+        "wellName": "A1",
+        "wellLocation": {
+          "origin": "default",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          }
+        },
+        "alternateDropLocation": false,
+        "scrape_tips": true
+      },
+      "notes": []
+    },
+    {
+      "id": "c57533ae-c323-4f88-b77c-8e090c390c0b",
+      "key": "70d33b91a343f1895405514635561a07",
+      "commandType": "setTipState",
+      "createdAt": "2026-09-01T13:31:36.979934Z",
+      "startedAt": "2026-09-01T13:31:36.980952Z",
+      "completedAt": "2026-09-01T13:31:36.981876Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "57848751-0249-4fb6-a42a-1cf55cbe9d70",
+        "wellNames": [
+          "A1",
+          "B1",
+          "C1",
+          "D1",
+          "E1",
+          "F1",
+          "G1",
+          "H1",
+          "A2",
+          "B2",
+          "C2",
+          "D2",
+          "E2",
+          "F2",
+          "G2",
+          "H2",
+          "A3",
+          "B3",
+          "C3",
+          "D3",
+          "E3",
+          "F3",
+          "G3",
+          "H3",
+          "A4",
+          "B4",
+          "C4",
+          "D4",
+          "E4",
+          "F4",
+          "G4",
+          "H4",
+          "A5",
+          "B5",
+          "C5",
+          "D5",
+          "E5",
+          "F5",
+          "G5",
+          "H5",
+          "A6",
+          "B6",
+          "C6",
+          "D6",
+          "E6",
+          "F6",
+          "G6",
+          "H6",
+          "A7",
+          "B7",
+          "C7",
+          "D7",
+          "E7",
+          "F7",
+          "G7",
+          "H7",
+          "A8",
+          "B8",
+          "C8",
+          "D8",
+          "E8",
+          "F8",
+          "G8",
+          "H8",
+          "A9",
+          "B9",
+          "C9",
+          "D9",
+          "E9",
+          "F9",
+          "G9",
+          "H9",
+          "A10",
+          "B10",
+          "C10",
+          "D10",
+          "E10",
+          "F10",
+          "G10",
+          "H10",
+          "A11",
+          "B11",
+          "C11",
+          "D11",
+          "E11",
+          "F11",
+          "G11",
+          "H11",
+          "A12",
+          "B12",
+          "C12",
+          "D12",
+          "E12",
+          "F12",
+          "G12",
+          "H12"
+        ],
+        "tipWellState": "clean"
+      },
+      "notes": []
+    },
+    {
+      "id": "50377ff2-3675-4e05-a02a-db0323c36765",
+      "key": "933b61ab6a6f1bda05617e4de7578ccd",
+      "commandType": "setTipState",
+      "createdAt": "2026-09-01T13:31:36.998153Z",
+      "startedAt": "2026-09-01T13:31:36.999168Z",
+      "completedAt": "2026-09-01T13:31:37.000023Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "b1d68270-4d20-4f11-b4e5-44208d8987d7",
+        "wellNames": [
+          "A1",
+          "B1",
+          "C1",
+          "D1",
+          "E1",
+          "F1",
+          "G1",
+          "H1",
+          "A2",
+          "B2",
+          "C2",
+          "D2",
+          "E2",
+          "F2",
+          "G2",
+          "H2",
+          "A3",
+          "B3",
+          "C3",
+          "D3",
+          "E3",
+          "F3",
+          "G3",
+          "H3",
+          "A4",
+          "B4",
+          "C4",
+          "D4",
+          "E4",
+          "F4",
+          "G4",
+          "H4",
+          "A5",
+          "B5",
+          "C5",
+          "D5",
+          "E5",
+          "F5",
+          "G5",
+          "H5",
+          "A6",
+          "B6",
+          "C6",
+          "D6",
+          "E6",
+          "F6",
+          "G6",
+          "H6",
+          "A7",
+          "B7",
+          "C7",
+          "D7",
+          "E7",
+          "F7",
+          "G7",
+          "H7",
+          "A8",
+          "B8",
+          "C8",
+          "D8",
+          "E8",
+          "F8",
+          "G8",
+          "H8",
+          "A9",
+          "B9",
+          "C9",
+          "D9",
+          "E9",
+          "F9",
+          "G9",
+          "H9",
+          "A10",
+          "B10",
+          "C10",
+          "D10",
+          "E10",
+          "F10",
+          "G10",
+          "H10",
+          "A11",
+          "B11",
+          "C11",
+          "D11",
+          "E11",
+          "F11",
+          "G11",
+          "H11",
+          "A12",
+          "B12",
+          "C12",
+          "D12",
+          "E12",
+          "F12",
+          "G12",
+          "H12"
+        ],
+        "tipWellState": "clean"
+      },
+      "notes": []
+    },
+    {
+      "id": "d0b83af8-9195-4220-a862-bc8f40d05010",
+      "key": "90314f55f8427f5c82c0050e783b9651",
+      "commandType": "setTipState",
+      "createdAt": "2026-09-01T13:31:37.028261Z",
+      "startedAt": "2026-09-01T13:31:37.030446Z",
+      "completedAt": "2026-09-01T13:31:37.031656Z",
+      "status": "succeeded",
+      "params": {
+        "labwareId": "c8036c7c-0be3-48c3-a289-5e183ec63983",
+        "wellNames": [
+          "A1",
+          "B1",
+          "C1",
+          "D1",
+          "E1",
+          "F1",
+          "G1",
+          "H1",
+          "A2",
+          "B2",
+          "C2",
+          "D2",
+          "E2",
+          "F2",
+          "G2",
+          "H2",
+          "A3",
+          "B3",
+          "C3",
+          "D3",
+          "E3",
+          "F3",
+          "G3",
+          "H3",
+          "A4",
+          "B4",
+          "C4",
+          "D4",
+          "E4",
+          "F4",
+          "G4",
+          "H4",
+          "A5",
+          "B5",
+          "C5",
+          "D5",
+          "E5",
+          "F5",
+          "G5",
+          "H5",
+          "A6",
+          "B6",
+          "C6",
+          "D6",
+          "E6",
+          "F6",
+          "G6",
+          "H6",
+          "A7",
+          "B7",
+          "C7",
+          "D7",
+          "E7",
+          "F7",
+          "G7",
+          "H7",
+          "A8",
+          "B8",
+          "C8",
+          "D8",
+          "E8",
+          "F8",
+          "G8",
+          "H8",
+          "A9",
+          "B9",
+          "C9",
+          "D9",
+          "E9",
+          "F9",
+          "G9",
+          "H9",
+          "A10",
+          "B10",
+          "C10",
+          "D10",
+          "E10",
+          "F10",
+          "G10",
+          "H10",
+          "A11",
+          "B11",
+          "C11",
+          "D11",
+          "E11",
+          "F11",
+          "G11",
+          "H11",
+          "A12",
+          "B12",
+          "C12",
+          "D12",
+          "E12",
+          "F12",
+          "G12",
+          "H12"
+        ],
+        "tipWellState": "clean"
+      },
+      "notes": []
+    },
+    {
+      "id": "ca93dec2-d814-4f11-b8da-810bed305201",
+      "key": "74fa922d06c5ddd1cd38793f6f24267d",
+      "commandType": "heaterShaker/closeLabwareLatch",
+      "createdAt": "2026-09-01T13:31:37.058040Z",
+      "startedAt": "2026-09-01T13:31:37.059397Z",
+      "completedAt": "2026-09-01T13:31:37.092054Z",
+      "status": "succeeded",
+      "params": {
+        "moduleId": "89a03f02-82c9-4355-aec5-9902e35d0d69"
+      },
+      "notes": []
+    },
+    {
+      "id": "89056780-8373-483e-b831-0584e0dceb39",
+      "key": "875cd00d9fb0a4fb9387ec70f31b9a87",
+      "commandType": "heaterShaker/deactivateShaker",
+      "createdAt": "2026-09-01T13:31:37.108786Z",
+      "startedAt": "2026-09-01T13:31:37.113018Z",
+      "completedAt": "2026-09-01T13:31:40.844614Z",
+      "status": "succeeded",
+      "params": {
+        "moduleId": "89a03f02-82c9-4355-aec5-9902e35d0d69"
+      },
+      "notes": []
+    },
+    {
+      "id": "7b74f2ba-1ef3-4018-a08d-e1f5f248200a",
+      "key": "9bbd0a2566a46412e3d7005869c324f7",
+      "commandType": "heaterShaker/deactivateHeater",
+      "createdAt": "2026-09-01T13:31:40.860726Z",
+      "startedAt": "2026-09-01T13:31:40.862111Z",
+      "completedAt": "2026-09-01T13:31:42.019512Z",
+      "status": "succeeded",
+      "params": {
+        "moduleId": "89a03f02-82c9-4355-aec5-9902e35d0d69"
+      },
+      "notes": []
+    },
+    {
+      "id": "3b5cc361-fce1-42e5-bfe3-fda70fe2b01a",
+      "key": "8e427817321c520009fd7a70275539de",
+      "commandType": "temperatureModule/deactivate",
+      "createdAt": "2026-09-01T13:31:42.062386Z",
+      "startedAt": "2026-09-01T13:31:42.063731Z",
+      "completedAt": "2026-09-01T13:31:42.619508Z",
+      "status": "succeeded",
+      "params": {
+        "moduleId": "7e60ff29-f161-4324-83ed-79c2b2660399"
+      },
+      "notes": []
+    },
+    {
+      "id": "7e5d303c-41b2-42f2-8f18-6399fa9dc983",
+      "key": "db1ac63e612de194157cd3bbd3ff6f67",
+      "commandType": "comment",
+      "createdAt": "2026-09-01T13:31:42.646996Z",
+      "startedAt": "2026-09-01T13:31:42.662864Z",
+      "completedAt": "2026-09-01T13:31:42.663911Z",
+      "status": "succeeded",
+      "params": {
+        "message": "Reset complete. Rerun original."
+      },
+      "notes": []
+    }
+  ],
+  "id": "3b22ed0c-ff43-4f23-a4f9-c47a045e3b55",
+  "ok": true,
+  "createdAt": "2026-09-01T13:20:52.074547Z",
+  "status": "succeeded",
+  "current": true,
+  "actions": [
+    {
+      "id": "e2845eda-04ab-4ce4-9cee-282764b7dce6",
+      "createdAt": "2026-09-01T13:21:18.741566Z",
+      "actionType": "play"
+    }
+  ],
+  "errors": [],
+  "hasEverEnteredErrorRecovery": false,
+  "pipettes": [
+    {
+      "id": "e6ac818f-c1c0-4fce-b276-a1520dbeeb7d",
+      "pipetteName": "p1000_multi_flex",
+      "mount": "left"
+    }
+  ],
+  "modules": [
+    {
+      "id": "89a03f02-82c9-4355-aec5-9902e35d0d69",
+      "model": "heaterShakerModuleV1",
+      "location": {
+        "slotName": "D1"
+      },
+      "serialNumber": "HSV012023011212"
+    },
+    {
+      "id": "7e60ff29-f161-4324-83ed-79c2b2660399",
+      "model": "temperatureModuleV2",
+      "location": {
+        "slotName": "D3"
+      },
+      "serialNumber": "TDV21P20220706D15"
+    },
+    {
+      "id": "206da4f7-9421-496a-acbe-da564f5b2341",
+      "model": "magneticBlockV1",
+      "location": {
+        "slotName": "C1"
+      }
+    }
+  ],
+  "labware": [
+    {
+      "id": "b9571e48-c89a-4322-8d67-4a219e9acf9f",
+      "loadName": "opentrons_96_well_aluminum_block",
+      "definitionUri": "opentrons/opentrons_96_well_aluminum_block/1",
+      "location": {
+        "moduleId": "7e60ff29-f161-4324-83ed-79c2b2660399"
+      }
+    },
+    {
+      "id": "77357f6c-7121-42a0-8e44-553ef6f43020",
+      "loadName": "opentrons_96_wellplate_200ul_pcr_full_skirt",
+      "definitionUri": "opentrons/opentrons_96_wellplate_200ul_pcr_full_skirt/4",
+      "location": {
+        "labwareId": "b9571e48-c89a-4322-8d67-4a219e9acf9f"
+      },
+      "offsetId": "6f91ec41-af9a-407c-8f0d-5107f93d6513",
+      "displayName": "Elution Plate"
+    },
+    {
+      "id": "afbf7b51-2c7f-4c7d-b09d-f0ed1f509376",
+      "loadName": "protocol_engine_lid_stack_object",
+      "definitionUri": "opentrons/protocol_engine_lid_stack_object/1",
+      "location": {
+        "slotName": "C3"
+      }
+    },
+    {
+      "id": "61813067-fa20-429a-bd36-f5b91b0d7116",
+      "loadName": "opentrons_tough_universal_lid",
+      "definitionUri": "opentrons/opentrons_tough_universal_lid/2",
+      "location": {
+        "labwareId": "afbf7b51-2c7f-4c7d-b09d-f0ed1f509376"
+      }
+    },
+    {
+      "id": "2032ce5b-a3d8-4e7b-a60d-76deef49dcb8",
+      "loadName": "opentrons_tough_universal_lid",
+      "definitionUri": "opentrons/opentrons_tough_universal_lid/2",
+      "location": {
+        "labwareId": "61813067-fa20-429a-bd36-f5b91b0d7116"
+      }
+    },
+    {
+      "id": "6d5c3800-09c4-481c-bb08-903b6f3b44b4",
+      "loadName": "opentrons_tough_1_reservoir_300ml",
+      "definitionUri": "opentrons/opentrons_tough_1_reservoir_300ml/2",
+      "location": {
+        "slotName": "C2"
+      },
+      "offsetId": "9e940ef6-13eb-47f1-9dad-a98ab5139543",
+      "displayName": "Liquid Waste"
+    },
+    {
+      "id": "aa6c4b5e-25e0-439c-99a8-846b186671aa",
+      "loadName": "opentrons_tough_12_reservoir_22ml",
+      "definitionUri": "opentrons/opentrons_tough_12_reservoir_22ml/2",
+      "location": {
+        "slotName": "D2"
+      },
+      "offsetId": "19eeea48-08d0-4e32-96c7-550020925ca5",
+      "displayName": "Reagent Reservoir 1"
+    },
+    {
+      "id": "57848751-0249-4fb6-a42a-1cf55cbe9d70",
+      "loadName": "opentrons_flex_96_tiprack_1000ul",
+      "definitionUri": "opentrons/opentrons_flex_96_tiprack_1000ul/1",
+      "location": {
+        "slotName": "A1"
+      },
+      "offsetId": "8f6988ef-8c61-4dc0-bfe8-5588ee41aae2",
+      "displayName": "Tips 1"
+    },
+    {
+      "id": "b1d68270-4d20-4f11-b4e5-44208d8987d7",
+      "loadName": "opentrons_flex_96_tiprack_1000ul",
+      "definitionUri": "opentrons/opentrons_flex_96_tiprack_1000ul/1",
+      "location": {
+        "slotName": "A2"
+      },
+      "offsetId": "197bb923-25f5-4f59-8645-85df7b45321b",
+      "displayName": "Tips 2"
+    },
+    {
+      "id": "c8036c7c-0be3-48c3-a289-5e183ec63983",
+      "loadName": "opentrons_flex_96_tiprack_1000ul",
+      "definitionUri": "opentrons/opentrons_flex_96_tiprack_1000ul/1",
+      "location": {
+        "slotName": "B1"
+      },
+      "offsetId": "d7cb267b-e499-4da7-8cb2-214375dbd541",
+      "displayName": "Tips 3"
+    },
+    {
+      "id": "3c43e847-104d-4338-87e2-8417e2ab24e8",
+      "loadName": "nest_96_wellplate_2ml_deep",
+      "definitionUri": "opentrons/nest_96_wellplate_2ml_deep/5",
+      "location": {
+        "slotName": "B3"
+      },
+      "offsetId": "c0b7d799-b5c6-408e-a032-4946f8dad95f",
+      "displayName": "Extracted Sample Plate"
+    }
+  ],
+  "liquids": [
+    {
+      "id": "17bc2f09-1a8b-4141-a96c-f2e4ba7e4422",
+      "displayName": "Sample plate residual",
+      "description": "Water remaining after the forward elution transfer.",
+      "displayColor": "#B0C4DE"
+    },
+    {
+      "id": "2406145b-5c5c-4fdb-9089-db108123753e",
+      "displayName": "Mixed water waste",
+      "description": "Forward cleanup output; recoverable for ABR water runs.",
+      "displayColor": "#8B4513"
+    }
+  ],
+  "liquidClasses": [],
+  "labwareOffsets": [
+    {
+      "id": "6f91ec41-af9a-407c-8f0d-5107f93d6513",
+      "createdAt": "2026-09-01T13:21:06.940461Z",
+      "definitionUri": "opentrons/opentrons_96_wellplate_200ul_pcr_full_skirt/4",
+      "location": {
+        "slotName": "D3",
+        "moduleModel": "temperatureModuleV2",
+        "definitionUri": "opentrons/opentrons_96_well_aluminum_block/1"
+      },
+      "locationSequence": [
+        {
+          "kind": "onLabware",
+          "labwareUri": "opentrons/opentrons_96_well_aluminum_block/1"
+        },
+        {
+          "kind": "onModule",
+          "moduleModel": "temperatureModuleV2"
+        },
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "temperatureModuleV2D3"
+        }
+      ],
+      "vector": {
+        "x": 0.9996991878070389,
+        "y": 0.2007202516636255,
+        "z": -0.3990000000000009
+      }
+    },
+    {
+      "id": "9e940ef6-13eb-47f1-9dad-a98ab5139543",
+      "createdAt": "2026-09-01T13:21:07.010391Z",
+      "definitionUri": "opentrons/opentrons_tough_1_reservoir_300ml/2",
+      "location": {
+        "slotName": "C2"
+      },
+      "locationSequence": [
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "C2"
+        }
+      ],
+      "vector": {
+        "x": 0.0,
+        "y": -1.00060036021614,
+        "z": 0.4989999999999668
+      }
+    },
+    {
+      "id": "19eeea48-08d0-4e32-96c7-550020925ca5",
+      "createdAt": "2026-09-01T13:21:07.077828Z",
+      "definitionUri": "opentrons/opentrons_tough_12_reservoir_22ml/2",
+      "location": {
+        "slotName": "D2"
+      },
+      "locationSequence": [
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "D2"
+        }
+      ],
+      "vector": {
+        "x": 0.0,
+        "y": 0.2001200720432621,
+        "z": 0.19999999999998863
+      }
+    },
+    {
+      "id": "8f6988ef-8c61-4dc0-bfe8-5588ee41aae2",
+      "createdAt": "2026-09-01T13:21:07.120911Z",
+      "definitionUri": "opentrons/opentrons_flex_96_tiprack_1000ul/1",
+      "location": {
+        "slotName": "A1"
+      },
+      "locationSequence": [
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "A1"
+        }
+      ],
+      "vector": {
+        "x": 0.3008121929208869,
+        "y": 0.10024063169481678,
+        "z": 0.0010000000000331966
+      }
+    },
+    {
+      "id": "d7cb267b-e499-4da7-8cb2-214375dbd541",
+      "createdAt": "2026-09-01T13:21:07.173954Z",
+      "definitionUri": "opentrons/opentrons_flex_96_tiprack_1000ul/1",
+      "location": {
+        "slotName": "B1"
+      },
+      "locationSequence": [
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "B1"
+        }
+      ],
+      "vector": {
+        "x": 0.3008121929208869,
+        "y": 0.10024063169481678,
+        "z": 0.0010000000000331966
+      }
+    },
+    {
+      "id": "197bb923-25f5-4f59-8645-85df7b45321b",
+      "createdAt": "2026-09-01T13:21:07.234612Z",
+      "definitionUri": "opentrons/opentrons_flex_96_tiprack_1000ul/1",
+      "location": {
+        "slotName": "A2"
+      },
+      "locationSequence": [
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "A2"
+        }
+      ],
+      "vector": {
+        "x": 0.3008121929208869,
+        "y": 0.10024063169481678,
+        "z": 0.0010000000000331966
+      }
+    },
+    {
+      "id": "144dca65-cb89-4b3e-82db-9eb88a4b03e3",
+      "createdAt": "2026-09-01T13:21:07.615699Z",
+      "definitionUri": "opentrons/nest_96_wellplate_2ml_deep/5",
+      "location": {
+        "slotName": "C1",
+        "moduleModel": "magneticBlockV1"
+      },
+      "locationSequence": [
+        {
+          "kind": "onModule",
+          "moduleModel": "magneticBlockV1"
+        },
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "magneticBlockV1C1"
+        }
+      ],
+      "vector": {
+        "x": 0.0010027073097091943,
+        "y": 0.6994202537766796,
+        "z": 1.3999999999999773
+      }
+    },
+    {
+      "id": "c0b7d799-b5c6-408e-a032-4946f8dad95f",
+      "createdAt": "2026-09-01T13:21:07.867409Z",
+      "definitionUri": "opentrons/nest_96_wellplate_2ml_deep/5",
+      "location": {
+        "slotName": "B3"
+      },
+      "locationSequence": [
+        {
+          "kind": "onAddressableArea",
+          "addressableAreaName": "B3"
+        }
+      ],
+      "vector": {
+        "x": 0.0010027073097091943,
+        "y": 0.6994202537766796,
+        "z": 1.3999999999999773
+      }
+    }
+  ],
+  "runTimeParameters": [
+    {
+      "displayName": "Pipette Mount",
+      "variableName": "pipette_mount",
+      "type": "str",
+      "choices": [
+        {
+          "displayName": "Left",
+          "value": "left"
+        },
+        {
+          "displayName": "Right",
+          "value": "right"
+        }
+      ],
+      "value": "left",
+      "default": "left"
+    },
+    {
+      "displayName": "Original Heater-Shaker Speed",
+      "variableName": "heater_shaker_speed",
+      "suffix": "rpm",
+      "type": "int",
+      "min": 200.0,
+      "max": 3000.0,
+      "value": 2000.0,
+      "default": 2000.0
+    },
+    {
+      "displayName": "Deactivate Modules",
+      "variableName": "deactivate_modules",
+      "type": "bool",
+      "value": true,
+      "default": true
+    },
+    {
+      "displayName": "Original Height Probe",
+      "variableName": "probe_liquid_height",
+      "type": "bool",
+      "value": false,
+      "default": false
+    },
+    {
+      "displayName": "Original Meniscus Z",
+      "variableName": "meniscus_z",
+      "type": "float",
+      "min": -10.0,
+      "max": 10.0,
+      "value": -0.5,
+      "default": -0.5
+    },
+    {
+      "displayName": "Error Capture Duration",
+      "variableName": "error_capture_duration",
+      "description": "Length of video clip to capture on error (in seconds).",
+      "suffix": "seconds",
+      "type": "int",
+      "min": 5.0,
+      "max": 6000.0,
+      "value": 30.0,
+      "default": 30.0
+    }
+  ],
+  "outputFileIds": [],
+  "protocolId": "e0ef7e1f-5394-48f6-a083-793fabc40d10",
+  "completedAt": "2026-09-01T13:32:03.745189Z",
+  "startedAt": "2026-09-01T13:21:19.005193Z",
+  "cameraSettings": {
+    "cameraEnabled": true,
+    "liveStreamEnabled": true,
+    "errorRecoveryCameraEnabled": true
+  },
+  "protocol": {
+    "id": "e0ef7e1f-5394-48f6-a083-793fabc40d10",
+    "createdAt": "2026-08-28T14:03:33.072574Z",
+    "files": [
+      {
+        "name": "reverse_7_HDQ_DNA_Bacteria_Flex.py",
+        "role": "main"
+      }
+    ],
+    "protocolType": "python",
+    "robotType": "OT-3 Standard",
+    "metadata": {
+      "protocolName": "Reverse Omega HDQ DNA Extraction Reset",
+      "author": "Opentrons"
+    },
+    "analyses": [],
+    "analysisSummaries": [
+      {
+        "id": "ce45023f-6d53-400a-a896-78be67e262ce",
+        "status": "completed"
+      }
+    ],
+    "key": "3ccdd103-c928-4f12-aad0-945e6fc88924",
+    "protocolKind": "standard"
+  },
+  "robot_name": "PVT1ABR7",
+  "API_Version": "9.1.2",
+  "robot_serial": "FLXA1020230815002",
+  "run_id": "3b22ed0c-ff43-4f23-a4f9-c47a045e3b55",
+  "left": "P1KMV3520230824A03",
+  "extension": "GRPV1220230817004"
+}

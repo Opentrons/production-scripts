@@ -1,0 +1,72 @@
+Aug 31 17:08:07 9fc774 weston[665]: Date: 2026-08-31 UTC
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.779] weston 12.0.4
+Aug 31 17:08:07 9fc774 weston[665]:                https://wayland.freedesktop.org
+Aug 31 17:08:07 9fc774 weston[665]:                Bug reports to: https://gitlab.freedesktop.org/wayland/weston/issues/
+Aug 31 17:08:07 9fc774 weston[665]:                Build: 10.0.0-1230-gde7f8df4+
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.780] Command line: /usr/bin/weston --modules=systemd-notify.so
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.780] OS: Linux, 6.6.147-7.4.0-devel, #1 SMP PREEMPT Thu Jul 30 14:24:25 UTC 2026, aarch64
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.780] Flight recorder: enabled
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.781] Using config file '/etc/xdg/weston/weston.ini'
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.782] Output repaint window is 16 ms maximum.
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.783] Loading module '/usr/lib/libweston-12/drm-backend.so'
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.806] initializing drm backend
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.806] Trying libseat launcher...
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.806] [c/debug/seatd/0.8.0/libseat/backend/seatd.c:64] Could not connect to socket /run/seatd.sock: No such file or directory
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.806] [c/debug/seatd/0.8.0/libseat/libseat.c:76] Backend 'seatd' failed to open seat, skipping
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.876] [c/debug/seatd/0.8.0/libseat/libseat.c:73] Seat opened with backend 'logind'
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.876] libseat: session control granted
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.898] using /dev/dri/card1
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.898] DRM: supports atomic modesetting
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.898] DRM: does not support GBM modifiers
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.898] DRM: does not support async page flipping
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.898] DRM: supports picture aspect ratio
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.900] Loading module '/usr/lib/libweston-12/g2d-renderer.so'
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.987] event1  - gpio-keys: is tagged by udev as: Keyboard
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.988] event1  - gpio-keys: device is a keyboard
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.998] event0  - 30370000.snvs:snvs-powerkey: is tagged by udev as: Keyboard
+Aug 31 17:08:07 9fc774 weston[665]: [17:08:07.999] event0  - 30370000.snvs:snvs-powerkey: device is a keyboard
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.011] event2  - Goodix Capacitive TouchScreen: is tagged by udev as: Keyboard Touchscreen
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.013] event2  - Goodix Capacitive TouchScreen: device is a keyboard
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.013] event2  - Goodix Capacitive TouchScreen: device is a touch device
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.104] libinput: configuring device "gpio-keys".
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.104] libinput: configuring device "30370000.snvs:snvs-powerkey".
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.104] Touchscreen - Goodix Capacitive TouchScreen - /sys/devices/platform/soc@0/30800000.bus/30a50000.i2c/i2c-3/3-005d/input/input2/event2
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.104] libinput: configuring device "Goodix Capacitive TouchScreen".
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.104] input device event2 has no enabled output associated (none named), skipping calibration for now.
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.105] DRM: head 'LVDS-1' found, connector 35 is connected, EDID make 'unknown', model 'unknown', serial 'unknown'
+Aug 31 17:08:08 9fc774 weston[665]:                Supported EOTF modes: SDR
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.106] Registered plugin API 'weston_drm_output_api_v1' of size 40
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.107] Color manager: no-op
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.107] Module '/usr/lib/libgbm.so' already loaded
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.107] Output 'LVDS-1' attempts EOTF mode: SDR
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.107] Output 'LVDS-1' using color profile: built-in default sRGB SDR profile
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.112] Initialized backlight for head 'LVDS-1', device /sys/class/backlight/backlight-verdin-dsi
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.112] Output LVDS-1 (crtc 33) video modes:
+Aug 31 17:08:08 9fc774 weston[665]:                1024x600@56.1, preferred, current, 51.2 MHz
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.112] associating input device event1 with output LVDS-1 (none by udev)
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.112] associating input device event0 with output LVDS-1 (none by udev)
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.112] associating input device event2 with output LVDS-1 (none by udev)
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.115] Output 'LVDS-1' enabled with head(s) LVDS-1
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.115] Compositor capabilities:
+Aug 31 17:08:08 9fc774 weston[665]:                arbitrary surface rotation: yes
+Aug 31 17:08:08 9fc774 weston[665]:                screen capture uses y-flip: yes
+Aug 31 17:08:08 9fc774 weston[665]:                cursor planes: yes
+Aug 31 17:08:08 9fc774 weston[665]:                arbitrary resolutions: no
+Aug 31 17:08:08 9fc774 weston[665]:                view mask clipping: yes
+Aug 31 17:08:08 9fc774 weston[665]:                explicit sync: yes
+Aug 31 17:08:08 9fc774 weston[665]:                color operations: no
+Aug 31 17:08:08 9fc774 weston[665]:                presentation clock: CLOCK_MONOTONIC, id 1
+Aug 31 17:08:08 9fc774 weston[665]:                presentation clock resolution: 0.000000001 s
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.116] Loading module '/usr/lib/weston/kiosk-shell.so'
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.121] Loading module '/usr/lib/libweston-12/xwayland.so'
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.270] Registered plugin API 'weston_xwayland_v1' of size 32
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.271] Registered plugin API 'weston_xwayland_surface_v1' of size 16
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.271] xserver listening on display :0
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.272] Loading module '/usr/lib/weston/screen-share.so'
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.274] Loading module '/usr/lib/weston/systemd-notify.so'
+Aug 31 17:08:08 9fc774 weston[665]: [17:08:08.276] info: add 1 socket(s) provided by systemd
+Aug 31 17:08:22 9fc774 weston[665]: [     1] wl_drm_is_format_supported, format = 0x30335241
+Aug 31 17:08:22 9fc774 weston[665]: [     2] wl_drm_is_format_supported, format = 0x30335258
+Aug 31 17:08:22 9fc774 weston[665]: [     3] wl_drm_is_format_supported, format = 0x30334241
+Aug 31 17:08:22 9fc774 weston[665]: [     4] wl_drm_is_format_supported, format = 0x30334258
+Aug 31 17:08:22 9fc774 weston[665]: [     5] wl_drm_authenticate, id = 1
