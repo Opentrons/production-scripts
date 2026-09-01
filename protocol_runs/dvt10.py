@@ -7,8 +7,8 @@ from logs.token_count import calculate_cost
 
 ROBOT_IP = "10.14.19.113"
 CDP_URL = f"http://{ROBOT_IP}:9223"
-START_PROTOCOL = "ABR14 fill column A1"
-REVERSE_PROTOCOL = "ABR14 empty column A1"
+START_PROTOCOL = "Liquid Set up for ABR10"
+REVERSE_PROTOCOL = "Reverse Liquid Set up for ABR10"
 
 
 async def goto_route(page, route):
@@ -37,7 +37,7 @@ async def protocol_row(page, name, date_added, timeout=60_000):
 
 
 async def reverse(page):
-    row = await protocol_row(page, REVERSE_PROTOCOL, "8/7/26")
+    row = await protocol_row(page, REVERSE_PROTOCOL, "9/1/26")
     await tap(page, row)
     await tap(page, "Start setup")
     # await tap(page, "Confirm values")
@@ -57,7 +57,7 @@ async def reverse(page):
 
 
 async def start(page):
-    row = await protocol_row(page, START_PROTOCOL, "8/7/26")
+    row = await protocol_row(page, START_PROTOCOL, "9/1/26")
     await tap(page, row)
     await tap(page, "Start setup")
     #await tap(page, "Confirm values")
@@ -114,23 +114,23 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 
 async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
-    if outcome == "error":
-        print("Run ended on Error screen. Spawning Jira summary agent")
-        response = await agent_runner.jira_agent(ROBOT_IP)
-        usage = response.context_wrapper.usage
-        total_cost, input_tokens, output_tokens = calculate_cost(usage)
-        print(f"Total cost: ${total_cost:.6f}")
-        print(f"Input tokens: {input_tokens}")
-        print(f"Output tokens: {output_tokens}")   
-        answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
-        if answer not in ("y", "yes"):
-            raise SystemExit("terminated by user after error")
-    response = await agent_runner.summary_agent(ROBOT_IP)
-    usage = response.context_wrapper.usage
-    total_cost, input_tokens, output_tokens = calculate_cost(usage)
-    print(f"Total cost: ${total_cost:.6f}")
-    print(f"Input tokens: {input_tokens}")
-    print(f"Output tokens: {output_tokens}")
+    #if outcome == "error":
+        # print("Run ended on Error screen. Spawning Jira summary agent")
+        # response = await agent_runner.jira_agent(ROBOT_IP)
+        # usage = response.context_wrapper.usage
+        # total_cost, input_tokens, output_tokens = calculate_cost(usage)
+        # print(f"Total cost: ${total_cost:.6f}")
+        # print(f"Input tokens: {input_tokens}")
+        # print(f"Output tokens: {output_tokens}")   
+        # answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
+        # if answer not in ("y", "yes"):
+        #     raise SystemExit("terminated by user after error")
+    # response = await agent_runner.summary_agent(ROBOT_IP)
+    # usage = response.context_wrapper.usage
+    # total_cost, input_tokens, output_tokens = calculate_cost(usage)
+    # print(f"Total cost: ${total_cost:.6f}")
+    # print(f"Input tokens: {input_tokens}")
+    # print(f"Output tokens: {output_tokens}")
 
 
 @asynccontextmanager
@@ -144,24 +144,24 @@ async def connect():
 
 async def run():
     async with connect() as page:
-        pending = set()
-        def _spawn_summary():
-            try:
-                print("Spawning summary agent")
-                task = asyncio.create_task(agent_runner.summary_agent(ROBOT_IP))
-                pending.add(task)
-                task.add_done_callback(pending.discard)
-            except Exception as e:
-                print(f"Error spawning summary agent: {e}")
+        #pending = set()
+        # def _spawn_summary():
+        #     try:
+        #         print("Spawning summary agent")
+        #         task = asyncio.create_task(agent_runner.summary_agent(ROBOT_IP))
+        #         pending.add(task)
+        #         task.add_done_callback(pending.discard)
+        #     except Exception as e:
+        #         print(f"Error spawning summary agent: {e}")
 
         while True:
             await start(page)
             await wait_for_run_complete(page)
-            _spawn_summary()
+            #_spawn_summary()
             await reset(page)
             await reverse(page)
             await wait_for_run_complete(page)
-            _spawn_summary()
+            #_spawn_summary()
             await reset(page)
 
 
