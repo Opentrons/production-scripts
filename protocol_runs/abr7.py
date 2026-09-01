@@ -128,12 +128,12 @@ async def connect():
 async def run():
     async with connect() as page:
         while True:
+            await start(page)
             await wait_for_run_complete(page)
             await reset(page)
             await reverse(page)
             await wait_for_run_complete(page)
             await reset(page)
-            await start(page)
 
 
 if __name__ == "__main__":
