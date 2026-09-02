@@ -12,6 +12,7 @@ from agent import agent_setup, build_prompts
 from database import db_setup, database
 from logs import log
 from logs.token_count import calculate_cost
+from logs.artifact_cache import ensure_artifacts
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
@@ -27,8 +28,7 @@ async def summary_agent(robot_ip: str) -> str:
     """
     Run the summary agent.
     """
-    await log.get_logs(robot_ip)
-    log.get_protocol(robot_ip)
+    await ensure_artifacts(robot_ip, need_image=True)
 
     prompt = build_prompts.build_summary_prompt()
     chat_id = database.create_chat(title="Summary analysis")
@@ -60,9 +60,7 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = 
     """
     Run the error agent.
     """
-    await log.get_logs(robot_ip)
-    log.get_image(robot_ip)
-    log.get_protocol(robot_ip)
+    await ensure_artifacts(robot_ip, need_image=True)
 
     prompt = build_prompts.build_error_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
@@ -117,9 +115,7 @@ async def jira_agent(robot_ip: str) -> str:
     """
     Run the Jira agent.
     """
-    await log.get_logs(robot_ip)
-    log.get_image(robot_ip)
-    log.get_protocol(robot_ip)
+    await ensure_artifacts(robot_ip, need_image=False)
 
     prompt = build_prompts.build_jira_prompt()
     chat_id = database.create_chat(title="Jira ticket")
