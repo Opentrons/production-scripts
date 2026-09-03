@@ -107,12 +107,12 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 
 async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
-    if outcome == "error":
-        await agent_runner.jira_agent(ROBOT_IP)
-    else:
-        response = await agent_runner.summary_agent(ROBOT_IP)
-        usage = response.context_wrapper.usage
-        calculate_cost(usage)
+    # if outcome == "error":
+    #     await agent_runner.jira_agent(ROBOT_IP)
+    # else:
+    #     response = await agent_runner.summary_agent(ROBOT_IP)
+    #     usage = response.context_wrapper.usage
+    #     calculate_cost(usage)
     
 
 

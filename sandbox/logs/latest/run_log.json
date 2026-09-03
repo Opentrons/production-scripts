@@ -1,6 +1,6 @@
 {
   "commands": [],
-  "id": "8469e75f-ae41-49bc-b421-49e286a40235",
+  "id": "42f27192-b2e5-4a09-a036-8b12ffa0c1d5",
   "ok": false,
   "dataError": {
     "id": "RunDataError",
@@ -15,16 +15,10 @@
     },
     "errorCode": "4008"
   },
-  "createdAt": "2026-08-27T15:11:05.980363Z",
+  "createdAt": "2026-09-01T13:52:10.853955Z",
   "status": "stopped",
   "current": false,
-  "actions": [
-    {
-      "id": "3cfa6991-de8b-4b01-8408-3244cdfb4bdc",
-      "createdAt": "2026-08-27T15:11:48.910033Z",
-      "actionType": "stop"
-    }
-  ],
+  "actions": [],
   "errors": [],
   "hasEverEnteredErrorRecovery": false,
   "pipettes": [],
@@ -35,13 +29,13 @@
   "labwareOffsets": [],
   "runTimeParameters": [],
   "outputFileIds": [],
-  "protocolId": "ed4495d6-cb92-45c9-89e6-6b7a8d87483e",
+  "protocolId": "b95da948-608c-400f-9faa-9d76ac3347cf",
   "protocol": {
-    "id": "ed4495d6-cb92-45c9-89e6-6b7a8d87483e",
-    "createdAt": "2026-08-26T19:26:34.720607Z",
+    "id": "b95da948-608c-400f-9faa-9d76ac3347cf",
+    "createdAt": "2026-08-26T20:44:06.414446Z",
     "files": [
       {
-        "name": "10_ZymoBIOMICS_Magbead_DNA_Cells_Flex.py",
+        "name": "7_HDQ_DNA_Bacteria_Flex.py",
         "role": "main"
       }
     ],
@@ -49,22 +43,22 @@
     "robotType": "OT-3 Standard",
     "metadata": {
       "author": "Zach Galluzzo <zachary.galluzzo@opentrons.com>",
-      "protocolName": "Flex ZymoBIOMICS Magbead DNA Extraction: Cells"
+      "protocolName": "Omega HDQ DNA Extraction: Bacteria"
     },
     "analyses": [],
     "analysisSummaries": [
       {
-        "id": "2de8a937-c68e-4688-8c21-2fff992a32fd",
+        "id": "4c40e35e-5ab1-4d83-8987-ac49741d50a0",
         "status": "completed"
       }
     ],
-    "key": "2ccc6e38-b9c8-4e6f-923b-b9f8c73b1259",
+    "key": "0ed9abea-af7a-4afa-8960-7b2de575736f",
     "protocolKind": "standard"
   },
-  "robot_name": "PVT1ABR10",
-  "API_Version": "10.0.0-alpha.3",
-  "robot_serial": "FLXA1020230816003",
-  "run_id": "8469e75f-ae41-49bc-b421-49e286a40235",
-  "left": "P1KMV3520230828A03",
-  "extension": "GRPV1220240113002"
+  "robot_name": "PVT1ABR7",
+  "API_Version": "9.1.2",
+  "robot_serial": "FLXA1020230815002",
+  "run_id": "42f27192-b2e5-4a09-a036-8b12ffa0c1d5",
+  "left": "P1KMV3520230824A03",
+  "extension": "GRPV1220230817004"
 }
