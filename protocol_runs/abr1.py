@@ -5,8 +5,8 @@ from playwright.async_api import async_playwright
 
 ROBOT_IP = "10.14.19.116"
 CDP_URL = f"http://{ROBOT_IP}:9223"
-START_PROTOCOL = "Flex ZymoBIOMICS Magbead DNA Extraction: Cells"
-REVERSE_PROTOCOL = "Reverse Flex ZymoBIOMICS Magbead DNA Extraction: Cells"
+START_PROTOCOL = "Simple Normalize Long with LPD and Single Tip"
+REVERSE_PROTOCOL = "Reverse Simple Normalize Long with LPD and Single Tip"
 
 
 async def goto_route(page, route):
@@ -35,7 +35,7 @@ async def protocol_row(page, name, date_added, timeout=60_000):
 
 
 async def reverse(page):
-    row = await protocol_row(page, REVERSE_PROTOCOL, "8/26/26")
+    row = await protocol_row(page, REVERSE_PROTOCOL, "9/8/26")
     await tap(page, row)
     await tap(page, "Start setup")
     await tap(page, "Confirm values")
@@ -55,7 +55,7 @@ async def reverse(page):
 
 
 async def start(page):
-    row = await protocol_row(page, START_PROTOCOL, "8/26/26")
+    row = await protocol_row(page, START_PROTOCOL, "9/8/26")
     await tap(page, row)
     await tap(page, "Start setup")
     await tap(page, "Confirm values")
