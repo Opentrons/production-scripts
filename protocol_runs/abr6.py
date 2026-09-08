@@ -1,5 +1,6 @@
 import re
 from contextlib import asynccontextmanager
+from agent_runner import agent_runner
 
 from playwright.async_api import async_playwright
 
@@ -100,9 +101,9 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
     if outcome == "error":
-        answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
-        if answer not in ("y", "yes"):
-            raise SystemExit("terminated by user after error")
+         await agent_runner.jira_agent(ROBOT_IP)
+    else:   
+        response = await agent_runner.summary_agent(ROBOT_IP)
 
 
 @asynccontextmanager
