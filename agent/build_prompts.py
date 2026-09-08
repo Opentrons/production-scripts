@@ -541,20 +541,16 @@ def build_general_system_prompt() -> str:
     )
 
 
-def build_general_prompt(command: str | None = None) -> str:
+def build_general_prompt(prompt: str | None = None) -> str:
     """
     Build the user prompt for the general agent.
+
+    Use ``prompt`` when it was passed on the command line; otherwise
+    prompt interactively on stdin.
     """
-    prefix = (
-        "Execute the natural-language command on the Flex on-device "
-        "display. Open skill-context first, then playwright-cli and "
-        "opentrons-odd as needed. Observe the current screen, perform "
-        "the action, and verify the result. Do not invent taps from "
-        "memory."
-    )
-    if not command:
-        return prefix
-    return f"{prefix}\n\nCommand: {command}"
+    if prompt is not None and prompt.strip():
+        return prompt.strip()
+    return input("Enter your prompt: ").strip()
 
 def build_error_prompt() -> str:
     """

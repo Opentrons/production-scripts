@@ -141,13 +141,14 @@ async def jira_agent(robot_ip: str) -> str:
     print(flush=True)
     return result
 
-async def general_agent(robot_ip: str) -> str:
+async def general_agent(robot_ip: str, prompt: str | None = None) -> str:
     """
     Run the general agent.
-    """
-    await ensure_artifacts(robot_ip, need_image=False)
 
-    prompt = build_prompts.build_general_prompt()
+    ``prompt`` is the human command for the ODD. Pass it from the CLI;
+    if omitted, ``build_general_prompt`` asks on stdin.
+    """
+    prompt = build_prompts.build_general_prompt(prompt)
     chat_id = database.create_chat(title="General agent")
     database.add_message(chat_id, "user", prompt)
     
