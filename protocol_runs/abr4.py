@@ -5,8 +5,8 @@ from playwright.async_api import async_playwright
 
 ROBOT_IP = "10.14.19.66"
 CDP_URL = f"http://{ROBOT_IP}:9223"
-START_PROTOCOL = "Flex ZymoBIOMICS Magbead DNA Extraction: Cells"
-REVERSE_PROTOCOL = "Reverse Flex ZymoBIOMICS Magbead DNA Extraction: Cells"
+START_PROTOCOL = "Illumina DNA Enrichment v4 with TC Auto Sealing Lid"
+REVERSE_PROTOCOL = "Reverse Illumina DNA Enrichment"
 
 
 async def goto_route(page, route):
