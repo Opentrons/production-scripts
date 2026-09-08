@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright
 
-ROBOT_IP = "10.14.19."
+ROBOT_IP = "10.14.19.66"
 CDP_URL = f"http://{ROBOT_IP}:9223"
 START_PROTOCOL = "Flex ZymoBIOMICS Magbead DNA Extraction: Cells"
 REVERSE_PROTOCOL = "Reverse Flex ZymoBIOMICS Magbead DNA Extraction: Cells"
