@@ -436,6 +436,15 @@ def build_jira_prompt() -> str:
     )
 
 
+def build_general_prompt() -> str:
+    """
+    Build the prompt for the general agent.
+    """
+    return (
+        "Analyze the run logs and protocol intent, then write the summary report "
+        "to run_summary.md (markdown)."
+    )
+
 def build_error_prompt() -> str:
     """
     Build the prompt for the error agent.

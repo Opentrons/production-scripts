@@ -112,10 +112,10 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 
 async def wait_for_run_complete(page, timeout=0):
     outcome = await wait_for_run_outcome(page, timeout=timeout)
-    if outcome == "error":
-        answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
-        if answer not in ("y", "yes"):
-            raise SystemExit("terminated by user after error")
+    # if outcome == "error":
+    #     answer = input("Run ended on Error screen. Continue [y/n]? ").strip().lower()
+    #     if answer not in ("y", "yes"):
+    #         raise SystemExit("terminated by user after error")
 
 
 @asynccontextmanager
