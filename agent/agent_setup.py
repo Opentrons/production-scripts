@@ -126,6 +126,27 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
         ],
     )
 
+def build_general_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the general agent.
+    """
+    return SandboxAgent(
+        name="General agent",
+        model=model,
+        instructions=(
+            build_prompts.build_general_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            Shell(),
+            Skills(
+                from_=LocalDir(src=HOST_SKILLS_DIR),
+            ),
+        ],
+    )
+
     
 def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
     """

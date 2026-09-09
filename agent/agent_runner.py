@@ -141,3 +141,33 @@ async def jira_agent(robot_ip: str) -> str:
     print(flush=True)
     return result
 
+async def general_agent(robot_ip: str, prompt: str | None = None) -> str:
+    """
+    Run the general agent.
+
+    ``prompt`` is the human command for the ODD. Pass it from the CLI;
+    if omitted, ``build_general_prompt`` asks on stdin.
+    """
+    prompt = build_prompts.build_general_prompt(prompt)
+    chat_id = database.create_chat(title="General agent")
+    database.add_message(chat_id, "user", prompt)
+    
+    client = UnixLocalSandboxClient()
+    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+    await session.start()
+
+    result = Runner.run_streamed(
+        agent_setup.build_general_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
+        prompt,
+        run_config=RunConfig(
+            sandbox=SandboxRunConfig(session=session),
+            workflow_name="General agent",
+        ),
+    )
+    async for event in result.stream_events():
+        if event.type == "raw_response_event" and isinstance(
+            event.data, ResponseTextDeltaEvent
+        ):
+            print(event.data.delta, end="", flush=True)
+    print(flush=True)
+    return result
