@@ -58,6 +58,10 @@ async def start(page):
     row = await protocol_row(page, START_PROTOCOL, "9/8/26")
     await tap(page, row)
     await tap(page, "Start setup")
+    await tap(page, "CSV File")
+    await tap(page, "1_samplevols.csv")
+    await tap(page, page.get_by_role("button", name="Back to previous page"))
+
     await tap(page, "Confirm values")
     offsets = page.get_by_text("Labware Offsets", exact=True)
     await offsets.wait_for(state="visible", timeout=100_000)

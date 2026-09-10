@@ -42,17 +42,17 @@ async def reverse(page):
     await tap(page, "Start setup")
     await tap(page, "Confirm values")
     offsets = page.get_by_text("Labware Offsets", exact=True)
-    await offsets.wait_for(state="visible", timeout=100_000)
+    await offsets.wait_for(state="visible", timeout=300_000)
     await tap(page, offsets)
     await tap(page, "Apply offsets")
     play = page.get_by_role("button", name="play")
-    await play.wait_for(state="visible", timeout=10_000)
+    await play.wait_for(state="visible", timeout=300_000)
     await tap(page, play)
     start_btn = page.get_by_role("button", name="Start run").first
-    await start_btn.wait_for(state="visible", timeout=10_000)
+    await start_btn.wait_for(state="visible", timeout=300_000)
     await tap(page, start_btn)
     proceed_btn = page.get_by_role("button", name="Proceed to run").first
-    await proceed_btn.wait_for(state="visible", timeout=10_000)
+    await proceed_btn.wait_for(state="visible", timeout=300_000)
     await tap(page, proceed_btn)
 
 
@@ -62,17 +62,17 @@ async def start(page):
     await tap(page, "Start setup")
     await tap(page, "Confirm values")
     offsets = page.get_by_text("Labware Offsets", exact=True)
-    await offsets.wait_for(state="visible", timeout=100_000)
+    await offsets.wait_for(state="visible", timeout=300_000)
     await tap(page, offsets)
     await tap(page, "Apply offsets")
     play = page.get_by_role("button", name="play")
-    await play.wait_for(state="visible", timeout=100_000)
+    await play.wait_for(state="visible", timeout=300_000)
     await tap(page, play)
     start_btn = page.get_by_role("button", name="Start run").first
-    await start_btn.wait_for(state="visible", timeout=10_000)
+    await start_btn.wait_for(state="visible", timeout=300_000)
     await tap(page, start_btn)
     proceed_btn = page.get_by_role("button", name="Proceed to run").first
-    await proceed_btn.wait_for(state="visible", timeout=10_000)
+    await proceed_btn.wait_for(state="visible", timeout=300_000)
     await tap(page, proceed_btn)
 
 
@@ -100,7 +100,7 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
     header = (await summary.inner_text()).strip()
     await page.mouse.click(40, 41)
     await page.get_by_text("Return to dashboard", exact=True).wait_for(
-        state="visible", timeout=30_000
+        state="visible", timeout=100_000
     )
     return "completed" if header.startswith("Run completed") else "error"
 

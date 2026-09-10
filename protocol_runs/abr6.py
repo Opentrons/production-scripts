@@ -25,7 +25,7 @@ async def tap(page, target, exact=True):
     await page.wait_for_timeout(1500)
 
 
-async def protocol_row(page, name, date_added, timeout=60_000):
+async def protocol_row(page, name, date_added, timeout=100_000):
     cells = page.get_by_text(name, exact=True)
     await cells.first.wait_for(state="visible", timeout=timeout)
     for i in range(await cells.count()):
@@ -45,10 +45,10 @@ async def reverse(page):
     await tap(page, offsets)
     await tap(page, "Apply offsets")
     play = page.get_by_role("button", name="play")
-    await play.wait_for(state="visible", timeout=10_000)
+    await play.wait_for(state="visible", timeout=100_000)
     await tap(page, play)
     start_btn = page.get_by_role("button", name="Start run")
-    await start_btn.wait_for(state="visible", timeout=10_000)
+    await start_btn.wait_for(state="visible", timeout=100_000)
     await tap(page, start_btn)
 
 
@@ -65,7 +65,7 @@ async def start(page):
     await play.wait_for(state="visible", timeout=100_000)
     await tap(page, play)
     start_btn = page.get_by_role("button", name="Start run")
-    await start_btn.wait_for(state="visible", timeout=10_000)
+    await start_btn.wait_for(state="visible", timeout=100_000)
     await tap(page, start_btn)
 
 
@@ -93,7 +93,7 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
     header = (await summary.inner_text()).strip()
     await page.mouse.click(40, 41)
     await page.get_by_text("Return to dashboard", exact=True).wait_for(
-        state="visible", timeout=30_000
+        state="visible", timeout=100_000
     )
     return "completed" if header.startswith("Run completed") else "error"
 
@@ -124,6 +124,7 @@ async def run():
             await reverse(page)
             await wait_for_run_complete(page)
             await reset(page)
+            
 
 
 if __name__ == "__main__":

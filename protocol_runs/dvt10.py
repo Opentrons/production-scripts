@@ -7,8 +7,8 @@ from logs.token_count import calculate_cost
 
 ROBOT_IP = "10.14.19.113"
 CDP_URL = f"http://{ROBOT_IP}:9223"
-START_PROTOCOL = "Liquid Set up for ABR10"
-REVERSE_PROTOCOL = "Reverse Liquid Set up for ABR10"
+START_PROTOCOL = "ABR14 fill column A1"
+REVERSE_PROTOCOL = "ABR14 empty column A1"
 
 
 async def goto_route(page, route):
@@ -37,7 +37,7 @@ async def protocol_row(page, name, date_added, timeout=60_000):
 
 
 async def reverse(page):
-    row = await protocol_row(page, REVERSE_PROTOCOL, "9/1/26")
+    row = await protocol_row(page, REVERSE_PROTOCOL, "8/7/26")
     await tap(page, row)
     await tap(page, "Start setup")
     # await tap(page, "Confirm values")
@@ -57,7 +57,7 @@ async def reverse(page):
 
 
 async def start(page):
-    row = await protocol_row(page, START_PROTOCOL, "9/1/26")
+    row = await protocol_row(page, START_PROTOCOL, "8/7/26")
     await tap(page, row)
     await tap(page, "Start setup")
     #await tap(page, "Confirm values")
