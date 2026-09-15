@@ -142,7 +142,7 @@ python3 main.py abr4
 Or run a driver directly:
 
 ```bash
-python3 protocol_runs/abr4.py
+python3 -m protocol_runs.abr4
 ```
 
 Collect a robot's logs on their own, without running the agent:
