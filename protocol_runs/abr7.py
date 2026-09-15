@@ -1,139 +1,22 @@
-import re
 import asyncio
-from contextlib import asynccontextmanager
-from playwright.async_api import async_playwright
-from agent import agent_runner
-from logs.token_count import calculate_cost
+
+from utils.launch import Launch
+from utils.page import connect, reset, wait_for_run_outcome
 
 ROBOT_IP = "10.14.19.71"
-CDP_URL = f"http://{ROBOT_IP}:9223"
 START_PROTOCOL = "Omega HDQ DNA Extraction: Bacteria"
 REVERSE_PROTOCOL = "Reverse Omega HDQ DNA Extraction Reset"
 
 
-async def goto_route(page, route):
-    await page.evaluate("route => window.location.hash = route", route)
-    await page.wait_for_timeout(1500)
-
-
-async def tap(page, target, exact=True):
-    if isinstance(target, str):
-        target = page.get_by_text(target, exact=True).first
-    await target.wait_for(state="visible", timeout=100_000)
-    await target.scroll_into_view_if_needed()
-    box = await target.bounding_box()
-    await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    await page.wait_for_timeout(1500)
-
-
-async def protocol_row(page, name, date_added, timeout=60_000):
-    cells = page.get_by_text(name, exact=True)
-    await cells.first.wait_for(state="visible", timeout=timeout)
-    for i in range(await cells.count()):
-        row = cells.nth(i).locator("xpath=ancestor::div[2]")
-        if date_added in await row.inner_text():
-            return row
-    raise LookupError(f"no {name!r} row with Date Added {date_added!r}")
-
-
-async def reverse(page):
-    row = await protocol_row(page, REVERSE_PROTOCOL, "8/28/26")
-    await tap(page, row)
-    await tap(page, "Start setup")
-    await tap(page, "Confirm values")
-    offsets = page.get_by_text("Labware Offsets", exact=True)
-    await offsets.wait_for(state="visible", timeout=300_000)
-    await tap(page, offsets)
-    await tap(page, "Apply offsets")
-    play = page.get_by_role("button", name="play")
-    await play.wait_for(state="visible", timeout=300_000)
-    await tap(page, play)
-    start_btn = page.get_by_role("button", name="Start run").first
-    await start_btn.wait_for(state="visible", timeout=300_000)
-    await tap(page, start_btn)
-    proceed_btn = page.get_by_role("button", name="Proceed to run").first
-    await proceed_btn.wait_for(state="visible", timeout=300_000)
-    await tap(page, proceed_btn)
-
-
-async def start(page):
-    row = await protocol_row(page, START_PROTOCOL, "8/26/26")
-    await tap(page, row)
-    await tap(page, "Start setup")
-    await tap(page, "Confirm values")
-    offsets = page.get_by_text("Labware Offsets", exact=True)
-    await offsets.wait_for(state="visible", timeout=300_000)
-    await tap(page, offsets)
-    await tap(page, "Apply offsets")
-    play = page.get_by_role("button", name="play")
-    await play.wait_for(state="visible", timeout=300_000)
-    await tap(page, play)
-    start_btn = page.get_by_role("button", name="Start run").first
-    await start_btn.wait_for(state="visible", timeout=300_000)
-    await tap(page, start_btn)
-    proceed_btn = page.get_by_role("button", name="Proceed to run").first
-    await proceed_btn.wait_for(state="visible", timeout=300_000)
-    await tap(page, proceed_btn)
-
-
-async def error(page):
-    return await page.get_by_text("Launch recovery mode", exact=True).is_visible()
-
-
-async def reset(page):
-    await tap(page, "Return to dashboard")
-    await page.wait_for_function(
-        "() => window.location.hash.startsWith('#/dashboard')", timeout=180_000
-    )
-    await goto_route(page, "#/protocols")
-    await page.get_by_text("Date Added", exact=True).wait_for(
-        state="visible", timeout=60_000
-    )
-
-
-async def wait_for_run_outcome(page, timeout=0) -> str:
-    summary = page.get_by_text(re.compile(r"^Run (completed|failed|canceled)")).first
-    errored = page.get_by_text("Launch recovery mode", exact=True)
-    await summary.or_(errored).first.wait_for(state="visible", timeout=timeout)
-    if await error(page):
-        return "error"
-    header = (await summary.inner_text()).strip()
-    await page.mouse.click(40, 41)
-    await page.get_by_text("Return to dashboard", exact=True).wait_for(
-        state="visible", timeout=100_000
-    )
-    return "completed" if header.startswith("Run completed") else "error"
-
-
-async def wait_for_run_complete(page, timeout=0):
-    outcome = await wait_for_run_outcome(page, timeout=timeout)
-    # if outcome == "error":
-    #     await agent_runner.jira_agent(ROBOT_IP)
-    # else:
-    #     response = await agent_runner.summary_agent(ROBOT_IP)
-    #     usage = response.context_wrapper.usage
-    #     calculate_cost(usage)
-    
-
-
-@asynccontextmanager
-async def connect():
-    async with async_playwright() as playwright:
-        browser = await playwright.chromium.connect_over_cdp(CDP_URL)
-        page = browser.contexts[0].pages[0]
-        await goto_route(page, "#/protocols")
-        yield page
-
-
 async def run():
-    async with connect() as page:
+    async with connect(ROBOT_IP) as page:
+        start = Launch(page, START_PROTOCOL, "8/26/26")
+        reverse = Launch(page, REVERSE_PROTOCOL, "8/28/26")
         while True:
-            await start(page)
-            await wait_for_run_complete(page)
-            await reset(page)
-            await reverse(page)
-            await wait_for_run_complete(page)
-            await reset(page)
+            for launch in (start, reverse):
+                await launch.run()
+                await wait_for_run_outcome(page)
+                await reset(page)
 
 
 if __name__ == "__main__":
