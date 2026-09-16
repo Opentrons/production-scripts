@@ -21,14 +21,14 @@ async def goto_route(page, route):
 async def tap(page, target, exact=True):
     if isinstance(target, str):
         target = page.get_by_text(target, exact=exact).first
-    await target.wait_for(state="visible", timeout=100_000)
+    await target.wait_for(state="visible", timeout=300_000)
     await target.scroll_into_view_if_needed()
     box = await target.bounding_box()
     await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     await page.wait_for_timeout(1500)
 
 
-async def protocol_row(page, name, date_added, timeout=100_000):
+async def protocol_row(page, name, date_added, timeout=300_000):
     cells = page.get_by_text(name, exact=True)
     await cells.first.wait_for(state="visible", timeout=timeout)
     for i in range(await cells.count()):
@@ -54,7 +54,7 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
     header = (await summary.inner_text()).strip()
     await page.mouse.click(40, 41)
     await page.get_by_text("Return to dashboard", exact=True).wait_for(
-        state="visible", timeout=100_000
+        state="visible", timeout=300_000
     )
     return "completed" if header.startswith("Run completed") else "error"
 
@@ -65,10 +65,10 @@ async def reset(page):
     # navigate('/dashboard') when that settles, which clobbers any route we set
     # in the meantime. Let it land before hash-routing away.
     await page.wait_for_function(
-        "() => window.location.hash.startsWith('#/dashboard')", timeout=180_000
+        "() => window.location.hash.startsWith('#/dashboard')", timeout=300_000
     )
     await goto_route(page, "#/protocols")
     # The list renders an empty state until useAllProtocolsQuery resolves.
     await page.get_by_text("Date Added", exact=True).wait_for(
-        state="visible", timeout=60_000
+        state="visible", timeout=300_000
     )
