@@ -10,8 +10,8 @@ REVERSE_PROTOCOL = "Reverse Illumina DNA Enrichment"
 
 async def run():
     async with connect(ROBOT_IP) as page:
-        start = Launch(page, START_PROTOCOL, "9/8/26")
-        reverse = Launch(page, REVERSE_PROTOCOL, "9/8/26")
+        start = Launch(page, START_PROTOCOL, "9/8/26", proceed_to_run=True)
+        reverse = Launch(page, REVERSE_PROTOCOL, "9/8/26", proceed_to_run=True)
         while True:
             for launch in (start, reverse):
                 await launch.run()

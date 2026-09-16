@@ -10,14 +10,14 @@ REVERSE_PROTOCOL = "Reverse Thermo MagMax RNA Extraction: Cells Multi-Channel"
 
 async def run():
     async with connect(ROBOT_IP) as page:
-        start = Launch(page, START_PROTOCOL, "6/17/26", proceed_to_run=False)
+        start = Launch(page, START_PROTOCOL, "6/17/26", proceed_to_run=True)
         reverse = Launch(
             page,
             REVERSE_PROTOCOL,
             "8/24/26",
             confirm_values=False,
             apply_offsets=False,
-            proceed_to_run=False,
+            proceed_to_run=True,
         )
         while True:
             for launch in (start, reverse):

@@ -12,6 +12,7 @@ class Launch:
         apply_offsets=True,
         proceed_to_run=True,
         setup_steps=None,
+        heater_shaker=False
     ):
         self.page = page
         self.protocol_name = protocol_name
@@ -20,7 +21,7 @@ class Launch:
         self.apply_offsets = apply_offsets
         self.proceed_to_run = proceed_to_run
         self.setup_steps = setup_steps or []
-
+        
     async def run(self):
         row = await protocol_row(self.page, self.protocol_name, self.date_added)
         await tap(self.page, row)
