@@ -12,7 +12,6 @@ class Launch:
         apply_offsets=True,
         proceed_to_run=True,
         setup_steps=None,
-        heater_shaker=False
     ):
         self.page = page
         self.protocol_name = protocol_name
