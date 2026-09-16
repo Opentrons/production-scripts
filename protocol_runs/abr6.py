@@ -10,7 +10,7 @@ REVERSE_PROTOCOL = "Reverse Olink Target 96/48 v3 Deck"
 
 async def run():
     async with connect(ROBOT_IP) as page:
-        start = Launch(page, START_PROTOCOL, "8/25/26", proceed_to_run=False)
+        start = Launch(page, START_PROTOCOL, "9/16/26", proceed_to_run=False)
         reverse = Launch(page, REVERSE_PROTOCOL, "8/25/26", proceed_to_run=False)
         while True:
             for launch in (start, reverse):
