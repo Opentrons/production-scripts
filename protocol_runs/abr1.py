@@ -1,5 +1,6 @@
 import asyncio
 
+from agent import agent_runner
 from utils.launch import Launch
 from utils.page import connect, reset, wait_for_run_outcome
 
@@ -24,7 +25,8 @@ async def run():
         while True:
             for launch in (start, reverse):
                 await launch.run()
-                await wait_for_run_outcome(page)
+                if await wait_for_run_outcome(page) == "error":
+                    await agent_runner.jira_agent(ROBOT_IP)
                 await reset(page)
 
 

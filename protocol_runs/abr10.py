@@ -1,5 +1,6 @@
 import asyncio
 
+from agent import agent_runner
 from utils.launch import Launch
 from utils.page import connect, reset, wait_for_run_outcome
 
@@ -16,6 +17,7 @@ async def run():
             for launch in (start, reverse):
                 await launch.run()
                 if await wait_for_run_outcome(page) == "error":
+                    await agent_runner.jira_agent(ROBOT_IP)
                     answer = input("Run ended on Error screen. Continue [y/n]? ")
                     if answer.strip().lower() not in ("y", "yes"):
                         raise SystemExit("terminated by user after error")
