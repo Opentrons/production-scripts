@@ -4,9 +4,9 @@ from agent import agent_runner
 from utils.launch import Launch
 from utils.page import connect, reset, wait_for_run_outcome
 
-ROBOT_IP = "10.14.19.66"
-START_PROTOCOL = "Illumina DNA Enrichment v4 with TC Auto Sealing Lid"
-REVERSE_PROTOCOL = "Reverse Illumina DNA Enrichment"
+ROBOT_IP = "10.14.19.67"
+START_PROTOCOL = "MiSeq Library Preparation Protocol"
+REVERSE_PROTOCOL = "Reverse MiSeq Library Preparation"
 
 
 async def run():
