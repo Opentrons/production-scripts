@@ -5,7 +5,7 @@ from utils.launch import Launch
 from utils.page import connect, reset, wait_for_run_outcome
 
 ROBOT_IP = "10.14.19.114"
-START_PROTOCOL = "Olink Target 96/ 48 v3 Deck"
+START_PROTOCOL = "Olink Target 96/ 48 v3 Deck Safe"
 REVERSE_PROTOCOL = "Reverse Olink Target 96/48 v3 Deck"
 
 
