@@ -31,7 +31,7 @@ class Launch:
             await tap(self.page, "Confirm values")
         if self.apply_offsets:
             offsets = self.page.get_by_text("Labware Offsets", exact=True)
-            await offsets.wait_for(state="visible", timeout=300_000)
+            await offsets.wait_for(state="visible", timeout=500_000)
             await tap(self.page, offsets)
             await tap(self.page, "Apply offsets")
         play = self.page.get_by_role("button", name="play")
