@@ -5,8 +5,8 @@ from utils.launch import Launch
 from utils.page import connect, reset, wait_for_run_outcome
 
 ROBOT_IP = "10.14.19.116"
-START_PROTOCOL = "Simple Normalize Long with LPD and Single Tip"
-REVERSE_PROTOCOL = "Reverse Simple Normalize Long with LPD and Single Tip"
+START_PROTOCOL = "PCR Protocol with TC Auto Sealing Lid"
+REVERSE_PROTOCOL = "Reverse BMS PCR Protocol"
 
 
 async def run():

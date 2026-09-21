@@ -4,7 +4,7 @@ from agent import agent_runner
 from utils.launch import Launch
 from utils.page import connect, reset, wait_for_run_outcome
 
-ROBOT_IP = "10.14.19.116"
+ROBOT_IP = "10.14.19.65"
 START_PROTOCOL = "Simple Normalize Long with LPD and Single Tip"
 REVERSE_PROTOCOL = "Reverse Simple Normalize Long with LPD and Single Tip"
 
