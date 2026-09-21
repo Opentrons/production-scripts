@@ -18,12 +18,12 @@ async def goto_route(page, route):
     await page.wait_for_timeout(1500)
 
 
-async def tap(page, target, exact=True):
+async def tap(page, target, exact=True, timeout=300_000):
     if isinstance(target, str):
         target = page.get_by_text(target, exact=exact).first
-    await target.wait_for(state="visible", timeout=300_000)
-    await target.scroll_into_view_if_needed()
-    box = await target.bounding_box()
+    await target.wait_for(state="visible", timeout=timeout)
+    await target.scroll_into_view_if_needed(timeout=timeout)
+    box = await target.bounding_box(timeout=timeout)
     await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     await page.wait_for_timeout(1500)
 
