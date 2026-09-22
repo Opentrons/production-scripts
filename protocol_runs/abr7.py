@@ -11,7 +11,7 @@ REVERSE_PROTOCOL = "Reverse Omega HDQ DNA Extraction Reset"
 
 async def run():
     async with connect(ROBOT_IP) as page:
-        start = Launch(page, START_PROTOCOL, "8/26/26")
+        start = Launch(page, START_PROTOCOL, "9/22/26")
         reverse = Launch(page, REVERSE_PROTOCOL, "8/28/26")
         while True:
             for launch in (start, reverse):
