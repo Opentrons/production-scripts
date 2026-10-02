@@ -53,6 +53,7 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
         return "error"
     header = (await summary.inner_text()).strip()
     await page.mouse.click(40, 41)
+    await page.wait_for_timeout(60_000)
     await page.mouse.click(40, 41)
     await page.get_by_text("Return to dashboard", exact=True).wait_for(
         state="visible", timeout=300_000
