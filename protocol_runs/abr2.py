@@ -29,7 +29,7 @@ async def run():
                 if await wait_for_run_outcome(page) == "error":
                     await agent_runner.jira_agent(ROBOT_IP)
                 else:
-                    await agent_runner.summary_agent(ROBOT_IP, launch.protocol_name)
+                    agent_runner.start_summary_agent(ROBOT_IP, launch.protocol_name)
                 await reset(page)
 
 

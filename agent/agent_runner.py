@@ -1,6 +1,8 @@
 import asyncio
 import os
 import re
+import threading
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -153,6 +155,26 @@ async def summary_agent(robot_ip: str, protocol_name: str | None = None) -> str:
             print(event.data.delta, end="", flush=True)   
     print(flush=True)
     return result
+
+
+def start_summary_agent(robot_ip: str, protocol_name: str | None = None) -> None:
+    """
+    Run the summary agent off the protocol loop.
+
+    Returns immediately. A failure in the agent is logged and does not
+    propagate to the Playwright run.
+    """
+    def _run() -> None:
+        try:
+            result = asyncio.run(summary_agent(robot_ip, protocol_name))
+            usage = getattr(getattr(result, "context_wrapper", None), "usage", None)
+            if usage is not None:
+                calculate_cost(usage)
+        except Exception:
+            print("summary agent failed; protocol loop continues", flush=True)
+            traceback.print_exc()
+
+    threading.Thread(target=_run, name="summary-agent", daemon=True).start()
 
 
 async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = None) -> str:

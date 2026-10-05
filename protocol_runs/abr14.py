@@ -1,7 +1,6 @@
 import asyncio
 
 from agent import agent_runner
-from logs.token_count import calculate_cost
 from utils.launch import Launch
 from utils.page import connect, reset, wait_for_run_outcome
 
@@ -16,8 +15,7 @@ async def wait_for_run_complete(page, protocol_name=None):
         answer = input("Run ended on Error screen. Continue [y/n]? ")
         if answer.strip().lower() not in ("y", "yes"):
             raise SystemExit("terminated by user after error")
-    response = await agent_runner.summary_agent(ROBOT_IP, protocol_name)
-    calculate_cost(response.context_wrapper.usage)
+    agent_runner.start_summary_agent(ROBOT_IP, protocol_name)
 
 
 async def run():
