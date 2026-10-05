@@ -229,9 +229,7 @@ def build_summary_system_prompt() -> str:
               Report both endpoints and the duration as `Hh Mm Ss`.
             - **Setup/queue overhead** = `startedAt` − `createdAt`, when both
               exist and the gap is non-trivial.
-            - **Command count**, plus the **3–5 slowest commands** by
-              `completedAt` − `startedAt`, each named by `commandType` and its
-              distinguishing params (labware/slot/well/volume).
+            - **Command count** from `run_log.json`.
             - **Gaps**: any stretch between one command's `completedAt` and the
               next command's `startedAt` that is large relative to the run
               (e.g. a pause, error-recovery hold, or module wait). Name what the
@@ -265,33 +263,77 @@ def build_summary_system_prompt() -> str:
             ## Output
             Be factual and compact. State counts and timestamps, not
             impressions. Mark anything you could not establish as `unknown`
-            with the reason. Fill this template:
+            with the reason.
 
-            ```text
-            Protocol: <name / metadata>  (protocol_id <…>)
-            Run:      <run_id>  ·  status <run_log status>  ·  ODD summary: <header if known>
-            Robot:    <name>  ·  software <version>
-            Timing:
-              Started:   <timestamp>
-              Completed: <timestamp>
-              Duration:  <Hh Mm Ss>   over <n> commands
-              Setup gap: <createdAt → startedAt, or n/a>
-              Slowest:   <commandType + params — duration>  (top 3–5)
-              Idle gaps: <when / how long / what was happening, or none>
-            Errors (<count>):
-              - <kind or code> @ <timestamp> — <failing commandType + params>
-              - <or "none">
-            Warnings (<count>):
-              - <warning + when + how often>
-              - <or "none">
-            Error recovery: <hasEverEnteredErrorRecovery> — <trigger, when, how it resolved, or n/a>
-            Filtered noise: <n lines matched known-benign patterns>
-            Artifacts: <missing or stale files, and what that limits>
-            Verdict: <clean completion | completed with warnings | completed after recovery | did not complete>
-            Follow-up: <what a human or the Error agent should look at, or "none">
+            Write a **structured markdown document** — not a flat unlabeled
+            dump. Use the exact heading hierarchy below (`#` title, then `##`
+            sections in this order). Keep each section on-topic; do not merge
+            sections into one paragraph. Fill every section; use `none` or
+            `n/a` when there is nothing to report.
+
+            ```markdown
+            # Run Summary: <protocol name>
+
+            ## Run
+            | Field | Value |
+            |---|---|
+            | Protocol | <name / metadata> |
+            | Protocol ID | <id, or unknown> |
+            | Run ID | <run_id> |
+            | Status | <run_log status> |
+            | ODD summary | <header if known, else unknown> |
+            | Robot | <name> |
+            | Software | <version> |
+
+            ## Intent
+            <2–5 sentences from protocol_intent.json: what this protocol was
+            meant to do, key modules/loads/slots, and the intent file name if
+            known. If intent is missing, say so and note any fallback used.>
+
+            ## What Happened
+            <2–6 sentences: overall outcome, how many commands ran, whether
+            the run completed cleanly or hit recovery/warnings, and any
+            notable events. Factual only — no root-cause diagnosis.>
+
+            ## Timing
+            | Field | Value |
+            |---|---|
+            | Started | <timestamp> |
+            | Completed | <timestamp> |
+            | Duration | <Hh Mm Ss> over <n> commands |
+            | Setup gap | <createdAt → startedAt, or n/a> |
+
+            ### Idle gaps
+            - <when / how long / what was happening, or "none">
+
+            ## Errors
+            ### Run-level errors (<count>)
+            - <kind or code> @ <timestamp> — <failing commandType + params>
+            - <or "none">
+
+            ### Warnings (<count>)
+            - <warning + when + how often>
+            - <or "none">
+
+            ### Error recovery
+            <hasEverEnteredErrorRecovery> — <trigger, when, how it resolved, or n/a>
+
+            ### Filtered noise
+            <n lines matched known-benign patterns>
+
+            ## Artifacts
+            <missing or stale files, and what that limits — or "all primary
+            artifacts present">
+
+            ## Verdict
+            <clean completion | completed with warnings | completed after
+            recovery | did not complete>
+
+            ## Follow-up
+            <what a human or the Error agent should look at, or "none">
             ```
 
-            Write the filled template to the summary path given in the user
+            Write the filled document to the summary path given in the user
             message. That file is the deliverable; keep the chat reply brief.
             Do not write `run_summary.md` or any second copy.
             """
@@ -588,7 +630,9 @@ def build_summary_prompt(output_path: str) -> str:
     ``output_path`` is a sandbox-relative markdown file reserved for this run.
     """
     return (
-        "Analyze the run logs and protocol intent, then write the summary report "
-        f"to {output_path} (markdown). That file is already reserved for this "
-        "run: replace its contents, and do not write any other file."
+        "Analyze the run logs and protocol intent, then write a structured "
+        "markdown summary (title plus sections: Run, Intent, What Happened, "
+        "Timing, Errors, Artifacts, Verdict, Follow-up) to "
+        f"{output_path}. That file is already reserved for this run: replace "
+        "its contents, and do not write any other file."
     )
