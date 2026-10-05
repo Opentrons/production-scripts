@@ -1,4 +1,7 @@
 import asyncio
+import os
+import re
+from datetime import datetime
 from pathlib import Path
 
 from agents import Runner
@@ -22,15 +25,111 @@ LOGS_DIR.mkdir(parents=True, exist_ok=True)
 MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
 SUMMARY_AGENT_MAX_TURNS = 100
+SUMMARIES_DIR = HOST_REPO_DIR / "summaries"
 
 
-async def summary_agent(robot_ip: str) -> str:
+def _safe_protocol_name(name: str) -> str:
+    cleaned = re.sub(r'[\\/:*?"<>|\n\r]+', " ", name)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .-")
+    if not cleaned:
+        cleaned = "unknown-protocol"
+    # Leave room for " YYYY-MM-DD HH-MM-SS-NNNN.md".
+    if len(cleaned) > 200:
+        cleaned = cleaned[:200].rstrip(" .-")
+    return cleaned or "unknown-protocol"
+
+
+def _run_clock(run_log: dict) -> datetime:
+    for key in ("completedAt", "startedAt", "createdAt"):
+        raw = run_log.get(key)
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        try:
+            when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if when.tzinfo is not None:
+            when = when.astimezone()
+        return when
+    return datetime.now().astimezone()
+
+
+def _protocol_name_from_run(run_log: dict, fallback: str | None) -> str:
+    if fallback and fallback.strip():
+        return fallback.strip()
+    protocol = run_log.get("protocol")
+    if isinstance(protocol, dict):
+        meta = protocol.get("metadata")
+        if isinstance(meta, dict):
+            for key in ("protocolName", "protocol_name"):
+                value = meta.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+        files = protocol.get("files")
+        if isinstance(files, list):
+            for entry in files:
+                if isinstance(entry, dict):
+                    filename = entry.get("name")
+                    if isinstance(filename, str) and filename.strip():
+                        return Path(filename).stem
+    return "unknown-protocol"
+
+
+def reserve_summary_path(
+    protocol_name: str,
+    when: datetime,
+    directory: Path | None = None,
+) -> Path:
+    """
+    Reserve a markdown path that no other run can claim.
+
+    The name is the protocol, the local date, and the local time. If that
+    file already exists, a numeric suffix is added until the create is exclusive.
+    """
+    folder = directory or SUMMARIES_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    safe = _safe_protocol_name(protocol_name)
+    stamp = when.strftime("%Y-%m-%d %H-%M-%S")
+    n = 1
+    while True:
+        suffix = "" if n == 1 else f"-{n}"
+        path = folder / f"{safe} {stamp}{suffix}.md"
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            n += 1
+            continue
+        os.close(fd)
+        return path
+
+
+def _summary_identity(protocol_name: str | None) -> tuple[str, datetime]:
+    run_log_path = LOGS_DIR / "latest" / "run_log.json"
+    run_log: dict = {}
+    if run_log_path.exists():
+        try:
+            loaded = json.loads(run_log_path.read_text())
+            if isinstance(loaded, dict):
+                run_log = loaded
+        except json.JSONDecodeError:
+            run_log = {}
+    return _protocol_name_from_run(run_log, protocol_name), _run_clock(run_log)
+
+
+async def summary_agent(robot_ip: str, protocol_name: str | None = None) -> str:
     """
     Run the summary agent.
+
+    Writes one new markdown file under sandbox/summaries named with the
+    protocol, date, and time. An existing file is never reused.
     """
     await ensure_artifacts(robot_ip, need_image=True)
+    name, when = _summary_identity(protocol_name)
+    summary_path = reserve_summary_path(name, when)
+    output_path = summary_path.relative_to(HOST_REPO_DIR).as_posix()
+    print(f"summary file: {output_path}", flush=True)
 
-    prompt = build_prompts.build_summary_prompt()
+    prompt = build_prompts.build_summary_prompt(output_path)
     chat_id = database.create_chat(title="Summary analysis")
     database.add_message(chat_id, "user", prompt)
 

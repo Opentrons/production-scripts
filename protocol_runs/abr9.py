@@ -26,6 +26,7 @@ async def run():
                 if await wait_for_run_outcome(page, timeout=600_000) == "error":
                     await agent_runner.jira_agent(ROBOT_IP)
                     raise RuntimeError("run ended on Error screen")
+                await agent_runner.summary_agent(ROBOT_IP, launch.protocol_name)
                 await reset(page)
 
 

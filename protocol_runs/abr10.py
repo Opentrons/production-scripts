@@ -21,6 +21,8 @@ async def run():
                     answer = input("Run ended on Error screen. Continue [y/n]? ")
                     if answer.strip().lower() not in ("y", "yes"):
                         raise SystemExit("terminated by user after error")
+                else:
+                    await agent_runner.summary_agent(ROBOT_IP, launch.protocol_name)
                 await reset(page)
 
 

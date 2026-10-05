@@ -42,6 +42,58 @@ async def errored(page):
     return await page.get_by_text("Launch recovery mode", exact=True).is_visible()
 
 
+async def _return_to_dashboard_tappable(page) -> bool:
+    # Visible is not enough: the completion splash can sit on top of a button
+    # Playwright already considers visible. A real tap only lands if the button
+    # (or something inside it) is the element under the pointer.
+    button = page.get_by_text("Return to dashboard", exact=True).first
+    if not await button.is_visible():
+        return False
+    box = await button.bounding_box()
+    handle = await button.element_handle()
+    if not box or handle is None:
+        if handle is not None:
+            await handle.dispose()
+        return False
+    try:
+        x = box["x"] + box["width"] / 2
+        y = box["y"] + box["height"] / 2
+        return await page.evaluate(
+            """([x, y, btn]) => {
+                const el = document.elementFromPoint(x, y);
+                return !!el && (el === btn || btn.contains(el));
+            }""",
+            [x, y, handle],
+        )
+    finally:
+        await handle.dispose()
+
+
+async def _wait_until_tappable(page, timeout_ms, step_ms=250) -> bool:
+    elapsed = 0
+    while elapsed <= timeout_ms:
+        if await _return_to_dashboard_tappable(page):
+            return True
+        await page.wait_for_timeout(step_ms)
+        elapsed += step_ms
+    return False
+
+
+async def reveal_return_to_dashboard(page):
+    # The summary close control (top-left) is what uncovers "Return to dashboard".
+    # Some runs need one tap and some need two. A further tap, once the button
+    # is the hit target, dismisses the summary, so stop at the first tap that
+    # actually reveals it.
+    if await _wait_until_tappable(page, 1_000):
+        return
+    for _ in range(2):
+        await page.mouse.click(40, 41)
+        if await _wait_until_tappable(page, 5_000):
+            return
+    if not await _wait_until_tappable(page, 300_000):
+        raise TimeoutError("Return to dashboard did not become tappable")
+
+
 async def wait_for_run_outcome(page, timeout=0) -> str:
     # timeout=0: wait indefinitely until the run finishes or errors
     # The summary header is one of "Run completed", "Run completed with
@@ -52,12 +104,7 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
     if await errored(page):
         return "error"
     header = (await summary.inner_text()).strip()
-    await page.mouse.click(40, 41)
-    await page.wait_for_timeout(60_000)
-    await page.mouse.click(40, 41)
-    await page.get_by_text("Return to dashboard", exact=True).wait_for(
-        state="visible", timeout=300_000
-    )
+    await reveal_return_to_dashboard(page)
     return "completed" if header.startswith("Run completed") else "error"
 
 

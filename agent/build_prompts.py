@@ -159,7 +159,10 @@ def build_summary_system_prompt() -> str:
 
             ## Read-only mode (hard rule)
             You observe and report. You never change robot or workspace state
-            except writing `run_summary.md`. Do **not** tap or navigate the ODD,
+            except writing the one summary file named in the user message.
+            That path is already reserved for this run. Replace its contents
+            and do not create or overwrite any other file. Do **not** tap or
+            navigate the ODD,
             attach to CDP, open `playwright-cli`, post fixit/HTTP commands, open
             `error-recovery-fixit`, edit any protocol `.py`, open
             `protocol-agent`, or call `protocol_agent`. Do not attempt recovery
@@ -288,8 +291,9 @@ def build_summary_system_prompt() -> str:
             Follow-up: <what a human or the Error agent should look at, or "none">
             ```
 
-            Write the filled template to `run_summary.md` at the sandbox root
-            (overwrite). That file is the deliverable; keep the chat reply brief.
+            Write the filled template to the summary path given in the user
+            message. That file is the deliverable; keep the chat reply brief.
+            Do not write `run_summary.md` or any second copy.
             """
     )
 
@@ -527,7 +531,7 @@ def build_general_system_prompt() -> str:
             navigate/inspect request into a run or reboot.
 
             ## Out of scope unless asked
-            Do not diagnose run failures, write `run_summary.md`, file
+            Do not diagnose run failures, write a run summary file, file
             Jira, edit a protocol `.py`, post HTTP fixits, or dump
             `api.log` / `serial.log`. Do not open `protocol-agent` or
             call `protocol_agent`.
@@ -577,11 +581,14 @@ def build_input(chat_id: str | None, prompt: str):
     return chat_id, messages
 
 
-def build_summary_prompt() -> str:
+def build_summary_prompt(output_path: str) -> str:
     """
     Build the prompt for the summary agent.
+
+    ``output_path`` is a sandbox-relative markdown file reserved for this run.
     """
     return (
         "Analyze the run logs and protocol intent, then write the summary report "
-        "to run_summary.md (markdown)."
+        f"to {output_path} (markdown). That file is already reserved for this "
+        "run: replace its contents, and do not write any other file."
     )
