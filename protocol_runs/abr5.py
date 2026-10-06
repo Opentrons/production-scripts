@@ -11,8 +11,8 @@ REVERSE_PROTOCOL = "Reverse MiSeq Library Preparation"
 
 async def run():
     async with connect(ROBOT_IP) as page:
-        start = Launch(page, START_PROTOCOL, "9/21/26", confirm_values=False, proceed_to_run=True)
-        reverse = Launch(page, REVERSE_PROTOCOL, "9/21/26", confirm_values=False, proceed_to_run=True)
+        start = Launch(page, START_PROTOCOL, "10/6/26", confirm_values=False, proceed_to_run=True)
+        reverse = Launch(page, REVERSE_PROTOCOL, "10/6/26", confirm_values=False, proceed_to_run=True)
         while True:
             for launch in (start, reverse):
                 await launch.run()
