@@ -18,7 +18,7 @@ async def run():
             setup_steps=[
                 "CSV File",
                 "2_samplevols.csv",
-                page.get_by_role("button", name="Back to previous page"),
+                lambda: page.get_by_role("button", name="Back to previous page"),
             ],
             proceed_to_run=True,
         )

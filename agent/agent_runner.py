@@ -27,6 +27,7 @@ LOGS_DIR.mkdir(parents=True, exist_ok=True)
 MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
 SUMMARY_AGENT_MAX_TURNS = 100
+DASHBOARD_AGENT_MAX_TURNS = 30
 SUMMARIES_DIR = HOST_REPO_DIR / "summaries"
 
 
@@ -261,6 +262,75 @@ async def jira_agent(robot_ip: str) -> str:
             print(event.data.delta, end="", flush=True)
     print(flush=True)
     return result
+
+def _on_dashboard(robot_ip: str) -> bool:
+    try:
+        targets = requests.get(f"http://{robot_ip}:9223/json/list", timeout=1).json()
+    except requests.RequestException:
+        return False
+    if not isinstance(targets, list):
+        return False
+    pages = [
+        str(item.get("url", ""))
+        for item in targets
+        if isinstance(item, dict) and item.get("type") == "page"
+    ]
+    return any("#/dashboard" in url for url in pages) and not any(
+        "#/runs/" in url for url in pages
+    )
+
+
+async def _stop_when_dashboard(robot_ip: str, result) -> None:
+    while not result.is_complete:
+        if _on_dashboard(robot_ip):
+            result.cancel()
+            return
+        await asyncio.sleep(0.5)
+
+
+async def dashboard_agent(robot_ip: str):
+    """
+    Click Return to dashboard. Caller must not be attached to the ODD.
+    """
+    prompt = build_prompts.build_dashboard_prompt()
+    chat_id = database.create_chat(title="Return to dashboard")
+    database.add_message(chat_id, "user", prompt)
+
+    client = UnixLocalSandboxClient()
+    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+    await session.start()
+    await session.exec("playwright-cli", "attach", f"--cdp=http://{robot_ip}:9223")
+    watch = None
+    try:
+        result = Runner.run_streamed(
+            agent_setup.build_dashboard_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
+            prompt,
+            run_config=RunConfig(
+                sandbox=SandboxRunConfig(session=session),
+                workflow_name="Return to dashboard",
+            ),
+            max_turns=DASHBOARD_AGENT_MAX_TURNS,
+        )
+        watch = asyncio.create_task(_stop_when_dashboard(robot_ip, result))
+        async for event in result.stream_events():
+            if event.type == "raw_response_event" and isinstance(
+                event.data, ResponseTextDeltaEvent
+            ):
+                print(event.data.delta, end="", flush=True)
+        print(flush=True)
+        return result
+    finally:
+        if watch is not None:
+            watch.cancel()
+            try:
+                await watch
+            except asyncio.CancelledError:
+                pass
+        try:
+            await session.exec("playwright-cli", "detach")
+        except Exception:
+            traceback.print_exc()
+
 
 async def general_agent(robot_ip: str, prompt: str | None = None) -> str:
     """

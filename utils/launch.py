@@ -30,7 +30,7 @@ class Launch:
         await tap(self.page, row, timeout=0)
         await tap(self.page, "Start setup", timeout=0)
         for step in self.setup_steps:
-            await tap(self.page, step, timeout=0)
+            await tap(self.page, step() if callable(step) else step, timeout=0)
         if self.confirm_values:
             await tap(self.page, "Confirm values", timeout=0)
         if self.apply_offsets:

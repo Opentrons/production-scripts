@@ -18,7 +18,7 @@ async def run():
             setup_steps=[
                 "CSV File",
                 "1_samplevols.csv",
-                page.get_by_role("button", name="Back to previous page"),
+                lambda: page.get_by_role("button", name="Back to previous page"),
             ],
         )
         reverse = Launch(page, REVERSE_PROTOCOL, "9/8/26")

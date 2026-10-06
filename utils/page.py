@@ -3,14 +3,36 @@ from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright
 
+from agent import agent_runner
+
+
+class _Screen:
+    def __init__(self, playwright, robot_ip):
+        self.playwright = playwright
+        self.robot_ip = robot_ip
+        self._page = None
+
+    async def open(self):
+        browser = await self.playwright.chromium.connect_over_cdp(
+            f"http://{self.robot_ip}:9223"
+        )
+        self._page = browser.contexts[0].pages[0]
+
+    def __getattr__(self, name):
+        return getattr(self._page, name)
+
 
 @asynccontextmanager
 async def connect(robot_ip):
     async with async_playwright() as playwright:
-        browser = await playwright.chromium.connect_over_cdp(f"http://{robot_ip}:9223")
-        page = browser.contexts[0].pages[0]
-        await goto_route(page, "#/protocols")
-        yield page
+        screen = _Screen(playwright, robot_ip)
+        await screen.open()
+        try:
+            await goto_route(screen, "#/protocols")
+            yield screen
+        finally:
+            if screen._page is not None:
+                await screen._page.context.browser.close()
 
 
 async def goto_route(page, route):
@@ -42,56 +64,18 @@ async def errored(page):
     return await page.get_by_text("Launch recovery mode", exact=True).is_visible()
 
 
-async def _return_to_dashboard_tappable(page) -> bool:
-    # Visible is not enough: the completion splash can sit on top of a button
-    # Playwright already considers visible. A real tap only lands if the button
-    # (or something inside it) is the element under the pointer.
+async def _click_return_to_dashboard(page) -> bool:
     button = page.get_by_text("Return to dashboard", exact=True).first
-    if not await button.is_visible():
-        return False
-    box = await button.bounding_box()
-    handle = await button.element_handle()
-    if not box or handle is None:
-        if handle is not None:
-            await handle.dispose()
-        return False
     try:
-        x = box["x"] + box["width"] / 2
-        y = box["y"] + box["height"] / 2
-        return await page.evaluate(
-            """([x, y, btn]) => {
-                const el = document.elementFromPoint(x, y);
-                return !!el && (el === btn || btn.contains(el));
-            }""",
-            [x, y, handle],
+        await button.wait_for(state="visible", timeout=5_000)
+        await tap(page, button, timeout=5_000)
+        await page.wait_for_function(
+            "() => window.location.hash.startsWith('#/dashboard')",
+            timeout=30_000,
         )
-    finally:
-        await handle.dispose()
-
-
-async def _wait_until_tappable(page, timeout_ms, step_ms=250) -> bool:
-    elapsed = 0
-    while elapsed <= timeout_ms:
-        if await _return_to_dashboard_tappable(page):
-            return True
-        await page.wait_for_timeout(step_ms)
-        elapsed += step_ms
-    return False
-
-
-async def reveal_return_to_dashboard(page):
-    # The summary close control (top-left) is what uncovers "Return to dashboard".
-    # Some runs need one tap and some need two. A further tap, once the button
-    # is the hit target, dismisses the summary, so stop at the first tap that
-    # actually reveals it.
-    if await _wait_until_tappable(page, 1_000):
-        return
-    for _ in range(2):
-        await page.mouse.click(40, 41)
-        if await _wait_until_tappable(page, 5_000):
-            return
-    if not await _wait_until_tappable(page, 300_000):
-        raise TimeoutError("Return to dashboard did not become tappable")
+    except Exception:
+        return False
+    return True
 
 
 async def wait_for_run_outcome(page, timeout=0) -> str:
@@ -104,12 +88,18 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
     if await errored(page):
         return "error"
     header = (await summary.inner_text()).strip()
-    await reveal_return_to_dashboard(page)
     return "completed" if header.startswith("Run completed") else "error"
 
 
 async def reset(page):
-    await tap(page, "Return to dashboard")
+    if not await _click_return_to_dashboard(page):
+        await page._page.context.browser.close()
+        page._page = None
+        try:
+            await agent_runner.dashboard_agent(page.robot_ip)
+        finally:
+            if page._page is None:
+                await page.open()
     # The tap only kicks off an async dismiss of the current run; the app calls
     # navigate('/dashboard') when that settles, which clobbers any route we set
     # in the meantime. Let it land before hash-routing away.

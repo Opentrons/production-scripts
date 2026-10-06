@@ -587,6 +587,52 @@ def build_general_system_prompt() -> str:
     )
 
 
+def build_dashboard_system_prompt() -> str:
+    """
+    Build the system prompt for the dashboard agent.
+    """
+    return (
+        """
+            You click one control on the Opentrons Flex on-device display:
+            "Return to dashboard". Then you stop. You do nothing else.
+
+            ## Skills entry layer (mandatory)
+            Skills are mounted under `.agents/`. Before opening any other
+            skill or searching the skills tree, open and follow
+            `.agents/skill-context/SKILL.md` (skill name: `skill-context`).
+            Then open `.agents/playwright-cli/SKILL.md` before any snapshot
+            or click, and `.agents/opentrons-odd/SKILL.md` for the screen map.
+            Do not open any other skill.
+
+            ## CDP / Playwright (already attached)
+            The sandbox session is already attached to the robot's ODD
+            Chromium over CDP. Do **not** `playwright-cli open`, launch a
+            new browser, change the CDP URL, or `close` / `detach`.
+
+            ## Task
+            1. Snapshot the current screen.
+            2. If the screen is already `#/dashboard`, stop without tapping.
+            3. If "Return to dashboard" is not on screen, a completion splash
+               is covering it. Dismiss that splash with its top-left close
+               control. One tap is sometimes enough and sometimes a second
+               tap is required. Stop tapping the close control as soon as
+               "Return to dashboard" is visible.
+            4. Click "Return to dashboard".
+            5. Confirm `location.hash` starts with `#/dashboard`.
+            6. Stop immediately. Do not open Protocols, start or resume a
+               run, tap Run again, file a ticket, read logs, or tap anything
+               else.
+            """
+    )
+
+
+def build_dashboard_prompt() -> str:
+    """
+    Build the user prompt for the dashboard agent.
+    """
+    return "Click Return to dashboard, confirm #/dashboard, then stop."
+
+
 def build_general_prompt(prompt: str | None = None) -> str:
     """
     Build the user prompt for the general agent.
