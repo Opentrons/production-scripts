@@ -84,6 +84,54 @@ class _JiraFilesystem(Filesystem):
         return [t for t in super().tools() if getattr(t, "name", None) != "apply_patch"]
 
 
+def _relative_workdir(workdir: str | None, session) -> str | None:
+    """Keep exec_command workdir inside the sandbox.
+
+    The model often passes the host process cwd (for example ``/home/admin/ai-abr``).
+    That path is the repo root, not the sandbox root, and the SDK rejects it with
+    ``manifest path must be relative``.
+    """
+    if workdir is None or not str(workdir).strip():
+        return workdir
+    raw = str(workdir).strip()
+    path = Path(raw)
+    if not path.is_absolute():
+        return raw
+    root = Path(session.state.manifest.root).resolve()
+    try:
+        relative = path.resolve().relative_to(root)
+    except ValueError:
+        return "."
+    return "." if not relative.parts else relative.as_posix()
+
+
+class _RelativePathShell(Shell):
+    """Shell that refuses absolute host paths as exec_command workdir."""
+
+    def tools(self):
+        tools = super().tools()
+        for tool in tools:
+            if getattr(tool, "name", None) != "exec_command":
+                continue
+            original_run = tool.run
+            session = tool.session
+
+            async def run(args, _original_run=original_run, _session=session):
+                args.workdir = _relative_workdir(args.workdir, _session)
+                return await _original_run(args)
+
+            tool.run = run
+        return tools
+
+    async def instructions(self, manifest):
+        base = await super().instructions(manifest)
+        note = (
+            "exec_command workdir must be relative to the sandbox root "
+            "(for example `.` or `.agents/...`). Never pass an absolute host path."
+        )
+        return f"{base}\n\n{note}" if base else note
+
+
 def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
     """
     Build the summary agent.
@@ -98,7 +146,7 @@ def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
         tools=[],
         capabilities=[
             Filesystem(),
-            Shell(),
+            _RelativePathShell(),
             Skills(
                 from_=LocalDir(src=HOST_SKILLS_DIR),
             ),
@@ -119,7 +167,7 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
         tools=[create_jira_issue, attach_jira_file],
         capabilities=[
             _JiraFilesystem(),
-            Shell(),
+            _RelativePathShell(),
             Skills(
                 from_=LocalDir(src=HOST_SKILLS_DIR),
             ),
@@ -140,7 +188,7 @@ def build_general_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
         tools=[],
         capabilities=[
             Filesystem(),
-            Shell(),
+            _RelativePathShell(),
             Skills(
                 from_=LocalDir(src=HOST_SKILLS_DIR),
             ),
@@ -162,7 +210,7 @@ def build_dashboard_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path
         tools=[],
         capabilities=[
             Filesystem(),
-            Shell(),
+            _RelativePathShell(),
             Skills(
                 from_=LocalDir(src=HOST_SKILLS_DIR),
             ),
@@ -198,7 +246,7 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
         tools=[],
         capabilities=[
             Filesystem(),
-            Shell(),
+            _RelativePathShell(),
             Skills(
                 from_=LocalDir(src=HOST_SKILLS_DIR),
             ),
@@ -285,7 +333,7 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
 #         tools=[analysis],
 #         capabilities=[
 #             Filesystem(),
-#             Shell(),
+#             _RelativePathShell(),
 #             Skills(
 #                 from_=LocalDir(src=HOST_SKILLS_DIR),
 #             ),
