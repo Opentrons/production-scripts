@@ -190,7 +190,7 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
-    await session.exec("playwright-cli", "attach", f"--cdp={CDP_URL}")
+    await _attach_odd(session, CDP_URL)
 
     result = Runner.run_streamed(
         agent_setup.build_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
@@ -288,6 +288,19 @@ async def _stop_when_dashboard(robot_ip: str, result) -> None:
         await asyncio.sleep(0.5)
 
 
+async def _attach_odd(session, cdp_url: str) -> None:
+    cli = shutil.which("playwright-cli")
+    if cli is None:
+        raise RuntimeError(
+            "playwright-cli is not on PATH. Install it with: npm install -g @playwright/cli"
+        )
+    result = await session.exec(cli, "attach", f"--cdp={cdp_url}")
+    if result.ok():
+        return
+    detail = (result.stderr or result.stdout).decode("utf-8", errors="replace").strip()
+    raise RuntimeError(f"playwright-cli attach failed ({result.exit_code}): {detail}")
+
+
 async def dashboard_agent(robot_ip: str):
     """
     Click Return to dashboard. Caller must not be attached to the ODD.
@@ -299,7 +312,7 @@ async def dashboard_agent(robot_ip: str):
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
-    await session.exec("playwright-cli", "attach", f"--cdp=http://{robot_ip}:9223")
+    await _attach_odd(session, f"http://{robot_ip}:9223")
     watch = None
     try:
         result = Runner.run_streamed(

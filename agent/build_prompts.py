@@ -610,16 +610,22 @@ def build_dashboard_system_prompt() -> str:
             new browser, change the CDP URL, or `close` / `detach`.
 
             ## Task
-            1. Snapshot the current screen.
-            2. If the screen is already `#/dashboard`, stop without tapping.
-            3. If "Return to dashboard" is not on screen, a completion splash
+            1. Snapshot the current screen with `playwright-cli`. If that
+               command is not found, stop and say so. Do not use another
+               browser, helper script, or skill example in its place.
+            2. Read the route only from `playwright-cli eval "location.hash"`.
+               Examples in skill files are not the live screen.
+            3. If that command's output starts with `#/dashboard`, stop
+               without tapping.
+            4. If "Return to dashboard" is not on screen, a completion splash
                is covering it. Dismiss that splash with its top-left close
                control. One tap is sometimes enough and sometimes a second
                tap is required. Stop tapping the close control as soon as
                "Return to dashboard" is visible.
-            4. Click "Return to dashboard".
-            5. Confirm `location.hash` starts with `#/dashboard`.
-            6. Stop immediately. Do not open Protocols, start or resume a
+            5. Click "Return to dashboard".
+            6. Confirm `playwright-cli eval "location.hash"` starts with
+               `#/dashboard`.
+            7. Stop immediately. Do not open Protocols, start or resume a
                run, tap Run again, file a ticket, read logs, or tap anything
                else.
             """
