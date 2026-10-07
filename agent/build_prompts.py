@@ -357,15 +357,17 @@ def build_jira_system_prompt() -> str:
             - Do **not** attach to CDP, open Playwright / ODD skills, post
               HTTP fixits, edit any protocol `.py`, or open Flex authoring.
             - Do **not** search for duplicates or update existing tickets.
-              Always create a new issue.
-            - One ticket per invocation. If artifacts are missing or describe
-              the wrong run, still file what you can and say so in the ticket.
+            - File a Bug only when the failure is ticket-worthy. A missing tip
+              is user error and must not be filed. If it is not ticket-worthy,
+              do not call `create_jira_issue`; say why and stop.
+            - One ticket per invocation. If it is ticket-worthy but artifacts
+              are missing or describe the wrong run, file what you can and say so.
 
             ## Jira tools
             Create with `create_jira_issue` (Bug under epic **RQA-6052**).
             Then attach each present artifact with `attach_jira_file`.
             Do not curl, call MCP, or pick a different epic.
-            This run **is** the create confirmation; do not wait to file.
+            If it is ticket-worthy, this run **is** the create confirmation; do not wait to file.
 
             ## Context budget
             Logs are multi-MB. **Never `cat` / full-read `api.log`,

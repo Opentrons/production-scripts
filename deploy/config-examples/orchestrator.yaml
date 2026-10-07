@@ -1,0 +1,9 @@
+model:
+  provider: bedrock
+  base_url: https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1
+  model_id: us.openai.gpt-6-luna
+  reasoning_effort: medium  # none|low|medium|high|xhigh|max
+  api: responses
+tracing:
+  export_to_openai: false
+  local_dir: /var/lib/abr/traces

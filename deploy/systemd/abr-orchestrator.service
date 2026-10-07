@@ -1,0 +1,14 @@
+[Unit]
+Description=ABR orchestrator
+After=network-online.target
+
+[Service]
+User=abr
+Environment=ABR_STATE_DIR=/var/lib/abr
+Environment=ABR_ROLE=operator
+ExecStart=/opt/abr/.venv/bin/python -m abr_orchestrator serve
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

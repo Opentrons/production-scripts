@@ -1,0 +1,64 @@
+# ABR orchestrator context
+
+ABR here is the Opentrons Flex assay-robot fleet. These machines run protocol soaks in the lab. This is not a video, player, or CDN system.
+
+## Drivers
+
+Each robot is a long-running process:
+
+```text
+python main.py <robot>
+```
+
+Robots: `abr1`, `abr2`, `abr4`, `abr5`, `abr6`, `abr7`, `abr9`, `abr10`, `abr14`, `dvt10`.
+
+`abr7` and `abr14` are two drivers on one robot. The runner supervises the local process (`stdout`/`stderr`, heartbeat, timeout). Cancel stops that local process group only. It does not talk to the robot.
+
+## Logs
+
+Collected logs live in `sandbox/logs/latest/`:
+
+| File | What it is |
+|---|---|
+| `run_log.json` | Primary record: `status`, `commands`, `errors`, `hasEverEnteredErrorRecovery` |
+| `api.log` | Protocol engine tracebacks |
+| `server.log` | Robot-server HTTP |
+| `serial.log` | Firmware / CAN |
+| `touchscreen.log` | On-device app |
+| `weston.log` | Display compositor |
+| `odd_console.log` | CSV: `timestamp,level,message` |
+| `calibration.json` | Deck and instrument offsets |
+
+`stop_requested` lines are teardown noise. A missing tip is user error and is not a Jira bug.
+
+`api.log` failure shape (identifiers removed):
+
+```text
+Aug 10 15:20:38 <thread> opentrons-api[<pid>]: Exception raised by protocol
+opentrons.protocol_engine.errors.error_occurrence.ProtocolCommandFailedError: Error 4000 GENERAL_ERROR (ProtocolCommandFailedError): RunStoppedError: Run was cancelled
+```
+
+`ProtocolCommandFailedError` wrapping `RunStoppedError` means the run stopped. Read `run_log.json` for the failed command before treating a text log line as the cause.
+
+## Run directories
+
+The runner writes one directory per supervised process:
+
+```text
+<state>/runs/YYYY-MM-DD/<run_id>/
+  stdout.log
+  stderr.log
+  run.json
+  metrics.json    # only when a run_log.json was parsed
+```
+
+`<state>` is the runner state directory. `metrics.json` may contain:
+
+| Name | Meaning |
+|---|---|
+| `command_count` | Length of `commands` |
+| `error_count` | Length of `errors` |
+| `duration_s` | `completedAt` minus `startedAt`, when both parse |
+| `error_recovery` | `1.0` when `hasEverEnteredErrorRecovery` is true |
+
+Healthy ranges are not set. Do not invent thresholds.
