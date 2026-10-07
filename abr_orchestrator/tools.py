@@ -1,31 +1,48 @@
-"""Registry tools. Role is a context var checked inside each mutating call."""
+"""Registry tools. Mutating calls read the user and role from the run context."""
 
 from __future__ import annotations
 
-import contextvars
 import json
 from pathlib import Path
 
-from agents import function_tool
+from agents import RunContextWrapper, function_tool
 
 import abr_runner
 from abr_orchestrator import adapters
-from abr_runner.runner import _ip, _state
+from abr_orchestrator.context import OrchestratorContext
+from abr_runner.runner import CATALOG, ROBOTS, _state
 
 _ROLES = ("manager", "developer", "operator", "admin")
-_role: contextvars.ContextVar[str] = contextvars.ContextVar("abr_role", default="manager")
 _MORE = "\n\u2026 more available"
 
 
-def set_role(role: str) -> None:
-    if role not in _ROLES:
-        raise ValueError(role)
-    _role.set(role)
+def _actor(ctx: RunContextWrapper[OrchestratorContext]) -> OrchestratorContext:
+    context = getattr(ctx, "context", None)
+    if not isinstance(context, OrchestratorContext):
+        raise RuntimeError("missing OrchestratorContext")
+    return context
 
 
-def _allow(*roles: str) -> None:
-    if _role.get() not in roles:
-        raise PermissionError(_role.get())
+def _allow(role: str, *roles: str) -> None:
+    if role not in roles:
+        raise PermissionError(role)
+
+
+def _audit(context: OrchestratorContext, action: str, target: str, result: str | None = None) -> None:
+    try:
+        from abr_orchestrator.store import audit
+    except ImportError:
+        return
+    try:
+        audit(
+            _state(),
+            {"id": context.user_id, "role": context.role},
+            action,
+            target,
+            result,
+        )
+    except Exception:
+        return
 
 
 def _clip(value):
@@ -42,8 +59,18 @@ def _json(value) -> str:
     return json.dumps(_clip(value), separators=(",", ":"))
 
 
-def _robot(run_id: str) -> str:
-    return _ip(abr_runner.get_run(_state(), run_id)["tags"]) or ""
+def _robot_ip(robot: str) -> str:
+    """Driver id (abr6), robot name (Ultima), or a bare IP. Case-insensitive."""
+    key = robot.strip().lower()
+    for name, ip in [*CATALOG, *ROBOTS.items()]:
+        if key in (name.lower(), ip):
+            return ip
+    raise ValueError(f"unknown robot {robot!r}; known: {', '.join(sorted({n for n, _ in CATALOG} | set(ROBOTS)))}")
+
+
+def _who(ctx: RunContextWrapper[OrchestratorContext]) -> str:
+    actor = _actor(ctx)
+    return f"{actor.user_id} ({actor.role})"
 
 
 def list_scripts() -> str:
@@ -51,23 +78,32 @@ def list_scripts() -> str:
     return _json(abr_runner.list_scripts(_state()))
 
 
-def start_run(script_id: str, reason: str, params_json: str = "{}") -> str:
+async def start_run(
+    ctx: RunContextWrapper[OrchestratorContext],
+    script_id: str,
+    reason: str,
+    params_json: str = "{}",
+) -> str:
     """Enqueue a script. Does not execute it."""
-    _allow("developer", "operator", "admin")
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
     run_id = abr_runner.enqueue(
         _state(),
         script_id,
         json.loads(params_json or "{}"),
-        requested_by=_role.get(),
+        requested_by=_who(ctx),
         reason=reason,
     )
+    _audit(actor, "start_run", script_id, run_id)
     return _json({"run_id": run_id})
 
 
-def cancel_run(run_id: str, reason: str) -> str:
+async def cancel_run(ctx: RunContextWrapper[OrchestratorContext], run_id: str, reason: str) -> str:
     """Cancel a queued or running run."""
-    _allow("operator", "admin")
-    abr_runner.request_cancel(_state(), run_id, requested_by=f"{_role.get()}: {reason}")
+    actor = _actor(ctx)
+    _allow(actor.role, "operator", "admin")
+    abr_runner.request_cancel(_state(), run_id, requested_by=f"{_who(ctx)}: {reason}")
+    _audit(actor, "cancel_request", run_id, reason)
     return _json({"run_id": run_id, "status": abr_runner.get_run(_state(), run_id)["status"]})
 
 
@@ -108,27 +144,58 @@ def read_summary(run_id: str) -> str:
     return _json({"summary": text})
 
 
-def summarize(run_id: str, audience: str = "") -> str:
-    """Run the summary agent."""
-    del audience  # ponytail: summary agent has no audience; persona skills reshape later
-    text = adapters.run_summary(_robot(run_id))
+async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
+    """Deploy the summary agent on a robot (e.g. "abr6"). It pulls that robot's latest
+    protocol run logs itself and returns a markdown summary. Takes a few minutes."""
+    actor = _actor(ctx)
+    ip = _robot_ip(robot)
+    text = await adapters.run_summary(ip, trigger=f"orchestrator:{actor.user_id}")
     if not isinstance(text, str) or not text.strip():
         text = None
-    return _json({"summary": text})
+    return json.dumps({"robot": robot, "ip": ip, "summary": text})
 
 
-def file_ticket(run_id: str, notes: str = "") -> str:
-    """File a Jira ticket for a run."""
-    _allow("developer", "operator", "admin")
-    text = adapters.run_jira(_robot(run_id), notes)
+async def file_ticket(
+    ctx: RunContextWrapper[OrchestratorContext],
+    robot: str,
+    notes: str = "",
+) -> str:
+    """Deploy the Jira agent on a robot (e.g. "abr6"). It pulls that robot's latest
+    protocol run logs itself and files one Bug, or explains why it did not."""
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
+    ip = _robot_ip(robot)
+    text = await adapters.run_jira(ip, notes, trigger=f"orchestrator:{actor.user_id}")
     if not isinstance(text, str) or not text.strip():
         text = None
-    return _json({"ticket": text})
+    _audit(actor, "file_ticket", robot, text)
+    return _json({"robot": robot, "ip": ip, "ticket": text})
 
 
 def list_schedules() -> str:
     """List schedules."""
     return _json(abr_runner.list_schedules(_state()))
+
+
+async def fleet_status() -> str:
+    """What each robot is doing right now: live protocol runs from the robot's own HTTP API,
+    its latest run, and any registry driver process. Use this for "what's running" questions."""
+    from abr_orchestrator import fleet, robots_api
+
+    snap = robots_api.active_snapshot()
+    if not snap:
+        import httpx2 as httpx
+
+        cache = robots_api.RobotCache()
+        async with httpx.AsyncClient() as client:
+            await cache.poll_once(list(ROBOTS.values()), client)
+        snap = cache.snapshot()
+    robots = fleet.snapshot(_state(), snap)
+    for row in robots:
+        runs = row.pop("protocol_runs")
+        row["live_runs"] = [run for run in runs if run["status"] == "live"]
+        row["latest_run"] = runs[-1] if runs else None
+    return _json(robots)
 
 
 _HIDDEN = {
@@ -148,6 +215,7 @@ _ALL = [
     function_tool(summarize),
     function_tool(file_ticket, needs_approval=True),
     function_tool(list_schedules),
+    function_tool(fleet_status),
 ]
 
 

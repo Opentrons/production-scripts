@@ -13,6 +13,14 @@ from abr_runner.runner import _load_env, _repo
 
 
 @dataclass
+class WebConfig:
+    host: str = "127.0.0.1"
+    port: int = 8765
+    static_dir: str = "web/dist"
+    users_file: str = "/etc/abr/users.json"
+
+
+@dataclass
 class Config:
     provider: str
     base_url: str
@@ -92,6 +100,19 @@ def load_config(path: Path | None = None) -> Config:
         if val is not None:
             fields[name] = cast(val)
     return Config(**fields)
+
+
+def load_web_config(path: Path | None = None) -> WebConfig:
+    """Read the `web:` section. Unknown to load_config; same one-level parser."""
+    if path is None:
+        env = os.environ.get("ABR_ORCHESTRATOR_CONFIG")
+        path = Path(env) if env else _repo() / "deploy/config-examples/orchestrator.yaml"
+    raw = _parse(Path(path).read_text()) if Path(path).is_file() else {}
+    users = os.environ.get("ABR_USERS") or _pick(raw, "web.users_file") or "/etc/abr/users.json"
+    host = os.environ.get("ABR_WEB_HOST") or _pick(raw, "web.host") or "127.0.0.1"
+    port_text = os.environ.get("ABR_WEB_PORT") or _pick(raw, "web.port") or "8765"
+    static_dir = _pick(raw, "web.static_dir") or "web/dist"
+    return WebConfig(host=host, port=int(port_text), static_dir=static_dir, users_file=users)
 
 
 def configure_model(cfg: Config) -> str:

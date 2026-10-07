@@ -31,22 +31,28 @@ def _live(payload, user_id: str, role: str):
     from agents.sandbox import SandboxRunConfig
 
     from abr_orchestrator.agent import orchestrator
+    from abr_orchestrator.context import OrchestratorContext
     from abr_orchestrator.model import configure_model, load_config
-    from abr_orchestrator.sandbox import client
+    from abr_orchestrator.sandbox import client, stop_session
 
     cfg = load_config()
     configure_model(cfg)
+    abr_runner.init(_state())
     agent = orchestrator(user_id, role)
 
     async def _go():
         session = await client().create(manifest=agent.default_manifest)
         await session.start()
-        return await Runner.run(
-            agent,
-            payload,
-            max_turns=cfg.max_turns,
-            run_config=RunConfig(sandbox=SandboxRunConfig(session=session)),
-        )
+        try:
+            return await Runner.run(
+                agent,
+                payload,
+                context=OrchestratorContext(user_id, role, f"cli:{user_id}"),
+                max_turns=cfg.max_turns,
+                run_config=RunConfig(sandbox=SandboxRunConfig(session=session)),
+            )
+        finally:
+            await stop_session(session)
 
     return asyncio.run(_go())
 
@@ -148,8 +154,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
-    abr_runner.init(_state())
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    import uvicorn
+
+    uvicorn.run("abr_orchestrator.api:app", host=host, port=port, workers=1)
 
 
 def chat() -> None:

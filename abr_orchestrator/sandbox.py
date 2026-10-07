@@ -22,6 +22,7 @@ def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
     grants = [
         _ro(logs),
         _ro(runs),
+        _ro(_REPO / "sandbox" / "summaries"),
         _ro(Path(__file__).resolve().parent / "context"),
     ]
     skills = _REPO / "sandbox" / "skills"
@@ -46,3 +47,21 @@ def capabilities():
 def client() -> UnixLocalSandboxClient:
     # When Docker is installed later, DockerSandboxClientOptions(..., network_mode="none") is the isolation switch; CPU and memory caps are not SDK arguments.
     return UnixLocalSandboxClient()
+
+
+async def stop_session(session) -> None:
+    """Close a sandbox session. Safe when it is already stopped.
+
+    agents 0.21.1: SandboxSession.aclose() persists (stop), tears down
+    (shutdown), and closes dependencies. __aexit__ calls aclose. stop()
+    only snapshots the workspace.
+    """
+    if session is None:
+        return
+    closer = getattr(session, "aclose", None)
+    if not callable(closer):
+        return
+    try:
+        await closer()
+    except Exception:
+        return

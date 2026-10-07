@@ -14,6 +14,8 @@ from openai.types.responses import ResponseTextDeltaEvent
 import requests, shutil, json
 
 from agent import agent_setup, build_prompts
+from agent.activity import note_detail, recorded
+from agent.artifact_lock import artifacts_locked
 from database import db_setup, database
 from logs import log
 from logs.token_count import calculate_cost
@@ -25,6 +27,7 @@ HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 MODEL = "openai.gpt-5.6-terra"
+AGENT_MODEL = "openai.gpt-5.6-luna"
 ERROR_AGENT_MAX_TURNS = 50
 SUMMARY_AGENT_MAX_TURNS = 100
 DASHBOARD_AGENT_MAX_TURNS = 30
@@ -119,43 +122,58 @@ def _summary_identity(protocol_name: str | None) -> tuple[str, datetime]:
     return _protocol_name_from_run(run_log, protocol_name), _run_clock(run_log)
 
 
-async def summary_agent(robot_ip: str, protocol_name: str | None = None) -> str:
+def _note(rec, line: str) -> None:
+    if rec is not None and line:
+        note_detail(rec.get("id"), line)
+
+
+async def summary_agent(
+    robot_ip: str, protocol_name: str | None = None, *, trigger: str | None = None
+) -> str:
     """
     Run the summary agent.
 
     Writes one new markdown file under sandbox/summaries named with the
     protocol, date, and time. An existing file is never reused.
     """
-    await ensure_artifacts(robot_ip, need_image=True)
-    name, when = _summary_identity(protocol_name)
-    summary_path = reserve_summary_path(name, when)
-    output_path = summary_path.relative_to(HOST_REPO_DIR).as_posix()
-    print(f"summary file: {output_path}", flush=True)
+    async with recorded("summary", robot_ip, trigger=trigger) as rec:
+        async with artifacts_locked():
+            await ensure_artifacts(robot_ip, need_image=True)
+            name, when = _summary_identity(protocol_name)
+            summary_path = reserve_summary_path(name, when)
+            output_path = summary_path.relative_to(HOST_REPO_DIR).as_posix()
+            print(f"summary file: {output_path}", flush=True)
 
-    prompt = build_prompts.build_summary_prompt(output_path)
-    chat_id = database.create_chat(title="Summary analysis")
-    database.add_message(chat_id, "user", prompt)
+            prompt = build_prompts.build_summary_prompt(output_path)
+            chat_id = database.create_chat(title="Summary analysis")
+            database.add_message(chat_id, "user", prompt)
+            if rec is not None:
+                rec["chat_id"] = chat_id
 
-    client = UnixLocalSandboxClient()
-    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
-    await session.start()
+            client = UnixLocalSandboxClient()
+            session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+            await session.start()
 
-    result = Runner.run_streamed(
-        agent_setup.build_summary_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
-        prompt,
-        run_config=RunConfig(
-            sandbox=SandboxRunConfig(session=session),
-            workflow_name="Summary analysis",
-        ),
-        max_turns=SUMMARY_AGENT_MAX_TURNS,
-    )
-    async for event in result.stream_events():
-        if event.type == "raw_response_event" and isinstance(
-            event.data, ResponseTextDeltaEvent
-        ):
-            print(event.data.delta, end="", flush=True)   
-    print(flush=True)
-    return result
+            result = Runner.run_streamed(
+                agent_setup.build_summary_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
+                prompt,
+                run_config=RunConfig(
+                    sandbox=SandboxRunConfig(session=session),
+                    workflow_name="Summary analysis",
+                ),
+                max_turns=SUMMARY_AGENT_MAX_TURNS,
+            )
+            async for event in result.stream_events():
+                if event.type == "raw_response_event" and isinstance(
+                    event.data, ResponseTextDeltaEvent
+                ):
+                    print(event.data.delta, end="", flush=True)
+                    _note(rec, event.data.delta)
+            print(flush=True)
+            if rec is not None:
+                rec["output_ref"] = output_path
+            result.summary_path = summary_path
+            return result
 
 
 def start_summary_agent(robot_ip: str, protocol_name: str | None = None) -> None:
@@ -178,14 +196,24 @@ def start_summary_agent(robot_ip: str, protocol_name: str | None = None) -> None
     threading.Thread(target=_run, name="summary-agent", daemon=True).start()
 
 
-async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = None) -> str:
+async def error_agent(
+    robot_ip: str, chat_id: str | None = None, CDP_URL: str = None, *, trigger: str | None = None
+) -> str:
     """
     Run the error agent.
     """
+    async with recorded("error", robot_ip, trigger=trigger) as rec:
+        async with artifacts_locked():
+            return await _error_agent(robot_ip, chat_id, CDP_URL, rec)
+
+
+async def _error_agent(robot_ip: str, chat_id: str | None, CDP_URL: str, rec) -> str:
     await ensure_artifacts(robot_ip, need_image=True)
 
     prompt = build_prompts.build_error_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
+    if rec is not None:
+        rec["chat_id"] = chat_id
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
@@ -193,7 +221,7 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = 
     await _attach_odd(session, CDP_URL)
 
     result = Runner.run_streamed(
-        agent_setup.build_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
+        agent_setup.build_error_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
         input_messages,
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
@@ -208,6 +236,7 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = 
         ):
             print(event.data.delta, end="", flush=True)
             assistant_parts.append(event.data.delta)
+            _note(rec, event.data.delta)
         elif event.type == "agent_updated_stream_event":
             print(f"\n[agent] {event.new_agent.name}", flush=True)
         elif event.type == "run_item_stream_event":
@@ -227,41 +256,52 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, CDP_URL: str = 
 
     assistant_text = "".join(assistant_parts)
     if assistant_text:
-        add_message(chat_id, "assistant", assistant_text)
+        database.add_message(chat_id, "assistant", assistant_text)
 
     print(f"chat_id={chat_id}", flush=True)
     return chat_id
 
 
-async def jira_agent(robot_ip: str) -> str:
+async def jira_agent(robot_ip: str, *, trigger: str | None = None) -> str:
     """
     Run the Jira agent.
     """
-    await ensure_artifacts(robot_ip, need_image=False)
+    async with recorded("jira", robot_ip, trigger=trigger) as rec:
+        async with artifacts_locked():
+            await ensure_artifacts(robot_ip, need_image=False)
 
-    prompt = build_prompts.build_jira_prompt()
-    chat_id = database.create_chat(title="Jira ticket")
-    database.add_message(chat_id, "user", prompt)
+            prompt = build_prompts.build_jira_prompt()
+            chat_id = database.create_chat(title="Jira ticket")
+            database.add_message(chat_id, "user", prompt)
+            if rec is not None:
+                rec["chat_id"] = chat_id
 
-    client = UnixLocalSandboxClient()
-    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
-    await session.start()
+            client = UnixLocalSandboxClient()
+            session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+            await session.start()
 
-    result = Runner.run_streamed(
-        agent_setup.build_jira_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
-        prompt,
-        run_config=RunConfig(
-            sandbox=SandboxRunConfig(session=session),
-            workflow_name="Jira ticket",
-        ),
-    )
-    async for event in result.stream_events():
-        if event.type == "raw_response_event" and isinstance(
-            event.data, ResponseTextDeltaEvent
-        ):
-            print(event.data.delta, end="", flush=True)
-    print(flush=True)
-    return result
+            result = Runner.run_streamed(
+                agent_setup.build_jira_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
+                prompt,
+                run_config=RunConfig(
+                    sandbox=SandboxRunConfig(session=session),
+                    workflow_name="Jira ticket",
+                ),
+            )
+            parts: list[str] = []
+            async for event in result.stream_events():
+                if event.type == "raw_response_event" and isinstance(
+                    event.data, ResponseTextDeltaEvent
+                ):
+                    print(event.data.delta, end="", flush=True)
+                    parts.append(event.data.delta)
+                    _note(rec, event.data.delta)
+            print(flush=True)
+            if rec is not None:
+                found = re.search(r"RQA-\d+", "".join(parts))
+                if found:
+                    rec["output_ref"] = found.group(0)
+            return result
 
 def _on_dashboard(robot_ip: str) -> bool:
     try:
@@ -301,13 +341,20 @@ async def _attach_odd(session, cdp_url: str) -> None:
     raise RuntimeError(f"playwright-cli attach failed ({result.exit_code}): {detail}")
 
 
-async def dashboard_agent(robot_ip: str):
+async def dashboard_agent(robot_ip: str, *, trigger: str | None = None):
     """
     Click Return to dashboard. Caller must not be attached to the ODD.
     """
+    async with recorded("dashboard", robot_ip, trigger=trigger) as rec:
+        return await _dashboard_agent(robot_ip, rec)
+
+
+async def _dashboard_agent(robot_ip: str, rec):
     prompt = build_prompts.build_dashboard_prompt()
     chat_id = database.create_chat(title="Return to dashboard")
     database.add_message(chat_id, "user", prompt)
+    if rec is not None:
+        rec["chat_id"] = chat_id
 
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
@@ -316,7 +363,7 @@ async def dashboard_agent(robot_ip: str):
     watch = None
     try:
         result = Runner.run_streamed(
-            agent_setup.build_dashboard_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
+            agent_setup.build_dashboard_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
             prompt,
             run_config=RunConfig(
                 sandbox=SandboxRunConfig(session=session),
@@ -330,6 +377,7 @@ async def dashboard_agent(robot_ip: str):
                 event.data, ResponseTextDeltaEvent
             ):
                 print(event.data.delta, end="", flush=True)
+                _note(rec, event.data.delta)
         print(flush=True)
         return result
     finally:
@@ -345,33 +393,37 @@ async def dashboard_agent(robot_ip: str):
             traceback.print_exc()
 
 
-async def general_agent(robot_ip: str, prompt: str | None = None) -> str:
+async def general_agent(robot_ip: str, prompt: str | None = None, *, trigger: str | None = None) -> str:
     """
     Run the general agent.
 
     ``prompt`` is the human command for the ODD. Pass it from the CLI;
     if omitted, ``build_general_prompt`` asks on stdin.
     """
-    prompt = build_prompts.build_general_prompt(prompt)
-    chat_id = database.create_chat(title="General agent")
-    database.add_message(chat_id, "user", prompt)
-    
-    client = UnixLocalSandboxClient()
-    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
-    await session.start()
+    async with recorded("general", robot_ip, trigger=trigger) as rec:
+        prompt = build_prompts.build_general_prompt(prompt)
+        chat_id = database.create_chat(title="General agent")
+        database.add_message(chat_id, "user", prompt)
+        if rec is not None:
+            rec["chat_id"] = chat_id
 
-    result = Runner.run_streamed(
-        agent_setup.build_general_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR),
-        prompt,
-        run_config=RunConfig(
-            sandbox=SandboxRunConfig(session=session),
-            workflow_name="General agent",
-        ),
-    )
-    async for event in result.stream_events():
-        if event.type == "raw_response_event" and isinstance(
-            event.data, ResponseTextDeltaEvent
-        ):
-            print(event.data.delta, end="", flush=True)
-    print(flush=True)
-    return result
+        client = UnixLocalSandboxClient()
+        session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+        await session.start()
+
+        result = Runner.run_streamed(
+            agent_setup.build_general_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
+            prompt,
+            run_config=RunConfig(
+                sandbox=SandboxRunConfig(session=session),
+                workflow_name="General agent",
+            ),
+        )
+        async for event in result.stream_events():
+            if event.type == "raw_response_event" and isinstance(
+                event.data, ResponseTextDeltaEvent
+            ):
+                print(event.data.delta, end="", flush=True)
+                _note(rec, event.data.delta)
+        print(flush=True)
+        return result

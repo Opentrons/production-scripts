@@ -1,0 +1,221 @@
+"""Read-only cache of each robot's HTTP API on port 31950."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from datetime import datetime, timezone
+
+from abr_runner.runner import ROBOTS
+
+logger = logging.getLogger("abr_orchestrator.robots_api")
+
+_LIVE = {"running", "paused", "finishing", "awaiting-recovery"}
+_IDLE = {"stopped", "idle", "cancelled", "canceled"}
+_active = None
+
+
+def _norm(status) -> str:
+    return str(status or "").strip().lower().replace("_", "-")
+
+
+def awaiting_recovery(run: dict) -> bool:
+    return _norm(run.get("status")) == "awaiting-recovery"
+
+
+def well_status(run: dict) -> str:
+    status = _norm(run.get("status"))
+    warnings = run.get("warnings") or []
+    if status == "succeeded":
+        if run.get("hasEverEnteredErrorRecovery") or warnings:
+            return "recovered"
+        return "completed"
+    if status == "failed":
+        return "error"
+    if status in _LIVE:
+        return "live"
+    if status in _IDLE:
+        return "idle"
+    return "unknown"
+
+
+def well(run: dict) -> dict:
+    return {
+        "id": run.get("id"),
+        "protocolId": run.get("protocolId"),
+        "protocolName": run.get("protocolName"),
+        "robotStatus": run.get("status"),
+        "status": well_status(run),
+        "error_notch": awaiting_recovery(run),
+        "createdAt": run.get("createdAt"),
+        "startedAt": run.get("startedAt"),
+        "completedAt": run.get("completedAt"),
+        "errors": run.get("errors") or [],
+        "hasEverEnteredErrorRecovery": bool(run.get("hasEverEnteredErrorRecovery")),
+    }
+
+
+def _protocol_name(payload) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    data = payload.get("data", payload)
+    if not isinstance(data, dict):
+        return None
+    meta = data.get("metadata") or {}
+    if isinstance(meta, dict):
+        for key in ("protocolName", "protocol_name"):
+            if meta.get(key):
+                return str(meta[key])
+    files = data.get("files") or []
+    if files and isinstance(files[0], dict) and files[0].get("name"):
+        return str(files[0]["name"]).rsplit(".", 1)[0]
+    return None
+
+
+def _ips() -> list[str]:
+    return list(ROBOTS.values())
+
+
+class RobotCache:
+    def __init__(self):
+        self._rows: dict[str, dict] = {}
+        self._protocols: dict[str, str] = {}
+        self._task: asyncio.Task | None = None
+
+    def get(self, ip: str):
+        row = self._rows.get(ip)
+        if row is None:
+            return None
+        return {**row, "runs": list(row.get("runs") or [])}
+
+    def snapshot(self) -> dict:
+        return {ip: {**row, "runs": list(row.get("runs") or [])} for ip, row in self._rows.items()}
+
+    async def poll_once(self, ips, client) -> None:
+        for ip in ips:
+            row = self._rows.setdefault(
+                ip,
+                {"runs": [], "failures": 0, "reachable": False, "unreachable": False, "fetched_at": None},
+            )
+            try:
+                response = await client.get(
+                    f"http://{ip}:31950/runs?pageLength=12",
+                    headers={"opentrons-version": "*"},
+                    timeout=3,
+                )
+                if hasattr(response, "raise_for_status"):
+                    response.raise_for_status()
+                payload = response.json() if hasattr(response, "json") else response
+                runs = list((payload or {}).get("data") or [])
+                for run in runs:
+                    protocol_id = run.get("protocolId")
+                    if protocol_id and protocol_id not in self._protocols:
+                        run["protocolName"] = await self._fetch_protocol(ip, protocol_id, client)
+                    elif protocol_id:
+                        run["protocolName"] = self._protocols.get(protocol_id) or None
+                row["runs"] = [well(run) for run in runs]
+                row["failures"] = 0
+                row["reachable"] = True
+                row["unreachable"] = False
+                row["fetched_at"] = datetime.now(timezone.utc).isoformat()
+            except Exception as exc:
+                row["failures"] = int(row.get("failures") or 0) + 1
+                if row["failures"] >= 2:
+                    row["reachable"] = False
+                    row["unreachable"] = True
+                logger.info("robot %s poll failed (%s): %s", ip, row["failures"], type(exc).__name__)
+
+    async def _fetch_protocol(self, ip: str, protocol_id: str, client) -> str | None:
+        try:
+            response = await client.get(
+                f"http://{ip}:31950/protocols/{protocol_id}",
+                headers={"opentrons-version": "*"},
+                timeout=3,
+            )
+            if hasattr(response, "raise_for_status"):
+                response.raise_for_status()
+            payload = response.json() if hasattr(response, "json") else response
+        except Exception:
+            return None
+        name = _protocol_name(payload) or ""
+        self._protocols[protocol_id] = name
+        return name or None
+
+    async def live(self, ip: str, client) -> dict:
+        """One on-demand look at a robot: identity, latest run, and current step."""
+        headers = {"opentrons-version": "*"}
+        now = datetime.now(timezone.utc).isoformat()
+
+        async def get(path: str) -> dict:
+            response = await client.get(f"http://{ip}:31950{path}", headers=headers, timeout=3)
+            response.raise_for_status()
+            return response.json()
+
+        health, runs = await asyncio.gather(get("/health"), get("/runs?pageLength=1"), return_exceptions=True)
+        row = self._rows.setdefault(ip, {"runs": [], "failures": 0, "reachable": False, "unreachable": False, "fetched_at": None})
+        if isinstance(health, BaseException):
+            row.update(reachable=False, unreachable=True)
+            return {"reachable": False, "fetched_at": now}
+        row.update(reachable=True, unreachable=False, failures=0)
+        out = {
+            "reachable": True,
+            "fetched_at": now,
+            "name": health.get("name"),
+            "model": health.get("robot_model"),
+            "software": health.get("api_version"),
+            "run": None,
+        }
+        latest = None if isinstance(runs, BaseException) else ((runs or {}).get("data") or [None])[-1]
+        if not latest:
+            return out
+        protocol_id = latest.get("protocolId")
+        if protocol_id and protocol_id not in self._protocols:
+            latest["protocolName"] = await self._fetch_protocol(ip, protocol_id, client)
+        elif protocol_id:
+            latest["protocolName"] = self._protocols.get(protocol_id) or None
+        run = {**well(latest), "current": bool(latest.get("current")), "step": None}
+        if _norm(latest.get("status")) in _LIVE:
+            with contextlib.suppress(Exception):
+                commands = await get(f"/runs/{latest['id']}/commands?pageLength=1")
+                command = ((commands.get("data") or [None])[-1]) or {}
+                meta = commands.get("meta") or {}
+                run["step"] = {
+                    "index": int(meta.get("cursor") or 0) + 1,
+                    "total": meta.get("totalLength"),
+                    "command": command.get("commandType"),
+                    "status": command.get("status"),
+                }
+        out["run"] = run
+        return out
+
+    async def _loop(self, ips) -> None:
+        import httpx2 as httpx
+
+        async with httpx.AsyncClient() as client:
+            while True:
+                await self.poll_once(ips, client)
+                await asyncio.sleep(30)
+
+    async def start(self) -> None:
+        global _active
+        _active = self
+        if self._task is not None and not self._task.done():
+            return
+        self._task = asyncio.create_task(self._loop(_ips()))
+
+    async def stop(self) -> None:
+        task = self._task
+        self._task = None
+        if task is None:
+            return
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
+def active_snapshot() -> dict:
+    cache = _active
+    if cache is None:
+        return {}
+    return cache.snapshot()

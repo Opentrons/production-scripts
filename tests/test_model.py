@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from abr_orchestrator.model import configure_model, load_config, prompt
+from abr_orchestrator.model import configure_model, load_config, load_web_config, prompt
 from abr_runner.runner import _load_env, _repo
 
 
@@ -56,7 +56,10 @@ def test_example():
     assert cfg.api == "responses"
     assert cfg.export_to_openai is False
     assert cfg.local_dir == "/var/lib/abr/traces"
-    assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns, cfg.max_tool_calls) == (60, 3, 10, 8)
+    assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns, cfg.max_tool_calls) == (60, 3, 20, 8)
+    web = load_web_config()
+    assert (web.host, web.port, web.static_dir) == ("127.0.0.1", 8765, "web/dist")
+    assert web.users_file == "/etc/abr/users.json"
     with _Env(ABR_BEDROCK_BASE_URL="https://override.example/v1", ABR_ORCHESTRATOR_CONFIG=None):
         assert load_config().base_url == "https://override.example/v1"
         assert load_config().model_id == cfg.model_id

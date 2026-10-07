@@ -28,7 +28,20 @@ from pathlib import Path
 # ponytail: uuid7 is the stdlib sortable id. No ulid, croniter, or pyyaml.
 _SCHEMA = '{"type":"object","additionalProperties":false}'
 _SOAK_S = 7 * 24 * 3600
-# Driver IPs, not robots.py. abr7 and abr14 share a robot.
+# The lab's robots, matching robots.py.
+ROBOTS = {
+    "abr1": "10.14.19.116",
+    "abr2": "10.14.19.65",
+    "Ultima": "10.14.19.159",
+    "abr4": "10.14.19.66",
+    "abr5": "10.14.19.67",
+    "abr6": "10.14.19.114",
+    "abr7": "10.14.19.71",
+    "abr8": "10.14.19.70",
+    "abr9": "10.14.19.124",
+    "abr10": "10.14.19.73",
+}
+# Driver scripts and the IP each targets (ROBOT_IP in protocol_runs/<id>.py). abr7 and abr14 share a robot.
 CATALOG = [
     ("abr1", "10.14.19.116"),
     ("abr2", "10.14.19.65"),
@@ -47,7 +60,7 @@ _HEX = re.compile(r"0x[0-9a-fA-F]+")
 _QS = re.compile(r"\?[^ \n]*")
 _NUM = re.compile(r"\d+")
 hook_caller = None  # tests set this; production uses _default_hook
-_MIGRATION = Path(__file__).resolve().parent / "migrations" / "001_init.sql"
+_MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 
 
 def error_signature(text: str) -> str:
@@ -104,18 +117,30 @@ def _event(con, run_id: str, kind: str, payload: dict | None = None) -> None:
     )
 
 
+def _migration_files() -> list[tuple[int, Path]]:
+    found = []
+    for path in _MIGRATIONS.glob("[0-9][0-9][0-9]_*.sql"):
+        found.append((int(path.name[:3]), path))
+    found.sort()
+    return found
+
+
+def _schema_versions(con: sqlite3.Connection) -> set[int]:
+    try:
+        return {int(row["version"]) for row in con.execute("SELECT version FROM schema_version")}
+    except sqlite3.OperationalError:
+        return set()
+
+
 def init(state_dir: Path) -> None:
     con = _con(state_dir)
     try:
-        version = con.execute(
-            "SELECT version FROM schema_version ORDER BY version DESC LIMIT 1"
-        ).fetchone()
-    except sqlite3.OperationalError:
-        version = None
-    try:
-        if version is None:
-            con.executescript(_MIGRATION.read_text())
-            con.execute("INSERT INTO schema_version (version) VALUES (1)")
+        for version, path in _migration_files():
+            if version in _schema_versions(con):
+                continue
+            con.executescript(path.read_text())
+            if version not in _schema_versions(con):
+                con.execute("INSERT INTO schema_version (version) VALUES (?)", (version,))
     finally:
         con.close()
     repo = str(_repo())
@@ -653,11 +678,19 @@ def _default_hook(agent: str, run: dict):
     from abr_orchestrator import adapters
 
     ip = _ip(run["tags"]) or ""
-    if agent == "summary":
-        adapters.run_summary(ip)
-        return "summary"
-    adapters.run_jira(ip)
-    return "jira"
+    previous = os.environ.get("ABR_AGENT_TRIGGER")
+    os.environ["ABR_AGENT_TRIGGER"] = "post_run_hook"
+    try:
+        if agent == "summary":
+            adapters.run_summary_sync(ip, trigger="post_run_hook")
+            return "summary"
+        adapters.run_jira_sync(ip, trigger="post_run_hook")
+        return "jira"
+    finally:
+        if previous is None:
+            os.environ.pop("ABR_AGENT_TRIGGER", None)
+        else:
+            os.environ["ABR_AGENT_TRIGGER"] = previous
 
 
 def execute(state_dir: Path, run_id: str) -> dict:
@@ -783,7 +816,48 @@ def recover(state_dir: Path) -> list[str]:
             con.close()
         fire_hooks(state_dir, row["run_id"])
         crashed.append(row["run_id"])
+    _fail_dead_invocations(state_dir)
     return crashed
+
+
+def _fail_dead_invocations(state_dir: Path) -> None:
+    """Mark started agent rows failed when their pid is gone. Ignore a schema that lacks them."""
+    try:
+        con = _con(state_dir)
+    except sqlite3.Error:
+        return
+    try:
+        try:
+            rows = list(
+                con.execute(
+                    "SELECT id, pid FROM agent_invocations WHERE status='started' AND pid IS NOT NULL"
+                )
+            )
+        except sqlite3.Error:
+            return
+        now = _now()
+        for row in rows:
+            pid = row["pid"]
+            if not isinstance(pid, int) or pid <= 0:
+                continue
+            try:
+                os.kill(pid, 0)
+            except PermissionError:
+                continue
+            except OSError:
+                pass
+            else:
+                continue
+            try:
+                con.execute(
+                    "UPDATE agent_invocations SET status='failed', finished_at=?, output_ref=? "
+                    "WHERE id=? AND status='started'",
+                    (now, "process ended", row["id"]),
+                )
+            except sqlite3.Error:
+                return
+    finally:
+        con.close()
 
 
 def add_schedule(state_dir: Path, script_id: str, interval_s: int) -> str:
