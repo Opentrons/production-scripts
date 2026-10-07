@@ -1,0 +1,101 @@
+import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { lazy } from "react";
+import { Shell } from "./components/Shell";
+
+const ChatPage = lazy(() => import("./pages/Chat").then((mod) => ({ default: mod.ChatPage })));
+const FleetPage = lazy(() => import("./pages/Fleet").then((mod) => ({ default: mod.FleetPage })));
+const RunsPage = lazy(() => import("./pages/Runs").then((mod) => ({ default: mod.RunsPage })));
+const RunDetailPage = lazy(() => import("./pages/RunDetail").then((mod) => ({ default: mod.RunDetailPage })));
+const AgentsPage = lazy(() => import("./pages/Agents").then((mod) => ({ default: mod.AgentsPage })));
+const ApprovalsPage = lazy(() => import("./pages/Approvals").then((mod) => ({ default: mod.ApprovalsPage })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((mod) => ({ default: mod.SettingsPage })));
+
+function Root() {
+  return <Shell />;
+}
+
+const rootRoute = createRootRoute({ component: Root });
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/chat" });
+  },
+});
+
+const chatRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/chat",
+  component: ChatPage,
+});
+
+const chatIdRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/chat/$conversationId",
+  validateSearch: (search: Record<string, unknown>) => ({ draft: typeof search.draft === "string" ? search.draft : "" }),
+  component: ChatPage,
+});
+
+const fleetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/fleet",
+  component: FleetPage,
+});
+
+const fleetRobotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/fleet/$robot",
+  component: FleetPage,
+});
+
+const runsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/runs",
+  component: RunsPage,
+});
+
+const runRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/runs/$runId",
+  component: RunDetailPage,
+});
+
+const agentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/agents",
+  component: AgentsPage,
+});
+
+const approvalsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/approvals",
+  component: ApprovalsPage,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: SettingsPage,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  chatRoute,
+  chatIdRoute,
+  fleetRoute,
+  fleetRobotRoute,
+  runsRoute,
+  runRoute,
+  agentsRoute,
+  approvalsRoute,
+  settingsRoute,
+]);
+
+export const router = createRouter({ routeTree });
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

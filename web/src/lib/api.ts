@@ -1,0 +1,61 @@
+import type { AgentInfo, Approval, Conversation, Robot, RobotLive, RunRow, UiPart, User } from "./types";
+
+async function read<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { credentials: "same-origin", ...init });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const body = await response.json();
+      if (body && typeof body.detail === "string") detail = body.detail;
+    } catch {
+      /* empty body */
+    }
+    throw new Error(detail);
+  }
+  if (response.status === 204) return undefined as T;
+  const type = response.headers.get("content-type") || "";
+  if (type.includes("text/plain")) return (await response.text()) as T;
+  return response.json() as Promise<T>;
+}
+
+export const api = {
+  me: () => read<User>("/api/me"),
+  fleet: () => read<Robot[]>("/api/fleet"),
+  robotLive: (robot: string) => read<RobotLive>(`/api/fleet/${encodeURIComponent(robot)}/live`),
+  agents: () => read<{ agents: AgentInfo[] }>("/api/agents"),
+  runs: (query: string) => read<{ runs: RunRow[]; cursor: string | null }>(`/api/runs${query}`),
+  run: (id: string) => read<RunRow & { metrics?: Record<string, number> }>(`/api/runs/${id}`),
+  events: (id: string) => read<Array<Record<string, unknown>>>(`/api/runs/${id}/events`),
+  stdout: (id: string) =>
+    read<{ text: string; summaries: string[]; tickets: string[]; logs_collected: number }>(`/api/runs/${id}/stdout`),
+  stderr: (id: string) => read<{ text: string }>(`/api/runs/${id}/stderr`),
+  summaries: (robot?: string) => read<Array<{ name: string; robot: string | null; when: string }>>(`/api/summaries${robot ? `?robot=${encodeURIComponent(robot)}` : ""}`),
+  summary: (name: string) => read<string>(`/api/summaries/${encodeURIComponent(name)}`),
+  start: (scriptId: string) =>
+    read<{ run_id: string }>(`/api/fleet/${encodeURIComponent(scriptId)}/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "from the fleet page" }),
+    }),
+  cancel: (runId: string, confirm: boolean) =>
+    read<{ approval_id?: string; status: string; run_id?: string }>(`/api/runs/${runId}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(confirm ? { confirm: true } : {}),
+    }),
+  approvals: () => read<{ count: number; ids: string[]; items: Approval[] }>("/api/approvals?status=pending"),
+  decide: (id: string, approve: boolean) =>
+    read<{ ok: boolean; status: string }>(`/api/approvals/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approve }),
+    }),
+  conversations: () => read<Conversation[]>("/api/conversations"),
+  messages: (id: string) => read<Array<{ id: string; role: string; parts: UiPart[] }>>(`/api/conversations/${id}`),
+  rename: (id: string, title: string) =>
+    read<{ ok: boolean }>(`/api/conversations/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    }),
+};

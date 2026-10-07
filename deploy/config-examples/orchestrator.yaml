@@ -4,6 +4,12 @@ model:
   model_id: us.openai.gpt-6-luna
   reasoning_effort: medium  # none|low|medium|high|xhigh|max
   api: responses
+  max_turns: 20
 tracing:
   export_to_openai: false
   local_dir: /var/lib/abr/traces
+web:
+  host: 127.0.0.1
+  port: 8765
+  static_dir: web/dist
+  users_file: /etc/abr/users.json

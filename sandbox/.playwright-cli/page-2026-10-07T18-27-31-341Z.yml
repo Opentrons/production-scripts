@@ -1,0 +1,17 @@
+- 'button "Run completed MiSeq Library Preparation Protocol Run: 10/7/26 05:27 UTC Duration: 02:24:41 Start: 05:28:10 UTC End: 07:52:52 UTC Return to dashboard Run again" [active] [ref=e5]':
+  - generic [ref=e6]:
+    - generic [ref=e7]:
+      - heading "Run completed" [level=4] [ref=e11]
+      - heading "MiSeq Library Preparation Protocol" [level=4] [ref=e12]
+      - generic [ref=e13]:
+        - generic [ref=e14]: "Run: 10/7/26 05:27 UTC"
+        - generic [ref=e15]:
+          - text: "Duration:"
+          - paragraph [ref=e16]: 02:24:41
+        - generic [ref=e17]: "Start: 05:28:10 UTC"
+        - generic [ref=e18]: "End: 07:52:52 UTC"
+    - generic [ref=e19]:
+      - button [ref=e20]:
+        - paragraph [ref=e21]: Return to dashboard
+      - button [ref=e24]:
+        - paragraph [ref=e25]: Run again
