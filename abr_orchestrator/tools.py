@@ -1,0 +1,226 @@
+"""Registry tools. Mutating calls read the user and role from the run context."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from agents import RunContextWrapper, function_tool
+
+import abr_runner
+from abr_orchestrator import adapters
+from abr_orchestrator.context import OrchestratorContext
+from abr_runner.runner import CATALOG, ROBOTS, _state
+
+_ROLES = ("manager", "developer", "operator", "admin")
+_MORE = "\n\u2026 more available"
+
+
+def _actor(ctx: RunContextWrapper[OrchestratorContext]) -> OrchestratorContext:
+    context = getattr(ctx, "context", None)
+    if not isinstance(context, OrchestratorContext):
+        raise RuntimeError("missing OrchestratorContext")
+    return context
+
+
+def _allow(role: str, *roles: str) -> None:
+    if role not in roles:
+        raise PermissionError(role)
+
+
+def _audit(context: OrchestratorContext, action: str, target: str, result: str | None = None) -> None:
+    try:
+        from abr_orchestrator.store import audit
+    except ImportError:
+        return
+    try:
+        audit(
+            _state(),
+            {"id": context.user_id, "role": context.role},
+            action,
+            target,
+            result,
+        )
+    except Exception:
+        return
+
+
+def _clip(value):
+    if isinstance(value, str):
+        return value[:1500] + _MORE if len(value) > 1500 else value
+    if isinstance(value, list):
+        return [_clip(item) for item in value[:20]]
+    if isinstance(value, dict):
+        return {key: _clip(item) for key, item in value.items()}
+    return value
+
+
+def _json(value) -> str:
+    return json.dumps(_clip(value), separators=(",", ":"))
+
+
+def _robot_ip(robot: str) -> str:
+    """Driver id (abr6), robot name (Ultima), or a bare IP. Case-insensitive."""
+    key = robot.strip().lower()
+    for name, ip in [*CATALOG, *ROBOTS.items()]:
+        if key in (name.lower(), ip):
+            return ip
+    raise ValueError(f"unknown robot {robot!r}; known: {', '.join(sorted({n for n, _ in CATALOG} | set(ROBOTS)))}")
+
+
+def _who(ctx: RunContextWrapper[OrchestratorContext]) -> str:
+    actor = _actor(ctx)
+    return f"{actor.user_id} ({actor.role})"
+
+
+def list_scripts() -> str:
+    """List registered scripts."""
+    return _json(abr_runner.list_scripts(_state()))
+
+
+async def start_run(
+    ctx: RunContextWrapper[OrchestratorContext],
+    script_id: str,
+    reason: str,
+    params_json: str = "{}",
+) -> str:
+    """Enqueue a script. Does not execute it."""
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
+    run_id = abr_runner.enqueue(
+        _state(),
+        script_id,
+        json.loads(params_json or "{}"),
+        requested_by=_who(ctx),
+        reason=reason,
+    )
+    _audit(actor, "start_run", script_id, run_id)
+    return _json({"run_id": run_id})
+
+
+async def cancel_run(ctx: RunContextWrapper[OrchestratorContext], run_id: str, reason: str) -> str:
+    """Cancel a queued or running run."""
+    actor = _actor(ctx)
+    _allow(actor.role, "operator", "admin")
+    abr_runner.request_cancel(_state(), run_id, requested_by=f"{_who(ctx)}: {reason}")
+    _audit(actor, "cancel_request", run_id, reason)
+    return _json({"run_id": run_id, "status": abr_runner.get_run(_state(), run_id)["status"]})
+
+
+def get_run(run_id: str) -> str:
+    """Fetch one run."""
+    return _json(abr_runner.get_run(_state(), run_id))
+
+
+def query_runs(script_id: str = "", status: str = "", since: str = "") -> str:
+    """Query runs."""
+    return _json(abr_runner.query_runs(_state(), script_id, status, since))
+
+
+def compare_runs(run_ids: str) -> str:
+    """Compare metrics for comma-separated run ids."""
+    ids = [part.strip() for part in run_ids.split(",") if part.strip()]
+    return _json(abr_runner.get_metrics(_state(), ids[:20]))
+
+
+def metric_trend(script_id: str, metric: str, since: str) -> str:
+    """Daily average of one metric."""
+    return _json(abr_runner.metric_trend(_state(), script_id, metric, since))
+
+
+def find_similar_failures(run_id: str = "", error_signature: str = "") -> str:
+    """Find runs with the same error signature."""
+    sig = error_signature
+    if not sig and run_id:
+        sig = abr_runner.get_run(_state(), run_id).get("error_signature") or ""
+    rows = abr_runner.find_by_error_signature(_state(), sig) if sig else []
+    return _json(rows)
+
+
+def read_summary(run_id: str) -> str:
+    """Read summary_path when that file exists."""
+    path = abr_runner.get_run(_state(), run_id).get("summary_path")
+    text = Path(path).read_text() if path and Path(path).is_file() else None
+    return _json({"summary": text})
+
+
+async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
+    """Deploy the summary agent on a robot (e.g. "abr6"). It pulls that robot's latest
+    protocol run logs itself and returns a markdown summary. Takes a few minutes."""
+    actor = _actor(ctx)
+    ip = _robot_ip(robot)
+    text = await adapters.run_summary(ip, trigger=f"orchestrator:{actor.user_id}")
+    if not isinstance(text, str) or not text.strip():
+        text = None
+    return json.dumps({"robot": robot, "ip": ip, "summary": text})
+
+
+async def file_ticket(
+    ctx: RunContextWrapper[OrchestratorContext],
+    robot: str,
+    notes: str = "",
+) -> str:
+    """Deploy the Jira agent on a robot (e.g. "abr6"). It pulls that robot's latest
+    protocol run logs itself and files one Bug, or explains why it did not."""
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
+    ip = _robot_ip(robot)
+    text = await adapters.run_jira(ip, notes, trigger=f"orchestrator:{actor.user_id}")
+    if not isinstance(text, str) or not text.strip():
+        text = None
+    _audit(actor, "file_ticket", robot, text)
+    return _json({"robot": robot, "ip": ip, "ticket": text})
+
+
+def list_schedules() -> str:
+    """List schedules."""
+    return _json(abr_runner.list_schedules(_state()))
+
+
+async def fleet_status() -> str:
+    """What each robot is doing right now: live protocol runs from the robot's own HTTP API,
+    its latest run, and any registry driver process. Use this for "what's running" questions."""
+    from abr_orchestrator import fleet, robots_api
+
+    snap = robots_api.active_snapshot()
+    if not snap:
+        import httpx2 as httpx
+
+        cache = robots_api.RobotCache()
+        async with httpx.AsyncClient() as client:
+            await cache.poll_once(list(ROBOTS.values()), client)
+        snap = cache.snapshot()
+    robots = fleet.snapshot(_state(), snap)
+    for row in robots:
+        runs = row.pop("protocol_runs")
+        row["live_runs"] = [run for run in runs if run["status"] == "live"]
+        row["latest_run"] = runs[-1] if runs else None
+    return _json(robots)
+
+
+_HIDDEN = {
+    "manager": {"start_run", "cancel_run", "file_ticket"},
+    "developer": {"cancel_run"},
+}
+_ALL = [
+    function_tool(list_scripts),
+    function_tool(start_run),
+    function_tool(cancel_run, needs_approval=True),
+    function_tool(get_run),
+    function_tool(query_runs),
+    function_tool(compare_runs),
+    function_tool(metric_trend),
+    function_tool(find_similar_failures),
+    function_tool(read_summary),
+    function_tool(summarize),
+    function_tool(file_ticket, needs_approval=True),
+    function_tool(list_schedules),
+    function_tool(fleet_status),
+]
+
+
+def tools_for(role: str) -> list:
+    if role not in _ROLES:
+        raise ValueError(role)
+    hidden = _HIDDEN.get(role, ())
+    return [tool for tool in _ALL if tool.name not in hidden]

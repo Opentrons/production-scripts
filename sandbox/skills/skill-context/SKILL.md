@@ -11,6 +11,8 @@ description: >
   HTTP fixit / AWAITING_RECOVERY recovery to error-recovery-fixit, UI
   recovery to playwright-cli, Flex technique detail to
   opentrons-flex-skills, and Jira/Confluence MCP work to jira-mcp-skills.
+  The ABR Orchestrator enters at abr-orchestrator-skills/orchestrator-router
+  instead; every other agent SKIPs abr-orchestrator-skills.
   TEMPORARILY DISABLED: protocol-agent / protocol_agent handoff — do not open
   or invoke; describe protocol edits in diagnosis only.
   SKIP never when skills may apply.
@@ -116,6 +118,24 @@ Do not invent MCP tool names. Writes (create/edit/transition/comment) need
 explicit user intent. Default `cloudId` for this workspace is
 `https://opentrons.atlassian.net`.
 
+### ABR Orchestrator (`.agents/abr-orchestrator-skills/`)
+
+**ABR Orchestrator only.** Summary, Jira, Error, Dashboard, and General agents
+SKIP this whole folder. The orchestrator's system prompt sends it straight to
+`orchestrator-router`; it does not need this router first.
+
+| Priority | Skill | Role |
+|---|---|---|
+| 1 | `orchestrator-router` | **MUST OPEN** first for the orchestrator — request routing, path map, persona table |
+| 2 | `fleet-status` / `run-control` / `failure-investigation` / `ticket-filing` / `fleet-report` | One task skill per request |
+| 3 | `manager-brief` / `developer-deep-dive` / `operator-handoff` | Long-form answer shape by role |
+
+Paths (from skills root `.agents/`):
+
+```text
+abr-orchestrator-skills/<skill-name>/SKILL.md
+```
+
 ## Efficient discovery commands
 
 Run from the skills root (`.agents/`). Use `grep` — `rg` is not installed.
@@ -144,7 +164,7 @@ grep -rnE --include=SKILL.md -A 8 '^(name|description):' .
 ### Find which skill mentions a topic
 
 ```bash
-grep -rniE --include=SKILL.md 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\.log|error.?recovery|protocol\.py|jira|cloudId|JQL' .
+grep -rniE --include=SKILL.md 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\.log|error.?recovery|protocol\.py|jira|cloudId|JQL|orchestrator|registry' .
 ```
 
 Search references without opening unrelated skills:
@@ -180,6 +200,7 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 | Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 | Jira/Confluence MCP (search, ticket, comment, transition) | `jira-mcp-usage` | `jira-search` / `jira-project-metadata` / `jira-issue-lifecycle` as needed |
+| You are the ABR Orchestrator (fleet status, start/stop drivers, failure questions, tickets, reports) | `abr-orchestrator-skills/orchestrator-router` | one task skill it names; persona skill only for long answers |
 
 ## Anti-patterns
 
@@ -195,6 +216,7 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
   disagree.
 - Acting on the touchscreen after a log diagnosis without opening `playwright-cli`.
 - Calling Atlassian MCP tools without opening `jira-mcp-usage`, or inventing tool names / `cloudId`s.
+- Opening `abr-orchestrator-skills/` from any agent other than the ABR Orchestrator.
 - As Error agent: rewriting `protocol.py` yourself (protocol agent is also temporarily disabled — describe the needed edit only).
 - # TEMPORARILY DISABLED with protocol agent — re-enable later:
 # - As Error agent: rewriting `protocol.py` yourself instead of opening `protocol-agent` and calling `protocol_agent`.

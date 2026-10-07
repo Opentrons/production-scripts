@@ -1,0 +1,114 @@
+"""python tests/test_stream.py"""
+
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import abr_orchestrator.stream as stream
+from abr_orchestrator.store import fold_chunks
+
+
+class Ev:
+    def __init__(self, **kwargs):
+        self.__dict__.update(kwargs)
+
+
+def _raw(data_type, **fields):
+    return Ev(type="raw_response_event", data=Ev(type=data_type, **fields))
+
+
+def main():
+    assert "abr_orchestrator.agent" not in sys.modules
+
+    text_open, calls, sent = set(), {}, set()
+    parts = []
+    parts += stream.translate(_raw("response.output_text.delta", item_id="m1", delta="Hi"), text_open, calls, sent)
+    parts += stream.translate(_raw("response.output_text.delta", item_id="m1", delta="!"), text_open, calls, sent)
+    parts += stream.translate(_raw("response.output_text.done", item_id="m1"), text_open, calls, sent)
+    assert [part["type"] for part in parts] == ["text-start", "text-delta", "text-delta", "text-end"]
+    assert parts[1]["delta"] == "Hi" and parts[2]["delta"] == "!"
+    assert "m1" not in text_open
+
+    assert stream.translate(_raw("response.created"), set(), {}, set()) == [{"type": "start-step"}]
+    assert stream.translate(_raw("response.completed"), set(), {}, set()) == [{"type": "finish-step"}]
+
+    item = Ev(type="function_call", id="item_1", call_id="call_9", name="file_ticket")
+    started = stream.translate(_raw("response.output_item.added", item=item), set(), calls, sent)
+    assert started[0]["toolCallId"] == "call_9"
+    assert calls["item_1"] == "call_9"
+    delta = stream.translate(_raw("response.function_call_arguments.delta", item_id="item_1", delta="{"), set(), calls, sent)
+    assert delta[0] == {"type": "tool-input-delta", "toolCallId": "call_9", "inputTextDelta": "{"}
+
+    output = Ev(output='{"n": 1}', raw_item={"call_id": "call_1", "name": "query_runs"})
+    early = stream.translate(Ev(type="run_item_stream_event", name="tool_output", item=output), set(), {}, set())
+    assert [part["type"] for part in early] == ["tool-input-available", "tool-output-available"]
+    assert early[0]["toolCallId"] == early[1]["toolCallId"] == "call_1"
+    assert early[1]["output"] == {"n": 1}
+
+    huge = Ev(output="x" * 200_001, raw_item={"call_id": "call_1"})
+    capped = stream.translate(
+        Ev(type="run_item_stream_event", name="tool_output", item=huge),
+        set(),
+        {},
+        {"call_1"},
+    )
+    assert capped[0]["truncated"] is True
+    assert len(capped[0]["output"].encode()) == 200_000
+
+    failed = Ev(output="boom", raw_item={"call_id": "call_err", "status": "failed"})
+    err = stream.translate(Ev(type="run_item_stream_event", name="tool_output", item=failed), set(), {}, set())
+    assert err[0]["type"] == "tool-input-available"
+    assert err[1] == {"type": "tool-output-error", "toolCallId": "call_err", "errorText": "boom"}
+
+    approval_item = Ev(call_id="call_9", name="file_ticket", arguments='{"run_id": "abc"}')
+    approval = stream.approval_parts(approval_item, "ap_1", set())
+    assert approval[0]["toolCallId"] == "call_9"
+    assert approval[1] == {"type": "tool-approval-request", "toolCallId": "call_9", "approvalId": "ap_1"}
+    assert stream.approval_call(approval_item)[0] == "call_9"
+
+    unknown = Ev(type="not-a-real-event")
+    assert stream.translate(unknown, set(), {}, set()) == []
+    assert stream.translate(unknown, set(), {}, set()) == []
+
+    agent = stream.translate(
+        Ev(type="agent_updated_stream_event", new_agent=Ev(name="ABR Orchestrator")),
+        set(),
+        {},
+        set(),
+    )
+    assert agent == [{"type": "data-agent", "data": {"name": "ABR Orchestrator"}}]
+
+    message = {
+        "approval": {"approvalId": "body", "approved": False},
+        "parts": [
+            {"type": "text", "text": "ok"},
+            {"type": "tool-file_ticket", "approval": {"id": "from-tool", "approved": True}},
+        ],
+    }
+    assert stream.approval_response_in(message) == {"approvalId": "from-tool", "approved": True}
+    assert stream.approval_response_in({"approval": {"approvalId": "body", "approved": False}})["approvalId"] == "body"
+    assert stream.text_of(message) == "ok"
+    assert stream.sse({"type": "finish"}).startswith("data:")
+
+    os.environ["OPENAI_API_KEY"] = "super-secret-value"
+    text = stream.plain_error(RuntimeError("OPENAI_API_KEY=super-secret-value blew up"))
+    assert "super-secret-value" not in text
+    assert "Traceback" not in text
+    assert stream.plain_error(PermissionError("no")).startswith("You do not")
+
+    recorded = []
+    recorded += stream.translate(_raw("response.output_text.delta", item_id="m1", delta="Hello "), set(), {}, set())
+    open_ids = {"m1"}
+    recorded += stream.translate(_raw("response.output_text.delta", item_id="m1", delta="lab"), open_ids, {}, set())
+    recorded += stream.translate(_raw("response.output_text.done", item_id="m1"), open_ids, {}, set())
+    folded = fold_chunks([{"type": "start", "messageId": "msg_recorded"}, *recorded])
+    assert folded["id"] == "msg_recorded"
+    assert folded["role"] == "assistant"
+    assert folded["parts"] == [{"type": "text", "text": "Hello lab"}]
+
+
+if __name__ == "__main__":
+    main()

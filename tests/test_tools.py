@@ -1,0 +1,218 @@
+"""python tests/test_tools.py"""
+
+import asyncio
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import abr_runner
+from abr_runner import runner
+
+_ALL = {
+    "list_scripts",
+    "start_run",
+    "cancel_run",
+    "get_run",
+    "query_runs",
+    "compare_runs",
+    "metric_trend",
+    "find_similar_failures",
+    "read_summary",
+    "summarize",
+    "file_ticket",
+    "list_schedules",
+    "fleet_status",
+}
+_IP = "10.14.19.116"
+_USER = "ada"
+
+
+def _raises(fn, exc):
+    try:
+        fn()
+    except exc:
+        return
+    raise AssertionError(exc.__name__)
+
+
+def _ctx(role, user=_USER):
+    from agents import RunContextWrapper
+
+    from abr_orchestrator.context import OrchestratorContext
+
+    return RunContextWrapper(OrchestratorContext(user_id=user, role=role, conversation_id="conv"))
+
+
+def _call(fn, *args, **kwargs):
+    return asyncio.run(fn(*args, **kwargs))
+
+
+def main():
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = Path(raw)
+        os.environ["ABR_STATE_DIR"] = str(tmp)
+        assert runner._state() == tmp
+        assert "agent.agent_runner" not in sys.modules
+
+        import abr_orchestrator.adapters as adapters
+        import abr_orchestrator.tools as tools
+
+        summary_calls = []
+        jira_calls = []
+
+        async def fake_summary(robot_ip, protocol_name=None, *, trigger=None):
+            summary_calls.append((robot_ip, protocol_name, trigger))
+            return "ok"
+
+        async def fake_jira(robot_ip, notes="", *, trigger=None):
+            jira_calls.append((robot_ip, notes, trigger))
+            return "ABC-1"
+
+        real_summary = adapters.run_summary
+        adapters.run_summary = fake_summary
+        adapters.run_jira = fake_jira
+
+        abr_runner.init(tmp)
+        manager = _ctx("manager")
+        _raises(lambda: _call(tools.start_run, manager, "abr1", "no"), PermissionError)
+        _raises(lambda: _call(tools.cancel_run, manager, "missing", "no"), PermissionError)
+        _raises(lambda: _call(tools.file_ticket, manager, "missing"), PermissionError)
+
+        developer = _ctx("developer")
+        a = json.loads(_call(tools.start_run, developer, "abr1", "first"))["run_id"]
+        b = json.loads(_call(tools.start_run, developer, "abr1", "second", "{}"))["run_id"]
+        assert _USER in json.loads(tools.get_run(a))["requested_by"]
+        assert json.loads(tools.get_run(a))["requested_by"] == f"{_USER} (developer)"
+        assert json.loads(tools.get_run(a))["status"] == "queued"
+        assert {row["script_id"] for row in json.loads(tools.list_scripts())} >= {"abr1"}
+        found = json.loads(tools.query_runs("abr1", "queued", ""))
+        assert {row["run_id"] for row in found["runs"]} >= {a, b}
+
+        summary = tmp / "summary.md"
+        summary.write_text("x" * 1600)
+        con = sqlite3.connect(tmp / "registry.db")
+        con.execute(
+            "UPDATE runs SET finished_at=?, error_signature=? WHERE run_id IN (?,?)",
+            ("2026-10-06T00:00:00+00:00", "sig", a, b),
+        )
+        con.execute("UPDATE runs SET summary_path=? WHERE run_id=?", (str(summary), a))
+        con.executemany(
+            "INSERT INTO run_metrics (run_id, name, value) VALUES (?,?,?)",
+            [(a, "command_count", 2), (b, "command_count", 4)],
+        )
+        con.commit()
+        con.close()
+
+        metrics = json.loads(tools.compare_runs(f"{a},{b}"))
+        assert metrics[a]["command_count"] == 2 and metrics[b]["command_count"] == 4
+        trend = json.loads(tools.metric_trend("abr1", "command_count", "2020-01-01"))
+        assert trend[-1]["value"] == 3
+        assert {row["run_id"] for row in json.loads(tools.find_similar_failures(a))} == {a, b}
+        assert {row["run_id"] for row in json.loads(tools.find_similar_failures("", "sig"))} == {a, b}
+        body = json.loads(tools.read_summary(a))["summary"]
+        assert body.endswith("\n\u2026 more available") and body.startswith("x" * 1500)
+        assert json.loads(tools.read_summary(b)) == {"summary": None}
+
+        assert json.loads(_call(tools.summarize, developer, "ABR1")) == {
+            "robot": "ABR1", "ip": _IP, "summary": "ok"
+        }
+        assert summary_calls == [(_IP, None, f"orchestrator:{_USER}")]
+        assert json.loads(_call(tools.summarize, manager, "abr6"))["ip"] == "10.14.19.114"
+        assert json.loads(_call(tools.summarize, manager, "Ultima"))["ip"] == "10.14.19.159"
+        assert json.loads(_call(tools.summarize, manager, "10.14.19.113"))["ip"] == "10.14.19.113"
+        _raises(lambda: _call(tools.summarize, developer, "abr99"), ValueError)
+
+        async def blank(robot_ip, protocol_name=None, *, trigger=None):
+            return "  "
+
+        adapters.run_summary = blank
+        assert json.loads(_call(tools.summarize, developer, "abr1"))["summary"] is None
+        adapters.run_summary = fake_summary
+        assert json.loads(_call(tools.file_ticket, developer, "abr1", "look")) == {
+            "robot": "abr1", "ip": _IP, "ticket": "ABC-1"
+        }
+        assert jira_calls == [(_IP, "look", f"orchestrator:{_USER}")]
+
+        _raises(lambda: _call(tools.cancel_run, developer, a, "no"), PermissionError)
+        operator = _ctx("operator")
+        assert json.loads(_call(tools.cancel_run, operator, b, "stop"))["status"] == "cancelled"
+        assert _USER in json.loads(tools.get_run(b))["requested_by"]
+        sid = abr_runner.add_schedule(tmp, "abr1", 60)
+        assert any(row["schedule_id"] == sid for row in json.loads(tools.list_schedules()))
+
+        import types
+
+        from abr_orchestrator import robots_api
+
+        robot, robot_ip = next(iter(runner.ROBOTS.items()))
+        done = {"id": "r0", "status": "succeeded"}
+        busy = {"id": "r1", "status": "running", "protocolName": "Soak"}
+        cached = {robot_ip: {"reachable": True, "runs": [robots_api.well(done), robots_api.well(busy)]}}
+        robots_api._active = types.SimpleNamespace(snapshot=lambda: cached)
+        try:
+            rows = {row["robot"]: row for row in json.loads(_call(tools.fleet_status))}
+        finally:
+            robots_api._active = None
+        assert not abr_runner.query_runs(tmp, status="running")["runs"]
+        assert rows[robot]["reachable"] is True
+        assert [run["id"] for run in rows[robot]["live_runs"]] == ["r1"]
+        assert rows[robot]["latest_run"]["protocolName"] == "Soak"
+        assert "protocol_runs" not in rows[robot]
+
+        _raises(lambda: _call(tools.start_run, manager, "abr1", "again"), PermissionError)
+        assert not hasattr(tools, "set_role")
+        _raises(lambda: tools.tools_for("guest"), ValueError)
+
+        manager_tools = {tool.name for tool in tools.tools_for("manager")}
+        developer_tools = {tool.name for tool in tools.tools_for("developer")}
+        operator_tools = {tool.name for tool in tools.tools_for("operator")}
+        admin = {tool.name for tool in tools.tools_for("admin")}
+        assert manager_tools == _ALL - {"start_run", "cancel_run", "file_ticket"}
+        assert developer_tools == _ALL - {"cancel_run"}
+        assert operator_tools == _ALL and admin == _ALL
+        approved = {tool.name for tool in tools.tools_for("operator") if tool.needs_approval}
+        assert approved == {"cancel_run", "file_ticket"}
+        start = next(tool for tool in tools.tools_for("operator") if tool.name == "start_run")
+        assert "ctx" not in start.params_json_schema.get("properties", {})
+
+        from agent.build_prompts import build_jira_system_prompt
+
+        prompt = build_jira_system_prompt()
+        assert "missing tip" in prompt
+        assert "Always create a new issue" not in prompt
+        assert "search for duplicates or update existing tickets" in prompt
+
+        run = {"tags": json.dumps([f"ip:{_IP}"])}
+        assert runner._default_hook("summary", run) == "summary"
+        assert runner._default_hook("error_jira", run) == "jira"
+        assert summary_calls[-1] == (_IP, None, "post_run_hook")
+        assert jira_calls[-1] == (_IP, "", "post_run_hook")
+        assert "agent.agent_runner" not in sys.modules
+
+        import types
+
+        written = tmp / "abr6 summary.md"
+        written.write_text("# ABR6 run\nVerdict: pass\n")
+
+        async def fake_agent(robot_ip, protocol_name=None, *, trigger=None):
+            return types.SimpleNamespace(final_output="done", summary_path=written)
+
+        sys.modules["agent.agent_runner"] = types.SimpleNamespace(summary_agent=fake_agent)
+        try:
+            text = asyncio.run(real_summary("10.14.19.114"))
+            assert text.startswith("# ABR6 run\nVerdict: pass") and str(written) in text
+            written.write_text("")
+            assert asyncio.run(real_summary("10.14.19.114")) == "done"
+        finally:
+            del sys.modules["agent.agent_runner"]
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()

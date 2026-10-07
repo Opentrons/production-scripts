@@ -1,0 +1,229 @@
+@import "@opentrons/components/styles/global";
+@import "@opentrons/components/styles";
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: var(--grey-10);
+  --card: var(--white);
+  --foreground: var(--black-90);
+  --muted-foreground: var(--grey-60);
+  --border: var(--grey-30);
+  --primary: var(--blue-50);
+  --primary-foreground: var(--white);
+  --ring: var(--blue-50);
+  --completed: var(--green-50);
+  --completed-text: var(--green-60);
+  --error: var(--red-50);
+  --error-text: var(--red-60);
+  --recovered: var(--yellow-50);
+  --recovered-text: var(--yellow-60);
+  --live: var(--blue-50);
+  --live-text: var(--blue-60);
+  --idle: var(--grey-40);
+  --idle-text: var(--grey-60);
+  color-scheme: light;
+  --card-foreground: var(--black-90);
+  --popover: var(--white);
+  --popover-foreground: var(--black-90);
+  --secondary: var(--grey-20);
+  --secondary-foreground: var(--black-90);
+  --muted: var(--grey-20);
+  --accent: var(--blue-10);
+  --accent-foreground: var(--blue-60);
+  --destructive: var(--red-50);
+  --input: var(--grey-50);
+  --chart-1: var(--green-50);
+  --chart-2: var(--red-50);
+  --chart-3: var(--yellow-50);
+  --chart-4: var(--blue-50);
+  --chart-5: var(--grey-40);
+  --radius: 0.5rem;
+  --sidebar: var(--black-90);
+  --sidebar-foreground: var(--grey-35);
+  --sidebar-primary: var(--blue-50);
+  --sidebar-primary-foreground: var(--white);
+  --sidebar-accent: var(--black-80);
+  --sidebar-accent-foreground: var(--white);
+  --sidebar-border: var(--black-80);
+  --sidebar-ring: var(--blue-50);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-completed: var(--completed);
+  --color-completed-text: var(--completed-text);
+  --color-error: var(--error);
+  --color-error-text: var(--error-text);
+  --color-recovered: var(--recovered);
+  --color-recovered-text: var(--recovered-text);
+  --color-live: var(--live);
+  --color-live-text: var(--live-text);
+  --color-idle: var(--idle);
+  --color-idle-text: var(--idle-text);
+  --font-sans: "Public Sans", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.dense {
+  font-stretch: 87%;
+}
+
+.machine {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.float {
+  box-shadow: 0 8px 24px -12px color-mix(in oklch, var(--foreground) 25%, transparent);
+}
+
+.shimmer {
+  background: linear-gradient(90deg, var(--muted-foreground), var(--foreground), var(--muted-foreground));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.ping {
+  position: relative;
+}
+
+.ping::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  border: 1px solid var(--live);
+  animation: ping 1.6s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+@keyframes ping {
+  70%, 100% { transform: scale(1.6); opacity: 0; }
+}
+
+.well-live .fill {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: fill-up 6s cubic-bezier(0.2, 0, 0, 1) forwards, breathe 2s ease-in-out 6s infinite;
+}
+
+@keyframes fill-up {
+  from { transform: scaleY(0.05); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes breathe {
+  50% { opacity: 0.85; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; color: var(--foreground); font-weight: 500; }
+  .ping::after { animation: none; display: none; }
+  .well-live .fill { animation: none; }
+  .grow { transition: none; }
+}
+
+.grow {
+  transition: height 160ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.prose-chat p { margin: 0 0 0.75em; }
+.prose-chat p:last-child { margin-bottom: 0; }
+.prose-chat ul, .prose-chat ol { margin: 0 0 0.75em; padding-left: 1.2em; }
+.prose-chat pre {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  overflow: auto;
+}
+.prose-chat code { font-family: var(--font-mono); font-size: 13px; }
+.prose-chat a { color: var(--primary); }
+.prose-chat table { border-collapse: collapse; width: 100%; }
+.prose-chat th, .prose-chat td { border-bottom: 1px solid var(--border); text-align: left; padding: 4px 8px; }
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}

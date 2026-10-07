@@ -1,0 +1,734 @@
+"""Conversations, UI turns, approvals, audit, and session cookies.
+
+The file is ``<ABR_STATE_DIR>/orchestrator.db``, separate from ``registry.db``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import sqlite3
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+logger = logging.getLogger("abr_orchestrator.store")
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS conversations (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  title TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ui_turns (
+  conversation_id TEXT NOT NULL REFERENCES conversations(id),
+  seq INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  chunks_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (conversation_id, seq)
+);
+CREATE TABLE IF NOT EXISTS approvals (
+  approval_id TEXT PRIMARY KEY,
+  conversation_id TEXT,
+  tool_call_id TEXT,
+  tool_name TEXT NOT NULL,
+  input_json TEXT NOT NULL,
+  requested_by TEXT NOT NULL,
+  required_roles TEXT NOT NULL,
+  state_blob TEXT,
+  status TEXT NOT NULL,
+  decided_by TEXT,
+  decided_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT NOT NULL,
+  result TEXT
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  name TEXT,
+  expires_at TEXT NOT NULL
+);
+"""
+
+_SESSION_HOURS = 8
+
+
+class StoreError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _uid(user) -> str:
+    return user["id"] if isinstance(user, dict) else user.id
+
+
+def _role(user) -> str:
+    return user["role"] if isinstance(user, dict) else user.role
+
+
+def _uname(user) -> str:
+    if isinstance(user, dict):
+        return user.get("name") or user["id"]
+    return getattr(user, "name", None) or user.id
+
+
+def _label(user) -> str:
+    return f"{_uid(user)} ({_role(user)})"
+
+
+def _connect(state_dir: Path) -> sqlite3.Connection:
+    path = Path(state_dir)
+    path.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path / "orchestrator.db", timeout=30, isolation_level=None)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    return con
+
+
+def open_store(state_dir: Path) -> None:
+    con = _connect(state_dir)
+    try:
+        con.executescript(_SCHEMA)
+    finally:
+        con.close()
+
+
+def _db(state_dir: Path) -> sqlite3.Connection:
+    open_store(state_dir)
+    return _connect(state_dir)
+
+
+def _row(row) -> dict:
+    return {key: row[key] for key in row.keys()}
+
+
+def _conv_id(conv) -> str | None:
+    if conv is None:
+        return None
+    if isinstance(conv, dict):
+        return conv.get("id")
+    return getattr(conv, "id", None)
+
+
+def _require_write(conv) -> None:
+    if isinstance(conv, dict) and conv.get("can_write") is False:
+        raise StoreError("only the owner may write", 403)
+
+
+def required_roles_for(name: str) -> list[str]:
+    if name == "file_ticket":
+        return ["developer", "operator", "admin"]
+    return ["operator", "admin"]
+
+
+def _user_message_text(message: dict) -> str:
+    parts = message.get("parts") or message.get("content") or []
+    bits = []
+    for part in parts:
+        if isinstance(part, dict) and part.get("type") == "text":
+            bits.append(part.get("text") or "")
+    if not bits and isinstance(message.get("text"), str):
+        return message["text"]
+    return "".join(bits)
+
+
+def ensure_conversation(state_dir: Path, conv_id: str, user) -> dict:
+    if not conv_id or not isinstance(conv_id, str) or len(conv_id) > 200:
+        raise StoreError("bad conversation id", 400)
+    con = _db(state_dir)
+    try:
+        row = con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
+        if row is None:
+            now = _now()
+            con.execute(
+                "INSERT INTO conversations (id, user_id, title, created_at, updated_at) VALUES (?,?,?,?,?)",
+                (conv_id, _uid(user), None, now, now),
+            )
+            found = {
+                "id": conv_id,
+                "user_id": _uid(user),
+                "title": None,
+                "created_at": now,
+                "updated_at": now,
+                "can_write": True,
+            }
+            return found
+        found = _row(row)
+    finally:
+        con.close()
+    if found["user_id"] != _uid(user) and _role(user) != "admin":
+        raise StoreError("not found", 404)
+    found["can_write"] = found["user_id"] == _uid(user)
+    return found
+
+
+def _touch(con, conv_id: str, now: str) -> None:
+    con.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now, conv_id))
+
+
+def _next_seq(con, conv_id: str) -> int:
+    row = con.execute(
+        "SELECT COALESCE(MAX(seq), 0) + 1 FROM ui_turns WHERE conversation_id=?",
+        (conv_id,),
+    ).fetchone()
+    return int(row[0])
+
+
+def save_user_message(state_dir: Path, conv: dict, ui_message: dict) -> None:
+    _require_write(conv)
+    conv_id = _conv_id(conv)
+    now = _now()
+    text = _user_message_text(ui_message if isinstance(ui_message, dict) else {})
+    con = _db(state_dir)
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        seq = _next_seq(con, conv_id)
+        con.execute(
+            "INSERT INTO ui_turns (conversation_id, seq, role, chunks_json, created_at) VALUES (?,?,?,?,?)",
+            (conv_id, seq, "user", json.dumps(ui_message, default=str), now),
+        )
+        row = con.execute("SELECT title FROM conversations WHERE id=?", (conv_id,)).fetchone()
+        if row is not None and not row["title"] and text.strip():
+            con.execute(
+                "UPDATE conversations SET title=?, updated_at=? WHERE id=?",
+                (placeholder_title(text), now, conv_id),
+            )
+        else:
+            _touch(con, conv_id, now)
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+
+def append_turn(state_dir: Path, conv, chunks: list[dict]) -> None:
+    _require_write(conv)
+    conv_id = _conv_id(conv)
+    if not conv_id or not chunks:
+        return
+    now = _now()
+    con = _db(state_dir)
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        seq = _next_seq(con, conv_id)
+        con.execute(
+            "INSERT INTO ui_turns (conversation_id, seq, role, chunks_json, created_at) VALUES (?,?,?,?,?)",
+            (conv_id, seq, "assistant", json.dumps(chunks, default=str), now),
+        )
+        _touch(con, conv_id, now)
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+
+def fold_chunks(chunks: list[dict]) -> dict:
+    """Fold one assistant stream into a UIMessage."""
+    message_id = ""
+    texts: dict[str, str] = {}
+    reasoning: dict[str, str] = {}
+    tools: dict[str, dict] = {}
+    order: list[tuple] = []
+    for part in chunks:
+        if not isinstance(part, dict):
+            continue
+        kind = part.get("type")
+        if kind == "start" and part.get("messageId"):
+            message_id = part["messageId"]
+        elif kind in {"text-start", "text-delta", "text-end"}:
+            tid = part.get("id") or "text"
+            if tid not in texts:
+                texts[tid] = ""
+                order.append(("text", tid))
+            if kind == "text-delta":
+                texts[tid] += part.get("delta") or ""
+        elif kind in {"reasoning-start", "reasoning-delta", "reasoning-end"}:
+            rid = part.get("id") or "reasoning"
+            if rid not in reasoning:
+                reasoning[rid] = ""
+                order.append(("reasoning", rid))
+            if kind == "reasoning-delta":
+                reasoning[rid] += part.get("delta") or ""
+        elif kind in {
+            "tool-input-start",
+            "tool-input-delta",
+            "tool-input-available",
+            "tool-output-available",
+            "tool-output-error",
+            "tool-output-denied",
+            "tool-approval-request",
+        }:
+            cid = part.get("toolCallId") or ""
+            tool = tools.get(cid)
+            if tool is None:
+                tool = {
+                    "type": f"tool-{part.get('toolName') or 'unknown'}",
+                    "toolCallId": cid,
+                    "state": "input-streaming",
+                }
+                tools[cid] = tool
+                order.append(("tool", cid))
+            if part.get("toolName"):
+                tool["type"] = f"tool-{part['toolName']}"
+            if kind == "tool-input-delta":
+                tool["_args"] = tool.get("_args", "") + (part.get("inputTextDelta") or "")
+            elif kind == "tool-input-available":
+                if tool["state"] == "input-streaming":
+                    tool["state"] = "input-available"
+                tool["input"] = part.get("input")
+                tool.pop("_args", None)
+            elif kind == "tool-output-available":
+                tool["state"] = "output-available"
+                tool["output"] = part.get("output")
+                if part.get("truncated"):
+                    tool["truncated"] = True
+            elif kind == "tool-output-error":
+                tool["state"] = "output-error"
+                tool["errorText"] = part.get("errorText") or ""
+            elif kind == "tool-output-denied":
+                tool["state"] = "output-denied"
+            elif kind == "tool-approval-request":
+                if tool["state"] in {"input-streaming", "input-available"}:
+                    tool["state"] = "approval-requested"
+                approval = tool.setdefault("approval", {})
+                approval["id"] = part.get("approvalId")
+        elif kind in {"error", "abort"} or (isinstance(kind, str) and kind.startswith("data-")):
+            order.append(("raw", part))
+    parts = []
+    for kind, key in order:
+        if kind == "text":
+            parts.append({"type": "text", "text": texts[key]})
+        elif kind == "reasoning":
+            parts.append({"type": "reasoning", "text": reasoning[key]})
+        elif kind == "tool":
+            tool = dict(tools[key])
+            raw_args = tool.pop("_args", None)
+            if "input" not in tool and raw_args:
+                try:
+                    tool["input"] = json.loads(raw_args)
+                except json.JSONDecodeError:
+                    tool["input"] = raw_args
+            parts.append(tool)
+        else:
+            parts.append(key)
+    return {"id": message_id, "role": "assistant", "parts": parts}
+
+
+def _apply_approval_outcomes(messages: list[dict], approvals: list[dict]) -> None:
+    by_call = {row["tool_call_id"]: row for row in approvals if row.get("tool_call_id")}
+    for message in messages:
+        for part in message.get("parts") or []:
+            if not isinstance(part, dict):
+                continue
+            row = by_call.get(part.get("toolCallId"))
+            if row is None:
+                continue
+            approval = part.setdefault("approval", {})
+            approval["id"] = row["approval_id"]
+            status = row["status"]
+            if status == "approved":
+                approval["approved"] = True
+            elif status in {"denied", "expired"}:
+                approval["approved"] = False
+            if status == "expired":
+                approval["expired"] = True
+            if part.get("state") == "approval-requested" and status in {"approved", "denied", "expired"}:
+                part["state"] = "approval-responded" if status == "approved" else "output-denied"
+
+
+def _can_read(state_dir: Path, conv_id: str, user) -> dict:
+    con = _db(state_dir)
+    try:
+        row = con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
+    finally:
+        con.close()
+    if row is None:
+        raise StoreError("not found", 404)
+    found = _row(row)
+    if found["user_id"] != _uid(user) and _role(user) != "admin":
+        raise StoreError("not found", 404)
+    return found
+
+
+def messages_for(state_dir: Path, conv_id: str, user) -> list[dict]:
+    _can_read(state_dir, conv_id, user)
+    con = _db(state_dir)
+    try:
+        turns = con.execute(
+            "SELECT role, chunks_json FROM ui_turns WHERE conversation_id=? ORDER BY seq",
+            (conv_id,),
+        ).fetchall()
+        approvals = [
+            _row(row)
+            for row in con.execute(
+                "SELECT * FROM approvals WHERE conversation_id=?",
+                (conv_id,),
+            )
+        ]
+    finally:
+        con.close()
+    messages = []
+    for turn in turns:
+        payload = json.loads(turn["chunks_json"])
+        if turn["role"] == "user":
+            if isinstance(payload, dict):
+                payload.setdefault("role", "user")
+                messages.append(payload)
+            else:
+                messages.append({"role": "user", "parts": payload})
+        else:
+            messages.append(fold_chunks(payload if isinstance(payload, list) else []))
+    _apply_approval_outcomes(messages, approvals)
+    return messages
+
+
+def list_conversations(state_dir: Path, user) -> list[dict]:
+    con = _db(state_dir)
+    try:
+        if _role(user) == "admin":
+            rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
+        else:
+            rows = con.execute(
+                "SELECT * FROM conversations WHERE user_id=? ORDER BY updated_at DESC, id DESC",
+                (_uid(user),),
+            )
+        return [_row(row) for row in rows]
+    finally:
+        con.close()
+
+
+def placeholder_title(text: str) -> str:
+    return text.strip()[:60]
+
+
+def auto_title(state_dir: Path, conv_id: str, placeholder: str, title: str) -> bool:
+    con = _db(state_dir)
+    try:
+        cur = con.execute(
+            "UPDATE conversations SET title=? WHERE id=? AND title=?",
+            (title, conv_id, placeholder),
+        )
+        con.commit()
+        return cur.rowcount > 0
+    finally:
+        con.close()
+
+
+def rename_conversation(state_dir: Path, conv_id: str, user, title: str) -> None:
+    found = _can_read(state_dir, conv_id, user)
+    if found["user_id"] != _uid(user):
+        raise StoreError("only the owner may write", 403)
+    con = _db(state_dir)
+    try:
+        con.execute(
+            "UPDATE conversations SET title=?, updated_at=? WHERE id=?",
+            (title, _now(), conv_id),
+        )
+    finally:
+        con.close()
+
+
+def delete_conversation(state_dir: Path, conv_id: str, user) -> None:
+    found = _can_read(state_dir, conv_id, user)
+    if found["user_id"] != _uid(user) and _role(user) != "admin":
+        raise StoreError("not found", 404)
+    con = _db(state_dir)
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        con.execute("DELETE FROM ui_turns WHERE conversation_id=?", (conv_id,))
+        con.execute("DELETE FROM approvals WHERE conversation_id=?", (conv_id,))
+        con.execute("DELETE FROM conversations WHERE id=?", (conv_id,))
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+
+def _state_blob(result_or_state_json):
+    try:
+        obj = result_or_state_json
+        if obj is None:
+            return None
+        if hasattr(obj, "to_state"):
+            obj = obj.to_state()
+        if hasattr(obj, "to_json"):
+            obj = obj.to_json()
+        if obj is None:
+            return None
+        if isinstance(obj, str):
+            return obj
+        return json.dumps(obj, default=str)
+    except Exception as exc:
+        logger.warning("could not serialize approval state: %s", type(exc).__name__)
+        return None
+
+
+def save_pending(state_dir, conv, user, result_or_state_json, item, call_id, name, args) -> str:
+    del item  # the serialized RunState is the resume handle; the call id finds the interruption
+    _require_write(conv)
+    approval_id = uuid.uuid4().hex
+    roles = required_roles_for(name)
+    payload = args if isinstance(args, (dict, list)) else {"value": args}
+    now = _now()
+    con = _db(state_dir)
+    try:
+        con.execute(
+            """
+            INSERT INTO approvals (
+                approval_id, conversation_id, tool_call_id, tool_name, input_json,
+                requested_by, required_roles, state_blob, status, created_at
+            ) VALUES (?,?,?,?,?,?,?,?, 'pending', ?)
+            """,
+            (
+                approval_id,
+                _conv_id(conv),
+                call_id,
+                name,
+                json.dumps(payload, default=str),
+                _label(user),
+                json.dumps(roles),
+                _state_blob(result_or_state_json),
+                now,
+            ),
+        )
+    finally:
+        con.close()
+    return approval_id
+
+
+def save_fleet_cancel(state_dir, user, run_id: str) -> str:
+    """Pending cancel with a null state blob. api.py treats that as a direct cancel."""
+    return save_pending(state_dir, None, user, None, None, run_id, "cancel_run", {"run_id": run_id})
+
+
+def record_auto_approval(state_dir, user, run_id: str) -> str:
+    approval_id = uuid.uuid4().hex
+    now = _now()
+    con = _db(state_dir)
+    try:
+        con.execute(
+            """
+            INSERT INTO approvals (
+                approval_id, conversation_id, tool_call_id, tool_name, input_json,
+                requested_by, required_roles, state_blob, status, decided_by, decided_at, created_at
+            ) VALUES (?,?,?,?,?,?,?,NULL,'approved',?,?,?)
+            """,
+            (
+                approval_id,
+                None,
+                run_id,
+                "cancel_run",
+                json.dumps({"run_id": run_id}),
+                _label(user),
+                json.dumps(required_roles_for("cancel_run")),
+                _uid(user),
+                now,
+                now,
+            ),
+        )
+    finally:
+        con.close()
+    return approval_id
+
+
+def _approval_row(row) -> dict:
+    found = _row(row)
+    try:
+        found["input"] = json.loads(found.get("input_json") or "{}")
+    except json.JSONDecodeError:
+        found["input"] = {}
+    try:
+        found["required_roles"] = json.loads(found.get("required_roles") or "[]")
+    except json.JSONDecodeError:
+        found["required_roles"] = []
+    return found
+
+
+def _load_row(con, approval_id: str) -> dict:
+    row = con.execute("SELECT * FROM approvals WHERE approval_id=?", (approval_id,)).fetchone()
+    if row is None:
+        raise StoreError("not found", 404)
+    return _approval_row(row)
+
+
+def _may_decide(user, row: dict) -> None:
+    if _role(user) not in (row.get("required_roles") or []):
+        raise StoreError("not allowed to decide this approval", 403)
+
+
+def load_pending(state_dir, approval_id: str, user):
+    con = _db(state_dir)
+    try:
+        row = _load_row(con, approval_id)
+    finally:
+        con.close()
+    _may_decide(user, row)
+    blob = row.get("state_blob")
+    if not blob:
+        return None, row
+    try:
+        return json.loads(blob), row
+    except json.JSONDecodeError:
+        return blob, row
+
+
+def decide(state_dir, approval_id: str, user, approved: bool) -> dict:
+    con = _db(state_dir)
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        row = _load_row(con, approval_id)
+        _may_decide(user, row)
+        if row["status"] != "pending":
+            raise StoreError("already decided", 409)
+        status = "approved" if approved else "denied"
+        now = _now()
+        con.execute(
+            "UPDATE approvals SET status=?, decided_by=?, decided_at=? WHERE approval_id=?",
+            (status, _uid(user), now, approval_id),
+        )
+        con.commit()
+        row["status"] = status
+        row["decided_by"] = _uid(user)
+        row["decided_at"] = now
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+    audit(state_dir, user, "approve" if approved else "deny", approval_id, row.get("tool_name"))
+    return row
+
+
+def pending_for(state_dir, user, status: str = "pending") -> dict:
+    con = _db(state_dir)
+    try:
+        rows = [
+            _approval_row(row)
+            for row in con.execute(
+                "SELECT * FROM approvals WHERE status=? ORDER BY created_at DESC, approval_id DESC",
+                (status,),
+            )
+        ]
+    finally:
+        con.close()
+    role = _role(user)
+    items = [row for row in rows if role in (row.get("required_roles") or [])]
+    return {"count": len(items), "ids": [row["approval_id"] for row in items], "items": items}
+
+
+def expire_unrestorable(state_dir) -> int:
+    """Pending rows that cannot be resumed become expired.
+
+    ``cancel_run`` with a null blob is still actionable: the run id is the
+    tool call id, and api.py cancels from that. Those rows stay pending.
+    """
+    con = _db(state_dir)
+    try:
+        cur = con.execute(
+            """
+            UPDATE approvals SET status='expired'
+            WHERE status='pending' AND state_blob IS NULL AND tool_name!='cancel_run'
+            """
+        )
+        return cur.rowcount
+    finally:
+        con.close()
+
+
+def audit(state_dir, user, action: str, target: str, result) -> None:
+    con = _db(state_dir)
+    try:
+        con.execute(
+            "INSERT INTO audit (ts, user_id, role, action, target, result) VALUES (?,?,?,?,?,?)",
+            (_now(), _uid(user), _role(user), action, str(target), None if result is None else str(result)),
+        )
+    finally:
+        con.close()
+
+
+def sdk_session(state_dir, conversation_id: str):
+    """Agents SDK session. Constructor verified for openai-agents 0.21.1."""
+    from agents.memory.sqlite_session import SQLiteSession
+
+    open_store(state_dir)
+    path = Path(state_dir) / "orchestrator.db"
+    return SQLiteSession(str(conversation_id), path)
+
+
+def _session_user(row) -> object:
+    from abr_orchestrator.auth import User
+
+    return User(id=row["user_id"], name=row["name"] or row["user_id"], role=row["role"])
+
+
+def _digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_session_token(state_dir, user) -> str:
+    raw = uuid.uuid4().hex + uuid.uuid4().hex
+    expires = (datetime.now(timezone.utc) + timedelta(hours=_SESSION_HOURS)).isoformat()
+    con = _db(state_dir)
+    try:
+        con.execute(
+            "INSERT INTO sessions (token, user_id, role, name, expires_at) VALUES (?,?,?,?,?)",
+            (_digest(raw), _uid(user), _role(user), _uname(user), expires),
+        )
+    finally:
+        con.close()
+    return raw
+
+
+def user_for_session(state_dir, token: str):
+    if not token:
+        return None
+    con = _db(state_dir)
+    try:
+        row = con.execute("SELECT * FROM sessions WHERE token=?", (_digest(token),)).fetchone()
+        if row is None:
+            return None
+        try:
+            expires = datetime.fromisoformat(row["expires_at"])
+        except ValueError:
+            expires = datetime.now(timezone.utc)
+        if expires <= datetime.now(timezone.utc):
+            con.execute("DELETE FROM sessions WHERE token=?", (row["token"],))
+            return None
+        return _session_user(row)
+    finally:
+        con.close()
+
+
+def drop_session(state_dir, token: str) -> None:
+    if not token:
+        return
+    con = _db(state_dir)
+    try:
+        con.execute("DELETE FROM sessions WHERE token=?", (_digest(token),))
+    finally:
+        con.close()

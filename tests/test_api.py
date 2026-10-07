@@ -1,0 +1,165 @@
+"""python tests/test_api.py"""
+
+import hashlib
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from fastapi.testclient import TestClient
+
+import abr_runner
+from abr_orchestrator.api import app
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class _Ev:
+    def __init__(self, **kwargs):
+        self.__dict__.update(kwargs)
+
+
+class _Session:
+    async def start(self):
+        return None
+
+    async def aclose(self):
+        return None
+
+
+class _Client:
+    async def create(self, manifest=None):
+        del manifest
+        return _Session()
+
+
+class _Result:
+    def __init__(self):
+        self.is_complete = True
+        self.interruptions = []
+        self.run_loop_exception = None
+
+    def cancel(self):
+        self.is_complete = True
+
+    async def stream_events(self):
+        data = _Ev(type="response.output_text.delta", item_id="m1", delta="Hi")
+        yield _Ev(type="raw_response_event", data=data)
+        yield _Ev(type="raw_response_event", data=_Ev(type="response.output_text.done", item_id="m1"))
+
+
+def _users(path: Path) -> None:
+    path.write_text(
+        json.dumps(
+            {
+                "users": [
+                    {"id": "maria", "name": "Maria", "role": "operator", "token_sha256": _hash("op-token")},
+                    {"id": "lee", "name": "Lee", "role": "manager", "token_sha256": _hash("mgr-token")},
+                ]
+            }
+        )
+    )
+
+
+def _login(client: TestClient, token: str) -> None:
+    response = client.post("/api/session", json={"token": token})
+    assert response.status_code == 200, response.text
+    assert response.json()["id"]
+
+
+def main():
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = Path(raw)
+        users = tmp / "users.json"
+        _users(users)
+        old = {
+            key: os.environ.get(key)
+            for key in ("ABR_STATE_DIR", "ABR_USERS", "ABR_ROBOT_POLL", "ABR_EMBED_RUNNER", "OPENAI_API_KEY")
+        }
+        os.environ["ABR_STATE_DIR"] = str(tmp)
+        os.environ["ABR_USERS"] = str(users)
+        os.environ["ABR_ROBOT_POLL"] = "0"
+        os.environ["ABR_EMBED_RUNNER"] = "0"
+        os.environ["OPENAI_API_KEY"] = "test-not-a-secret"
+        abr_runner.init(tmp)
+
+        import agents
+        import abr_orchestrator.sandbox as sandbox_mod
+
+        old_run = agents.Runner.run_streamed
+        old_client = sandbox_mod.client
+        agents.Runner.run_streamed = lambda *args, **kwargs: _Result()
+        sandbox_mod.client = lambda: _Client()
+        try:
+            with TestClient(app) as client:
+                assert client.get("/api/health").json() == {"ok": True}
+                assert client.get("/api/fleet").status_code == 200
+                assert client.get("/api/me").status_code == 200
+                assert client.post("/api/session", json={"token": "nope"}).status_code == 401
+
+                _login(client, "mgr-token")
+                assert client.get("/api/me").json()["role"] == "manager"
+                assert client.post("/api/fleet/abr1/start", json={"reason": "no"}).status_code == 403
+
+                client.cookies.clear()
+                _login(client, "op-token")
+                me = client.get("/api/me").json()
+                assert me == {"id": "maria", "name": "Maria", "role": "operator"}
+                started = client.post("/api/fleet/abr1/start", json={"reason": "bench"})
+                assert started.status_code == 200, started.text
+                run_id = started.json()["run_id"]
+                assert abr_runner.get_run(tmp, run_id)["requested_by"] == "maria (operator)"
+
+                pending = client.post(f"/api/runs/{run_id}/cancel", json={})
+                assert pending.status_code == 200, pending.text
+                approval_id = pending.json()["approval_id"]
+                assert pending.json()["status"] == "pending"
+
+                client.cookies.clear()
+                _login(client, "mgr-token")
+                denied = client.post(f"/api/approvals/{approval_id}", json={"approve": True})
+                assert denied.status_code == 403, denied.text
+
+                client.cookies.clear()
+                _login(client, "op-token")
+                allowed = client.post(f"/api/approvals/{approval_id}", json={"approve": True})
+                assert allowed.status_code == 200, allowed.text
+                assert abr_runner.get_run(tmp, run_id)["status"] == "cancelled"
+
+                fleet = client.get("/api/fleet").json()
+                ips = {row["ip"] for row in fleet}
+                assert len(fleet) == 10
+                assert len(ips) == 10
+                shared = next(row for row in fleet if row["ip"] == "10.14.19.71")
+                assert set(shared["drivers"]) == {"abr7", "abr14"}
+
+                chat = client.post(
+                    "/api/chat",
+                    json={
+                        "id": "conv-1",
+                        "messages": [{"id": "u1", "role": "user", "parts": [{"type": "text", "text": "hello"}]}],
+                    },
+                )
+                assert chat.status_code == 200, chat.text
+                assert chat.headers["x-vercel-ai-ui-message-stream"] == "v1"
+                assert "data: [DONE]" in chat.text
+                assert "Hi" in chat.text
+        finally:
+            agents.Runner.run_streamed = old_run
+            sandbox_mod.client = old_client
+            for key, value in old.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,16 @@
+[Unit]
+Description=ABR deterministic job runner
+After=network-online.target
+
+[Service]
+User=abr
+Environment=ABR_STATE_DIR=/var/lib/abr
+Environment=ABR_REPO=/opt/abr
+ExecStart=/opt/abr/.venv/bin/python -m abr_runner.service
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

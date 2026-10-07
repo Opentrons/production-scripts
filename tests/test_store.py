@@ -1,0 +1,242 @@
+"""python tests/test_store.py"""
+
+import hashlib
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from abr_orchestrator import store
+from abr_orchestrator.auth import (
+    clear_session_cookie,
+    load_users,
+    open_session,
+    session_cookie,
+    user_for_cookie,
+    user_for_token,
+)
+from abr_orchestrator.store import StoreError, fold_chunks
+
+
+class User:
+    def __init__(self, id, role, name=None):
+        self.id = id
+        self.role = role
+        self.name = name or id
+
+
+def _recorded():
+    return [
+        {"type": "start", "messageId": "msg_1"},
+        {"type": "text-start", "id": "t1"},
+        {"type": "text-delta", "id": "t1", "delta": "Hello "},
+        {"type": "text-delta", "id": "t1", "delta": "lab"},
+        {"type": "text-end", "id": "t1"},
+        {"type": "tool-input-available", "toolCallId": "c1", "toolName": "file_ticket", "input": {"run_id": "abc"}},
+        {"type": "tool-approval-request", "toolCallId": "c1", "approvalId": "ap1"},
+        {"type": "finish"},
+    ]
+
+
+def main():
+    folded = fold_chunks(_recorded())
+    assert folded == {
+        "id": "msg_1",
+        "role": "assistant",
+        "parts": [
+            {"type": "text", "text": "Hello lab"},
+            {
+                "type": "tool-file_ticket",
+                "toolCallId": "c1",
+                "state": "approval-requested",
+                "input": {"run_id": "abc"},
+                "approval": {"id": "ap1"},
+            },
+        ],
+    }
+
+    owner = User("ada", "developer", "Ada")
+    other = User("ben", "operator", "Ben")
+    admin = User("sam", "admin", "Sam")
+    manager = User("mia", "manager", "Mia")
+    with tempfile.TemporaryDirectory() as raw:
+        state = Path(raw)
+        store.open_store(state)
+        conv = store.ensure_conversation(state, "conv-1", owner)
+        assert conv["can_write"] is True
+        store.save_user_message(
+            state,
+            conv,
+            {"id": "u1", "role": "user", "parts": [{"type": "text", "text": "x" * 80}]},
+        )
+        again = store.ensure_conversation(state, "conv-1", owner)
+        assert again["title"] == "x" * 60
+        store.save_user_message(
+            state,
+            again,
+            {"id": "u2", "role": "user", "parts": [{"type": "text", "text": "second"}]},
+        )
+        assert store.ensure_conversation(state, "conv-1", owner)["title"] == "x" * 60
+        store.append_turn(state, again, _recorded())
+
+        try:
+            store.messages_for(state, "conv-1", other)
+        except StoreError as exc:
+            assert exc.status == 404
+        else:
+            raise AssertionError("other user read the conversation")
+
+        seen = store.messages_for(state, "conv-1", owner)
+        assert seen[0]["role"] == "user"
+        assert seen[2]["parts"][0]["text"] == "Hello lab"
+        assert [row["id"] for row in store.list_conversations(state, owner)] == ["conv-1"]
+        assert store.list_conversations(state, other) == []
+
+        as_admin = store.ensure_conversation(state, "conv-1", admin)
+        assert as_admin["can_write"] is False
+        assert len(store.list_conversations(state, admin)) == 1
+        try:
+            store.save_user_message(state, as_admin, {"role": "user", "parts": [{"type": "text", "text": "no"}]})
+        except StoreError as exc:
+            assert exc.status == 403
+        else:
+            raise AssertionError("admin wrote someone else's conversation")
+        try:
+            store.rename_conversation(state, "conv-1", admin, "nope")
+        except StoreError as exc:
+            assert exc.status == 403
+        else:
+            raise AssertionError("admin renamed someone else's conversation")
+        store.rename_conversation(state, "conv-1", owner, "Fleet week")
+        assert store.ensure_conversation(state, "conv-1", owner)["title"] == "Fleet week"
+
+        class _State:
+            def to_json(self):
+                return {"marker": 1}
+
+        class _Result:
+            def to_state(self):
+                return _State()
+
+        class _Bad:
+            def to_state(self):
+                raise RuntimeError("nope")
+
+        approval_id = store.save_pending(
+            state, again, owner, _Result(), object(), "c1", "file_ticket", {"run_id": "abc"}
+        )
+        loaded, row = store.load_pending(state, approval_id, owner)
+        assert loaded == {"marker": 1}
+        assert row["tool_name"] == "file_ticket"
+        try:
+            store.load_pending(state, approval_id, manager)
+        except StoreError as exc:
+            assert exc.status == 403
+        else:
+            raise AssertionError("manager decided a ticket")
+        decided = store.decide(state, approval_id, owner, True)
+        assert decided["status"] == "approved"
+        try:
+            store.decide(state, approval_id, owner, True)
+        except StoreError as exc:
+            assert exc.status == 409
+        else:
+            raise AssertionError("decided twice")
+
+        messages = store.messages_for(state, "conv-1", owner)
+        tool = messages[2]["parts"][1]
+        assert tool["approval"]["approved"] is True
+        assert tool["state"] == "approval-responded"
+
+        cancel_id = store.save_pending(state, None, other, None, None, "run-1", "cancel_run", {"run_id": "run-1"})
+        try:
+            store.decide(state, cancel_id, owner, True)
+        except StoreError as exc:
+            assert exc.status == 403
+        else:
+            raise AssertionError("developer cancelled")
+        assert store.decide(state, cancel_id, other, False)["status"] == "denied"
+        inbox = store.pending_for(state, other)
+        assert cancel_id not in inbox["ids"]
+        assert inbox["count"] == len(inbox["ids"]) == len(inbox["items"])
+
+        dead = store.save_pending(state, again, owner, _Bad(), None, "c-dead", "file_ticket", {})
+        fleet = store.save_fleet_cancel(state, other, "run-9")
+        assert store.expire_unrestorable(state) >= 1
+        _state_json, dead_row = store.load_pending(state, dead, owner)
+        assert dead_row["status"] == "expired"
+        _ignored, fleet_row = store.load_pending(state, fleet, other)
+        assert fleet_row["status"] == "pending"
+        assert not fleet_row["state_blob"]
+
+        con = sqlite3.connect(state / "orchestrator.db")
+        audits = con.execute("SELECT action, target FROM audit ORDER BY id").fetchall()
+        con.close()
+        assert ("approve", approval_id) in [(row[0], row[1]) for row in audits]
+        assert ("deny", cancel_id) in [(row[0], row[1]) for row in audits]
+
+        store.delete_conversation(state, "conv-1", admin)
+        try:
+            store.messages_for(state, "conv-1", owner)
+        except StoreError as exc:
+            assert exc.status == 404
+        else:
+            raise AssertionError("deleted conversation still readable")
+
+        token = store.create_session_token(state, owner)
+        found = store.user_for_session(state, token)
+        assert found.id == "ada" and found.role == "developer"
+        con = sqlite3.connect(state / "orchestrator.db")
+        session = con.execute("SELECT token, expires_at FROM sessions").fetchone()
+        con.close()
+        assert session[0] == hashlib.sha256(token.encode()).hexdigest()
+        assert session[0] != token
+        expires = datetime.fromisoformat(session[1])
+        delta = expires - datetime.now(timezone.utc)
+        assert timedelta(hours=7, minutes=50) < delta < timedelta(hours=8, minutes=10)
+        store.drop_session(state, token)
+        assert store.user_for_session(state, token) is None
+
+        session_mod = store.sdk_session(state, "conv-1")
+        assert type(session_mod).__name__ == "SQLiteSession"
+
+        users = state / "users.json"
+        os.environ["ABR_USERS"] = str(users)
+        secret = "lab-token-value"
+        users.write_text(
+            json.dumps(
+                {
+                    "users": [
+                        {
+                            "id": "maria",
+                            "name": "Maria",
+                            "role": "operator",
+                            "token_sha256": hashlib.sha256(secret.encode()).hexdigest(),
+                        }
+                    ]
+                }
+            )
+        )
+        assert user_for_token("nope", users) is None
+        maria = user_for_token(secret, users)
+        assert maria.id == "maria" and not hasattr(maria, "token_sha256")
+        assert load_users(users)[0].name == "Maria"
+        assert "Secure" in session_cookie("abc", secure=True)
+        assert "Secure" not in session_cookie("abc", secure=False)
+        assert "HttpOnly" in session_cookie("abc", secure=False)
+        assert clear_session_cookie(secure=True).startswith("abr_session=")
+        logged, header = open_session(state, secret, secure=True)
+        assert logged.id == "maria"
+        assert "Secure" in header
+        cookie = header.split(";", 1)[0].split("=", 1)[1]
+        assert user_for_cookie(state, f"other=1; abr_session={cookie}").role == "operator"
+
+
+if __name__ == "__main__":
+    main()

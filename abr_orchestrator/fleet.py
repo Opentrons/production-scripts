@@ -1,0 +1,380 @@
+"""Fleet grouping, log tails, stdout markers, and summary files."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from abr_runner.runner import CATALOG, ROBOTS, get_run, list_scripts, query_runs
+
+_DONE = {"succeeded", "failed", "timed_out", "cancelled", "crashed"}
+# ponytail: newest 100 runs per driver. Enough for this lab's long soaks.
+_RUN_LIMIT = 100
+# ponytail: scan the first 8MB. Raise the cap if ticket keys show up later in huge logs.
+_MARKER_CAP = 8 * 1024 * 1024
+_TAIL_CAP = 1_000_000
+_SUMMARY = re.compile(r"summary file:\s+(?:summaries/)?(.+?\.md)")
+_TICKET = re.compile(r"RQA-\d+")
+_LOGS = re.compile(r"Successfully collected .+?'s logs")
+_ASSIGN = re.compile(
+    r"""^(START_PROTOCOL|REVERSE_PROTOCOL)\s*=\s*(['"])(.*?)\2\s*$""",
+    re.M,
+)
+_STAMP = re.compile(r"(\d{4}-\d{2}-\d{2})[ T](\d{2})-(\d{2})-(\d{2})")
+_MARKERS: dict[tuple, dict] = {}
+
+
+def _repo() -> Path:
+    return Path(os.environ.get("ABR_REPO", Path(__file__).resolve().parents[1]))
+
+
+def _ip_of(script: dict) -> str | None:
+    tags = script.get("tags")
+    if isinstance(tags, str):
+        try:
+            tags = json.loads(tags)
+        except json.JSONDecodeError:
+            tags = []
+    for tag in tags or []:
+        if str(tag).startswith("ip:"):
+            return str(tag)[3:]
+    return None
+
+
+def _registry(state_dir: Path) -> sqlite3.Connection | None:
+    path = Path(state_dir) / "registry.db"
+    if not path.is_file():
+        return None
+    uri = "file:" + path.resolve().as_posix() + "?mode=ro"
+    con = sqlite3.connect(uri, uri=True, timeout=5)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def _from_text(text: str) -> dict:
+    summaries, seen_s = [], set()
+    for match in _SUMMARY.finditer(text):
+        name = match.group(1).replace("\\", "/").split("/")[-1].strip()
+        if name and name not in seen_s:
+            seen_s.add(name)
+            summaries.append(name)
+    tickets = list(dict.fromkeys(_TICKET.findall(text)))
+    return {"summaries": summaries, "tickets": tickets, "logs_collected": len(_LOGS.findall(text))}
+
+
+def _scan(path: Path) -> dict:
+    summaries, tickets = [], []
+    seen_s, seen_t, log_at = set(), set(), set()
+    overlap = 1024
+    offset = 0
+    prev = ""
+    with path.open("r", errors="replace") as handle:
+        while offset < _MARKER_CAP:
+            chunk = handle.read(64 * 1024)
+            if not chunk:
+                break
+            text = prev + chunk
+            base = offset - len(prev)
+            for match in _SUMMARY.finditer(text):
+                if base + match.start() < offset:
+                    continue
+                name = match.group(1).replace("\\", "/").split("/")[-1].strip()
+                if name and name not in seen_s:
+                    seen_s.add(name)
+                    summaries.append(name)
+            for match in _TICKET.finditer(text):
+                if base + match.start() < offset:
+                    continue
+                key = match.group(0)
+                if key not in seen_t:
+                    seen_t.add(key)
+                    tickets.append(key)
+            for match in _LOGS.finditer(text):
+                pos = base + match.start()
+                if pos >= offset:
+                    log_at.add(pos)
+            offset += len(chunk)
+            prev = chunk[-overlap:]
+    return {"summaries": summaries, "tickets": tickets, "logs_collected": len(log_at)}
+
+
+def parse_markers(source, run_id: str | None = None) -> dict:
+    path = None
+    if isinstance(source, Path):
+        path = source
+    elif isinstance(source, str) and os.path.isfile(source):
+        path = Path(source)
+    if path is None:
+        return _from_text("" if source is None else str(source))
+    if not path.is_file():
+        return {"summaries": [], "tickets": [], "logs_collected": 0}
+    size = path.stat().st_size
+    key = (run_id or path.parent.name, size)
+    cached = _MARKERS.get(key)
+    if cached is not None:
+        return cached
+    found = _scan(path)
+    if len(_MARKERS) > 256:
+        _MARKERS.clear()
+    _MARKERS[key] = found
+    return found
+
+
+def _tail(path: Path, lines: int) -> str:
+    if not path.is_file():
+        return ""
+    size = path.stat().st_size
+    with path.open("rb") as handle:
+        if size > _TAIL_CAP:
+            handle.seek(size - _TAIL_CAP)
+        data = handle.read(_TAIL_CAP)
+    text = data.decode("utf-8", "replace")
+    if size > _TAIL_CAP:
+        text = text.split("\n", 1)[-1]
+    return "\n".join(text.splitlines()[-lines:])
+
+
+def _newest(runs: list[dict], field: str) -> dict | None:
+    if not runs:
+        return None
+    return max(runs, key=lambda run: run.get(field) or "")
+
+
+def _brief(run: dict, with_finish: bool) -> dict:
+    body = {
+        "run_id": run["run_id"],
+        "script_id": run["script_id"],
+        "status": run["status"],
+        "started_at": run.get("started_at"),
+    }
+    if with_finish:
+        body["finished_at"] = run.get("finished_at")
+        line = (run.get("error_excerpt") or "").splitlines()
+        body["error_excerpt"] = line[0] if line else None
+    return body
+
+
+def _protocol_rows(protocol_runs, ip: str) -> tuple[list, bool]:
+    if not protocol_runs:
+        return [], False
+    row = protocol_runs.get(ip)
+    if row is None:
+        return [], False
+    if isinstance(row, list):
+        return row, False
+    if isinstance(row, dict):
+        return list(row.get("runs") or []), bool(row.get("reachable"))
+    return [], False
+
+
+def robot_of(script_id: str, ip: str | None) -> str | None:
+    """The ROBOTS name a driver belongs to: same name first, then same IP."""
+    if script_id in ROBOTS:
+        return script_id
+    return next((name for name, robot_ip in ROBOTS.items() if robot_ip == ip), None)
+
+
+def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
+    grouped: dict[str, list[str]] = {name: [] for name in ROBOTS}
+    pairs = list(CATALOG)
+    try:
+        pairs += [(script["script_id"], _ip_of(script)) for script in list_scripts(Path(state_dir))]
+    except Exception:
+        pass
+    for script_id, ip in pairs:
+        name = robot_of(script_id, ip)
+        if name and script_id not in grouped[name]:
+            grouped[name].append(script_id)
+    catalog_pos = {script_id: index for index, (script_id, _ip) in enumerate(CATALOG)}
+    start = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
+    robots = []
+    for name, ip in ROBOTS.items():
+        drivers = sorted(grouped[name], key=lambda sid: catalog_pos.get(sid, 999))
+        runs = []
+        for script_id in drivers:
+            try:
+                runs.extend(query_runs(Path(state_dir), script_id=script_id, limit=_RUN_LIMIT)["runs"])
+            except Exception:
+                continue
+        running = [run for run in runs if run["status"] == "running"]
+        queued = [run for run in runs if run["status"] == "queued"]
+        active = _newest(running, "started_at") or _newest(queued, "created_at")
+        finished = _newest([run for run in runs if run["status"] in _DONE], "finished_at")
+        tickets, seen = [], set()
+        for run in runs:
+            created = run.get("created_at") or ""
+            ended = run.get("finished_at") or now
+            if ended < start or created > now:
+                continue
+            run_dir = run.get("run_dir")
+            if not run_dir:
+                continue
+            path = Path(run_dir) / "stdout.log"
+            if not path.is_file():
+                continue
+            for key in parse_markers(path, run_id=run["run_id"])["tickets"]:
+                if key not in seen:
+                    seen.add(key)
+                    tickets.append(key)
+        protocol, reachable = _protocol_rows(protocol_runs, ip)
+        robots.append(
+            {
+                "robot": name,
+                "ip": ip,
+                "drivers": drivers,
+                "reachable": reachable,
+                "active_driver": _brief(active, False) if active else None,
+                "last_finished": _brief(finished, True) if finished else None,
+                "tickets_7d": sorted(tickets),
+                "protocol_runs": protocol,
+            }
+        )
+    return robots
+
+
+def run_logs(state_dir: Path, run_id: str, kind: str, tail: int | None = None) -> dict:
+    if kind not in {"stdout", "stderr"}:
+        raise ValueError(kind)
+    run = get_run(Path(state_dir), run_id)
+    if tail is None:
+        tail = 400 if kind == "stdout" else 200
+    path = Path(run["run_dir"]) / f"{kind}.log" if run.get("run_dir") else Path()
+    body = {"text": _tail(path, tail), "tail": tail}
+    if kind == "stdout":
+        markers = parse_markers(path, run_id=run_id) if path.is_file() else {
+            "summaries": [],
+            "tickets": [],
+            "logs_collected": 0,
+        }
+        body.update(markers)
+    return body
+
+
+def run_events(state_dir: Path, run_id: str) -> list[dict]:
+    get_run(Path(state_dir), run_id)
+    con = _registry(Path(state_dir))
+    if con is None:
+        return []
+    try:
+        rows = con.execute(
+            "SELECT id, ts, type, payload FROM run_events WHERE run_id=? ORDER BY id",
+            (run_id,),
+        ).fetchall()
+    finally:
+        con.close()
+    out: list[dict] = []
+    batch: list = []
+
+    def flush() -> None:
+        if not batch:
+            return
+        last = batch[-1]
+        sample = last["payload"]
+        if sample:
+            try:
+                sample = json.loads(sample)
+            except json.JSONDecodeError:
+                pass
+        out.append(
+            {
+                "type": "heartbeat",
+                "count": len(batch),
+                "first": batch[0]["ts"],
+                "last": last["ts"],
+                "last_sample": sample,
+            }
+        )
+        batch.clear()
+
+    for row in rows:
+        if row["type"] == "heartbeat":
+            batch.append(row)
+            continue
+        flush()
+        payload = row["payload"]
+        if payload:
+            try:
+                payload = json.loads(payload)
+            except json.JSONDecodeError:
+                pass
+        out.append({"id": row["id"], "ts": row["ts"], "type": row["type"], "payload": payload})
+    flush()
+    return out
+
+
+def _protocol_index() -> dict[str, list[str]]:
+    from agent.agent_runner import _safe_protocol_name
+
+    root = _repo() / "protocol_runs"
+    found: dict[str, list[str]] = {}
+    if not root.is_dir():
+        return found
+    for path in sorted(root.glob("*.py")):
+        names = []
+        for _kind, _quote, value in _ASSIGN.findall(path.read_text(errors="replace")):
+            names.append(_safe_protocol_name(value))
+        found[path.stem] = names
+    return found
+
+
+def _when(path: Path) -> str:
+    match = _STAMP.search(path.name)
+    if match:
+        day, hour, minute, second = match.groups()
+        return f"{day}T{hour}:{minute}:{second}"
+    return datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()
+
+
+def _match_script(filename: str, protocols: dict[str, list[str]]) -> str | None:
+    stem = filename[:-3] if filename.endswith(".md") else filename
+    best, best_len = None, -1
+    for script, names in protocols.items():
+        for name in names:
+            if name and (stem == name or stem.startswith(name + " ")) and len(name) > best_len:
+                best, best_len = script, len(name)
+    return best
+
+
+def list_summaries(state_dir: Path, robot: str | None = None, since: str | None = None) -> list[dict]:
+    protocols = _protocol_index()
+    allowed = None
+    if robot:
+        if robot in protocols:
+            allowed = {robot}
+        else:
+            allowed = {script_id for script_id, ip in CATALOG if ip == robot or script_id == robot}
+            try:
+                for script in list_scripts(Path(state_dir)):
+                    if _ip_of(script) == robot:
+                        allowed.add(script["script_id"])
+            except Exception:
+                pass
+    root = _repo() / "sandbox" / "summaries"
+    if not root.is_dir():
+        return []
+    rows = []
+    for path in root.glob("*.md"):
+        when = _when(path)
+        if since and when < since:
+            continue
+        script = _match_script(path.name, protocols)
+        if allowed is not None and script not in allowed:
+            continue
+        rows.append({"name": path.name, "robot": script, "when": when})
+    rows.sort(key=lambda row: (row["when"], row["name"]), reverse=True)
+    return rows
+
+
+def read_summary_file(name: str) -> str:
+    if not name or "/" in name or "\\" in name or ".." in name:
+        raise ValueError("bad summary name")
+    root = (_repo() / "sandbox" / "summaries").resolve()
+    path = (root / name).resolve()
+    if path.parent != root or not path.is_file():
+        raise ValueError("bad summary name")
+    return path.read_text(errors="replace")

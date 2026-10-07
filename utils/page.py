@@ -22,12 +22,36 @@ class _Screen:
         return getattr(self._page, name)
 
 
+def is_dashboard(route: str) -> bool:
+    return str(route).startswith("#/dashboard")
+
+
+async def ensure_dashboard(page):
+    """Every driver starts on #/dashboard. The dashboard agent gets it there."""
+    route = await page.evaluate("() => window.location.hash")
+    if is_dashboard(route):
+        return
+    # The dashboard agent attaches over CDP itself. Drop our connection first.
+    await page._page.context.browser.close()
+    page._page = None
+    try:
+        await agent_runner.dashboard_agent(page.robot_ip)
+    finally:
+        if page._page is None:
+            await page.open()
+    await page.wait_for_function(
+        "() => window.location.hash.startsWith('#/dashboard')",
+        timeout=300_000,
+    )
+
+
 @asynccontextmanager
 async def connect(robot_ip):
     async with async_playwright() as playwright:
         screen = _Screen(playwright, robot_ip)
         await screen.open()
         try:
+            await ensure_dashboard(screen)
             await goto_route(screen, "#/protocols")
             yield screen
         finally:

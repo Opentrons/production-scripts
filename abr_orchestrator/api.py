@@ -1,0 +1,454 @@
+"""ASGI app for the lab UI. One process, one worker, localhost by default.
+
+Chat streams through the Agents SDK. Fleet, runs, and agents keep working
+when the model is not configured.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
+
+import abr_runner
+from abr_orchestrator.auth import User, user_for_token
+from abr_orchestrator.store import StoreError
+from abr_orchestrator.model import configure_model, load_config, load_web_config
+from abr_runner.runner import _load_env, _repo, _state
+
+_START_ROLES = ("developer", "operator", "admin")
+_CANCEL_ROLES = ("operator", "admin")
+
+
+def _user_label(user: User) -> str:
+    return f"{user.id} ({user.role})"
+
+
+def _static_dir() -> Path:
+    configured = Path(load_web_config().static_dir)
+    if not configured.is_absolute():
+        configured = _repo() / configured
+    return configured
+
+
+def _local_user() -> User:
+    import getpass
+
+    role = os.environ.get("ABR_ROLE", "operator")
+    if role not in ("manager", "developer", "operator", "admin"):
+        role = "operator"
+    name = getpass.getuser()
+    return User(id=name, name=name, role=role)
+
+
+async def current_user(request: Request) -> User:
+    token = request.cookies.get("abr_session")
+    if token:
+        from abr_orchestrator import store
+
+        found = store.user_for_session(_state(), token)
+        if found is not None:
+            return found
+    return _local_user()
+
+
+def _require(user: User, roles: tuple[str, ...]) -> None:
+    if user.role not in roles:
+        raise HTTPException(403, user.role)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    from abr_orchestrator import agents_catalog, robots_api, store
+    from abr_orchestrator.agent import orchestrator
+
+    _load_env()
+    state = _state()
+    abr_runner.init(state)
+    store.open_store(state)
+    store.expire_unrestorable(state)
+    for path in (state / "scratch", state / "runs", _repo() / "sandbox" / "logs"):
+        path.mkdir(parents=True, exist_ok=True)
+    app.state.model_error = None
+    try:
+        app.state.config = load_config()
+        configure_model(app.state.config)
+    except Exception as exc:
+        app.state.config = None
+        app.state.model_error = str(exc).splitlines()[0][:200]
+    app.state.runs = {}
+    cache = robots_api.RobotCache()
+    app.state.robots = cache
+    if os.environ.get("ABR_ROBOT_POLL", "1") != "0":
+        await cache.start()
+    # ponytail: the fleet button only enqueues. This thread is what runs main.py.
+    # ABR_EMBED_RUNNER=0 when abr-runner.service is up — shutdown here kills drivers.
+    runner_stop = None
+    runner = None
+    if os.environ.get("ABR_EMBED_RUNNER", "1") != "0":
+        import threading
+
+        runner_stop = threading.Event()
+        runner = threading.Thread(
+            target=abr_runner.serve,
+            args=(state, runner_stop),
+            name="abr-runner",
+            daemon=True,
+        )
+        runner.start()
+    # Touch the builder once so a missing import fails at startup, not mid-chat.
+    del orchestrator, agents_catalog
+    try:
+        yield
+    finally:
+        if runner_stop is not None:
+            runner_stop.set()
+            runner.join(timeout=20)
+        for run in list(app.state.runs.values()):
+            cancel = getattr(run, "cancel", None)
+            if cancel:
+                cancel()
+        await cache.stop()
+
+
+app = FastAPI(lifespan=_lifespan)
+
+
+@app.exception_handler(StoreError)
+async def _store_error(_request: Request, exc: StoreError):
+    return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.post("/api/session")
+async def login(request: Request):
+    from abr_orchestrator import store
+
+    body = await request.json()
+    user = user_for_token(body.get("token") or "")
+    if user is None:
+        raise HTTPException(401, "unknown token")
+    token = store.create_session_token(_state(), user)
+    response = Response(content=json.dumps({"id": user.id, "name": user.name, "role": user.role}), media_type="application/json")
+    response.set_cookie(
+        "abr_session",
+        token,
+        httponly=True,
+        samesite="strict",
+        secure=request.url.scheme == "https",
+        max_age=8 * 3600,
+        path="/",
+    )
+    return response
+
+
+@app.delete("/api/session")
+async def logout(request: Request):
+    from abr_orchestrator import store
+
+    token = request.cookies.get("abr_session")
+    if token:
+        store.drop_session(_state(), token)
+    response = Response(status_code=204)
+    response.delete_cookie("abr_session", path="/")
+    return response
+
+
+@app.get("/api/me")
+def me(user: User = Depends(current_user)):
+    return {"id": user.id, "name": user.name, "role": user.role}
+
+
+@app.post("/api/chat")
+async def chat(request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store, stream
+
+    body = await request.json()
+    conv = store.ensure_conversation(_state(), body["id"], user)
+    messages = body.get("messages") or []
+    if not messages:
+        raise HTTPException(400, "messages required")
+    last = messages[-1]
+    approval = stream.approval_response_in(last) or _approval_field(body)
+    if approval is None and app.state.model_error:
+        raise HTTPException(503, "model is not configured")
+    title_from = None
+    if approval:
+        run_input = ("approval", approval)
+    else:
+        first = not conv.get("title")
+        store.save_user_message(_state(), conv, last)
+        run_input = stream.text_of(last)
+        if first and run_input.strip():
+            title_from = run_input
+    return StreamingResponse(
+        stream.stream_turn_safe(conv, user, run_input, request, title_from=title_from),
+        media_type="text/event-stream",
+        headers={
+            "x-vercel-ai-ui-message-stream": "v1",
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+def _approval_field(body: dict):
+    raw = body.get("approval")
+    if isinstance(raw, dict) and raw.get("approvalId") is not None and "approved" in raw:
+        return {"approvalId": raw["approvalId"], "approved": bool(raw["approved"])}
+    return None
+
+
+@app.get("/api/conversations")
+def conversations(user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    return store.list_conversations(_state(), user)
+
+
+@app.get("/api/conversations/{conv_id}")
+def conversation(conv_id: str, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    return store.messages_for(_state(), conv_id, user)
+
+
+@app.patch("/api/conversations/{conv_id}")
+async def rename(conv_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    body = await request.json()
+    store.rename_conversation(_state(), conv_id, user, body.get("title") or "")
+    return {"ok": True}
+
+
+@app.delete("/api/conversations/{conv_id}")
+def remove_conversation(conv_id: str, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    store.delete_conversation(_state(), conv_id, user)
+    return Response(status_code=204)
+
+
+@app.get("/api/approvals")
+def approvals(status: str = "pending", user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    if status != "pending":
+        return store.pending_for(_state(), user, status=status)
+    return store.pending_for(_state(), user)
+
+
+@app.post("/api/approvals/{approval_id}")
+async def decide_approval(approval_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    body = await request.json()
+    approved = bool(body.get("approve"))
+    row = store.decide(_state(), approval_id, user, approved)
+    if approved and row.get("tool_name") == "cancel_run" and not row.get("state_blob"):
+        target = row.get("tool_call_id") or row.get("input", {}).get("run_id")
+        if target:
+            abr_runner.request_cancel(_state(), target, requested_by=_user_label(user))
+            store.audit(_state(), user, "cancel_request", target, "approved")
+    return {"ok": True, "status": row.get("status")}
+
+
+@app.get("/api/fleet")
+def fleet(user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    protocol = app.state.robots.snapshot() if getattr(app.state, "robots", None) else {}
+    return fleet_mod.snapshot(_state(), protocol)
+
+
+@app.get("/api/fleet/{robot}/live")
+async def robot_live(robot: str, user: User = Depends(current_user)):
+    del user
+    import httpx2 as httpx
+
+    from abr_runner.runner import ROBOTS
+
+    ip = ROBOTS.get(robot)
+    if not ip:
+        raise HTTPException(404, "unknown robot")
+    async with httpx.AsyncClient() as client:
+        return await app.state.robots.live(ip, client)
+
+
+@app.post("/api/fleet/{script_id}/start")
+async def start_driver(script_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    _require(user, _START_ROLES)
+    body = {}
+    if request.headers.get("content-length") not in (None, "0"):
+        body = await request.json()
+    run_id = abr_runner.enqueue(
+        _state(),
+        script_id,
+        body.get("params") or {},
+        requested_by=_user_label(user),
+        reason=body.get("reason") or "",
+    )
+    store.audit(_state(), user, "start_run", script_id, run_id)
+    return {"run_id": run_id}
+
+
+@app.get("/api/runs")
+def runs(
+    script_id: str | None = None,
+    status: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    cursor: str | None = None,
+    limit: int = 20,
+    user: User = Depends(current_user),
+):
+    del user
+    return abr_runner.query_runs(_state(), script_id, status, since, until, limit, cursor)
+
+
+@app.get("/api/runs/{run_id}")
+def one_run(run_id: str, user: User = Depends(current_user)):
+    del user
+    try:
+        run = abr_runner.get_run(_state(), run_id)
+    except ValueError:
+        raise HTTPException(404, "not found") from None
+    run["metrics"] = abr_runner.get_metrics(_state(), [run_id]).get(run_id, {})
+    return run
+
+
+@app.get("/api/runs/{run_id}/events")
+def run_events(run_id: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    try:
+        return fleet_mod.run_events(_state(), run_id)
+    except ValueError:
+        raise HTTPException(404, "not found") from None
+
+
+@app.get("/api/runs/{run_id}/stdout")
+def run_stdout(run_id: str, tail: int = 400, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    try:
+        return fleet_mod.run_logs(_state(), run_id, "stdout", tail)
+    except ValueError:
+        raise HTTPException(404, "not found") from None
+
+
+@app.get("/api/runs/{run_id}/stderr")
+def run_stderr(run_id: str, tail: int = 200, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    try:
+        return fleet_mod.run_logs(_state(), run_id, "stderr", tail)
+    except ValueError:
+        raise HTTPException(404, "not found") from None
+
+
+@app.post("/api/runs/{run_id}/cancel")
+async def cancel_run(run_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    _require(user, _CANCEL_ROLES)
+    body = {}
+    if request.headers.get("content-length") not in (None, "0"):
+        body = await request.json()
+    try:
+        abr_runner.get_run(_state(), run_id)
+    except ValueError:
+        raise HTTPException(404, "not found") from None
+    if body.get("confirm") is True:
+        abr_runner.request_cancel(_state(), run_id, requested_by=_user_label(user))
+        store.audit(_state(), user, "cancel_request", run_id, "auto")
+        store.record_auto_approval(_state(), user, run_id)
+        return {"status": "cancel_requested", "run_id": run_id}
+    approval_id = store.save_fleet_cancel(_state(), user, run_id)
+    return {"approval_id": approval_id, "status": "pending"}
+
+
+@app.get("/api/summaries")
+def summaries(robot: str | None = None, since: str | None = None, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    return fleet_mod.list_summaries(_state(), robot, since)
+
+
+@app.get("/api/summaries/{name}")
+def summary_file(name: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    try:
+        text = fleet_mod.read_summary_file(name)
+    except ValueError:
+        raise HTTPException(404, "not found") from None
+    return PlainTextResponse(text)
+
+
+@app.get("/api/agents")
+def agents(user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import agents_catalog
+
+    return agents_catalog.catalog(_state())
+
+
+@app.get("/api/agents/{name}/invocations")
+def agent_invocations(
+    name: str,
+    since: str | None = None,
+    cursor: str | None = None,
+    user: User = Depends(current_user),
+):
+    del user
+    from abr_orchestrator import agents_catalog
+
+    return agents_catalog.invocations(_state(), name, since, cursor)
+
+
+@app.get("/api/live")
+async def live(request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import live as live_mod
+
+    async def disconnected() -> bool:
+        return await request.is_disconnected()
+
+    return StreamingResponse(
+        live_mod.live_frames(_state(), user, disconnected),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.get("/{path:path}")
+def frontend(path: str):
+    root = _static_dir()
+    if not root.is_dir():
+        raise HTTPException(404, "frontend is not built")
+    target = (root / path).resolve() if path else root / "index.html"
+    if not str(target).startswith(str(root.resolve())):
+        raise HTTPException(404, "not found")
+    if target.is_file():
+        return FileResponse(target)
+    index = root / "index.html"
+    if index.is_file():
+        return FileResponse(index)
+    raise HTTPException(404, "not found")
