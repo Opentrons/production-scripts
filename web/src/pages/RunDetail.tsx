@@ -9,6 +9,7 @@ import { Banner, InfoScreen, ListItem, SecondaryButton, StyledText, Tabs, Tag } 
 import { DriverBadge } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
 import { api } from "../lib/api";
+import { newId } from "../lib/id";
 import { driverWord } from "../lib/status";
 import { localTime } from "../lib/time";
 import { robotName } from "../lib/robot";
@@ -44,7 +45,7 @@ export function RunDetailPage() {
   const askAbout = () =>
     void navigate({
       to: "/chat/$conversationId",
-      params: { conversationId: crypto.randomUUID() },
+      params: { conversationId: newId() },
       search: { draft: `What happened in run ${row.run_id}?` },
     });
 

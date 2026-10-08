@@ -14,6 +14,7 @@ import { driverTone, robotStatus } from "../lib/status";
 import { localTime } from "../lib/time";
 import type { Robot } from "../lib/types";
 import { useSession } from "../session";
+import { newId } from "../lib/id";
 import { robotName } from "../lib/robot";
 
 function counts(robots: Robot[]) {
@@ -179,7 +180,7 @@ function RobotDrawer({ robot }: { robot: Robot }) {
           onClick={() =>
             void navigate({
               to: "/chat/$conversationId",
-              params: { conversationId: crypto.randomUUID() },
+              params: { conversationId: newId() },
               search: { draft: `How is ${robotName(robot.robot)} doing?` },
             })
           }

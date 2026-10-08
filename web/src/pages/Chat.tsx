@@ -15,6 +15,7 @@ import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { WorkGroup } from "../components/WorkGroup";
 import { api } from "../lib/api";
+import { newId } from "../lib/id";
 import type { Role, UiPart } from "../lib/types";
 import { useSession } from "../session";
 
@@ -352,7 +353,7 @@ function Starter() {
     const next = value.trim();
     if (!next || asked) return;
     setAsked(true);
-    void navigate({ to: "/chat/$conversationId", params: { conversationId: crypto.randomUUID() }, search: { draft: next } });
+    void navigate({ to: "/chat/$conversationId", params: { conversationId: newId() }, search: { draft: next } });
   }
 
   return (
