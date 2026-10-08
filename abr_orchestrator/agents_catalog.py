@@ -46,7 +46,7 @@ _STATIC = (
     {
         "name": "dashboard",
         "display": "Dashboard agent",
-        "purpose": "Taps a finished-run screen until it is the dashboard",
+        "purpose": "Taps the display until it is the dashboard; respawned until it gets there",
         "availability": "enabled",
         "reason": None,
         "trigger": "after a protocol run, until the screen is the dashboard",

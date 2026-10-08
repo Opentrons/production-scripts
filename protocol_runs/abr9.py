@@ -23,10 +23,10 @@ async def run():
         while True:
             for launch in (start, reverse):
                 await launch.run()
-                if await wait_for_run_outcome(page, timeout=600_000) == "error":
-                    await agent_runner.jira_agent(ROBOT_IP)
-                    raise RuntimeError("run ended on Error screen")
-                agent_runner.start_summary_agent(ROBOT_IP, launch.protocol_name)
+                if await wait_for_run_outcome(page) == "error":
+                    await agent_runner.file_jira(ROBOT_IP)
+                else:
+                    agent_runner.start_summary_agent(ROBOT_IP, launch.protocol_name)
                 await reset(page)
 
 

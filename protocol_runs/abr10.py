@@ -17,10 +17,7 @@ async def run():
             for launch in (start, reverse):
                 await launch.run()
                 if await wait_for_run_outcome(page) == "error":
-                    await agent_runner.jira_agent(ROBOT_IP)
-                    answer = input("Run ended on Error screen. Continue [y/n]? ")
-                    if answer.strip().lower() not in ("y", "yes"):
-                        raise SystemExit("terminated by user after error")
+                    await agent_runner.file_jira(ROBOT_IP)
                 else:
                     agent_runner.start_summary_agent(ROBOT_IP, launch.protocol_name)
                 await reset(page)

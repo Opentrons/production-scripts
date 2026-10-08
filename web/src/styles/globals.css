@@ -141,6 +141,16 @@ body {
   outline-offset: 2px;
 }
 
+/* The prompt box draws its own border. A focus outline on the textarea
+   paints a blue line through the field, and --ring turns the box blue. */
+[data-slot="input-group"]:has(textarea:focus-visible) {
+  border-color: var(--input);
+  box-shadow: none;
+}
+[data-slot="input-group"] textarea:focus-visible {
+  outline: none;
+}
+
 .float {
   box-shadow: 0 8px 24px -12px color-mix(in oklch, var(--foreground) 25%, transparent);
 }

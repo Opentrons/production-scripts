@@ -322,6 +322,15 @@ async def jira_agent(robot_ip: str, *, trigger: str | None = None) -> str:
                     rec["output_ref"] = found.group(0)
             return result
 
+async def file_jira(robot_ip: str) -> None:
+    """Run the Jira agent from a driver. A failure is logged so the driver still resets the robot."""
+    try:
+        await jira_agent(robot_ip)
+    except Exception:
+        print("jira agent failed; protocol loop continues", flush=True)
+        traceback.print_exc()
+
+
 def _on_dashboard(robot_ip: str) -> bool:
     try:
         targets = requests.get(f"http://{robot_ip}:9223/json/list", timeout=1).json()
@@ -362,8 +371,9 @@ async def _attach_odd(session, cdp_url: str) -> None:
 
 async def dashboard_agent(robot_ip: str, *, trigger: str | None = None):
     """
-    Tap a finished-run screen until it is #/dashboard, then this run is cancelled.
-    Caller must not be attached to the ODD.
+    Tap the display until it is #/dashboard, then this run is cancelled.
+    Caller must not be attached to the ODD. ``utils.page.ensure_dashboard`` spawns
+    another one if this run ends anywhere else.
     """
     async with recorded("dashboard", robot_ip, trigger=trigger) as rec:
         return await _dashboard_agent(robot_ip, rec)

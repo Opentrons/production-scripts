@@ -593,9 +593,12 @@ def build_dashboard_system_prompt() -> str:
     """
     return (
         """
-            You are on a finished-run screen. Tap until the display is
-            the dashboard. You are stopped as soon as the route is
-            `#/dashboard`.
+            The display is not on the dashboard. It is usually a
+            finished-run screen (completion splash or run summary), and
+            sometimes error recovery after a failed run. Tap until the
+            display is the dashboard. You are stopped as soon as the route
+            is `#/dashboard`. If you stop earlier, another agent is started
+            on the same screen.
 
             ## Skills entry layer (mandatory)
             Skills are mounted under `.agents/`. Before opening any other
@@ -620,10 +623,16 @@ def build_dashboard_system_prompt() -> str:
                without tapping.
             4. Otherwise tap whatever is on screen until it does. A
                completion splash may be the whole screen; tap it. If
-               "Return to dashboard" is visible, tap that. Keep tapping
-               until `location.hash` starts with `#/dashboard`.
-            5. Stop immediately. Do not open Protocols, start or resume a
-               run, tap Run again, file a ticket, or read logs.
+               "Return to dashboard" is visible, tap that. If the screen is
+               error recovery, tap "Cancel run" and confirm the cancel, then
+               tap "Return to dashboard" on the summary. Keep tapping until
+               `location.hash` starts with `#/dashboard`.
+            5. After tapping "Return to dashboard" the route can take several
+               seconds to change. Run `sleep 5`, then re-read the hash before
+               tapping again.
+            6. Do not give a final answer while the hash is not
+               `#/dashboard`. Never tap "Run again", open Protocols, start or
+               resume a run, file a ticket, or read logs.
             """
     )
 
@@ -632,7 +641,7 @@ def build_dashboard_prompt() -> str:
     """
     Build the user prompt for the dashboard agent.
     """
-    return "The run is finished. Tap until location.hash starts with #/dashboard, then stop."
+    return "Tap until location.hash starts with #/dashboard. Do not stop before that."
 
 
 def build_general_prompt(prompt: str | None = None) -> str:

@@ -1,4 +1,6 @@
+import asyncio
 import re
+import traceback
 from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright
@@ -22,37 +24,82 @@ class _Screen:
         return getattr(self._page, name)
 
 
+RETRY_S = 5
+# After "Return to dashboard" the app only navigates once the run dismiss settles.
+SETTLE_MS = 30_000
+# A second "Return to dashboard" tap navigates again when its dismiss settles, which
+# clobbers any route set in the meantime. The dashboard must hold this long first.
+STABLE_S = 5
+
+
 def is_dashboard(route: str) -> bool:
     return str(route).startswith("#/dashboard")
 
 
-async def ensure_dashboard(page):
-    """Every driver starts on #/dashboard. The dashboard agent gets it there."""
-    route = await page.evaluate("() => window.location.hash")
-    if is_dashboard(route):
+async def _disconnect(page):
+    if page._page is None:
         return
-    # The dashboard agent attaches over CDP itself. Drop our connection first.
-    await page._page.context.browser.close()
-    page._page = None
     try:
-        await agent_runner.dashboard_agent(page.robot_ip)
-    finally:
-        if page._page is None:
+        await page._page.context.browser.close()
+    except Exception:
+        traceback.print_exc()
+    page._page = None
+
+
+async def _route(page) -> str:
+    """The current hash. Reconnects until the robot answers."""
+    while True:
+        try:
+            if page._page is None:
+                await page.open()
+            return await page.evaluate("() => window.location.hash")
+        except Exception:
+            print(f"cannot read the route on {page.robot_ip}; retrying", flush=True)
+            traceback.print_exc()
+            await _disconnect(page)
+            await asyncio.sleep(RETRY_S)
+
+
+async def ensure_dashboard(page):
+    """Every driver starts on #/dashboard. Dashboard agents are spawned until it is there.
+
+    Each agent is cancelled as soon as the route is #/dashboard. An agent that ends
+    any other way (final answer, max turns, error) is replaced by a new one.
+    """
+    attempt = 0
+    while True:
+        route = await _route(page)
+        if is_dashboard(route):
+            await asyncio.sleep(STABLE_S)
+            route = await _route(page)
+            if is_dashboard(route):
+                return
+        attempt += 1
+        print(f"{page.robot_ip} is on {route}; dashboard agent attempt {attempt}", flush=True)
+        # The dashboard agent attaches over CDP itself. Drop our connection first.
+        await _disconnect(page)
+        try:
+            await agent_runner.dashboard_agent(page.robot_ip)
+        except Exception:
+            print("dashboard agent failed; spawning another", flush=True)
+            traceback.print_exc()
+            await asyncio.sleep(RETRY_S)
+        try:
             await page.open()
-    await page.wait_for_function(
-        "() => window.location.hash.startsWith('#/dashboard')",
-        timeout=300_000,
-    )
+            await page.wait_for_function(
+                "() => window.location.hash.startsWith('#/dashboard')",
+                timeout=SETTLE_MS,
+            )
+        except Exception:
+            await _disconnect(page)
 
 
 @asynccontextmanager
 async def connect(robot_ip):
     async with async_playwright() as playwright:
         screen = _Screen(playwright, robot_ip)
-        await screen.open()
         try:
-            await ensure_dashboard(screen)
-            await goto_route(screen, "#/protocols")
+            await reset(screen)
             yield screen
         finally:
             if screen._page is not None:
@@ -102,11 +149,17 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 
 
 async def reset(page):
-    # Finished-run screens (splash or summary) go to the dashboard agent.
-    # It is cancelled as soon as the hash is #/dashboard.
-    await ensure_dashboard(page)
-    await goto_route(page, "#/protocols")
-    # The list renders an empty state until useAllProtocolsQuery resolves.
-    await page.get_by_text("Date Added", exact=True).wait_for(
-        state="visible", timeout=300_000
-    )
+    """Get to #/dashboard (spawning dashboard agents as needed), then open the protocol list."""
+    while True:
+        await ensure_dashboard(page)
+        try:
+            await goto_route(page, "#/protocols")
+            # The list renders an empty state until useAllProtocolsQuery resolves.
+            await page.get_by_text("Date Added", exact=True).wait_for(
+                state="visible", timeout=60_000
+            )
+            if str(await page.evaluate("() => window.location.hash")).startswith("#/protocols"):
+                return
+        except Exception:
+            traceback.print_exc()
+        print(f"{page.robot_ip} left #/protocols; returning to the dashboard", flush=True)
