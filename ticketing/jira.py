@@ -36,17 +36,25 @@ def create_jira_issue(summary: str, description: str) -> str:
     return f"{key} {JIRA}/browse/{key}"
 
 
-@function_tool
-def attach_jira_file(issue_key: str, path: str) -> str:
-    """Attach a sandbox file to a Jira issue. Path is relative to the sandbox root."""
-    file_path = Path(path)
-    if not file_path.is_absolute():
-        file_path = SANDBOX / path
-    with open(file_path, "rb") as f:
-        r = requests.post(
-            f"{JIRA}/rest/api/3/issue/{issue_key}/attachments",
-            auth=_auth(),
-            headers={"X-Atlassian-Token": "no-check"},
-            files={"file": (file_path.name, f)},
-        )
-    return "ok" if r.ok else f"{r.status_code} {r.text}"
+def attach_jira_file_in(root: Path):
+    """attach_jira_file bound to one agent's sandbox root, so parallel agents attach their own files."""
+
+    @function_tool
+    def attach_jira_file(issue_key: str, path: str) -> str:
+        """Attach a sandbox file to a Jira issue. Path is relative to the sandbox root."""
+        file_path = Path(path)
+        if not file_path.is_absolute():
+            file_path = root / path
+        with open(file_path, "rb") as f:
+            r = requests.post(
+                f"{JIRA}/rest/api/3/issue/{issue_key}/attachments",
+                auth=_auth(),
+                headers={"X-Atlassian-Token": "no-check"},
+                files={"file": (file_path.name, f)},
+            )
+        return "ok" if r.ok else f"{r.status_code} {r.text}"
+
+    return attach_jira_file
+
+
+attach_jira_file = attach_jira_file_in(SANDBOX)

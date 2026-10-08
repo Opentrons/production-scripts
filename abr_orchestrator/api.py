@@ -172,7 +172,7 @@ async def chat(request: Request, user: User = Depends(current_user)):
     from abr_orchestrator import store, stream
 
     body = await request.json()
-    conv = store.ensure_conversation(_state(), body["id"], user)
+    conv = store.ensure_conversation(_state(), body["id"])
     messages = body.get("messages") or []
     if not messages:
         raise HTTPException(400, "messages required")
@@ -209,32 +209,36 @@ def _approval_field(body: dict):
 
 @app.get("/api/conversations")
 def conversations(user: User = Depends(current_user)):
+    del user
     from abr_orchestrator import store
 
-    return store.list_conversations(_state(), user)
+    return store.list_conversations(_state())
 
 
 @app.get("/api/conversations/{conv_id}")
 def conversation(conv_id: str, user: User = Depends(current_user)):
+    del user
     from abr_orchestrator import store
 
-    return store.messages_for(_state(), conv_id, user)
+    return store.messages_for(_state(), conv_id)
 
 
 @app.patch("/api/conversations/{conv_id}")
 async def rename(conv_id: str, request: Request, user: User = Depends(current_user)):
+    del user
     from abr_orchestrator import store
 
     body = await request.json()
-    store.rename_conversation(_state(), conv_id, user, body.get("title") or "")
+    store.rename_conversation(_state(), conv_id, body.get("title") or "")
     return {"ok": True}
 
 
 @app.delete("/api/conversations/{conv_id}")
 def remove_conversation(conv_id: str, user: User = Depends(current_user)):
+    del user
     from abr_orchestrator import store
 
-    store.delete_conversation(_state(), conv_id, user)
+    store.delete_conversation(_state(), conv_id)
     return Response(status_code=204)
 
 

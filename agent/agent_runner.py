@@ -13,10 +13,11 @@ from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 from openai.types.responses import ResponseTextDeltaEvent
 import requests, shutil, json
 
-from agent import agent_setup, build_prompts
+from agent import agent_model, agent_setup, build_prompts
 from agent.activity import note_detail, recorded
 from agent.artifact_lock import artifacts_locked
-from database import db_setup, database
+from agent.workspace import workspace
+from database import database
 from logs import log
 from logs.token_count import calculate_cost
 from logs.artifact_cache import ensure_artifacts
@@ -27,7 +28,6 @@ HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 MODEL = "openai.gpt-5.6-terra"
-AGENT_MODEL = "openai.gpt-5.6-luna"
 ERROR_AGENT_MAX_TURNS = 50
 SUMMARY_AGENT_MAX_TURNS = 100
 DASHBOARD_AGENT_MAX_TURNS = 30
@@ -109,8 +109,8 @@ def reserve_summary_path(
         return path
 
 
-def _summary_identity(protocol_name: str | None) -> tuple[str, datetime]:
-    run_log_path = LOGS_DIR / "latest" / "run_log.json"
+def _summary_identity(protocol_name: str | None, root: Path = HOST_REPO_DIR) -> tuple[str, datetime]:
+    run_log_path = root / "logs" / "latest" / "run_log.json"
     run_log: dict = {}
     if run_log_path.exists():
         try:
@@ -127,6 +127,19 @@ def _note(rec, line: str) -> None:
         note_detail(rec.get("id"), line)
 
 
+async def _open_session(root: Path):
+    session = await UnixLocalSandboxClient().create(manifest=agent_setup.sandbox_manifest(root))
+    await session.start()
+    return session
+
+
+async def _close_session(session) -> None:
+    try:
+        await session.aclose()
+    except Exception:
+        traceback.print_exc()
+
+
 async def summary_agent(
     robot_ip: str, protocol_name: str | None = None, *, trigger: str | None = None
 ) -> str:
@@ -135,13 +148,16 @@ async def summary_agent(
 
     Writes one new markdown file under sandbox/summaries named with the
     protocol, date, and time. An existing file is never reused.
+
+    Runs in its own workspace, so any number of these can run at once.
     """
     async with recorded("summary", robot_ip, trigger=trigger) as rec:
-        async with artifacts_locked():
-            await ensure_artifacts(robot_ip, need_image=True)
-            name, when = _summary_identity(protocol_name)
+        async with workspace(robot_ip, need_image=True) as root:
+            name, when = _summary_identity(protocol_name, root)
             summary_path = reserve_summary_path(name, when)
-            output_path = summary_path.relative_to(HOST_REPO_DIR).as_posix()
+            # The agent writes inside its workspace; the file is copied to summary_path afterwards.
+            output_path = f"summaries/{summary_path.name}"
+            (root / "summaries").mkdir()
             print(f"summary file: {output_path}", flush=True)
 
             prompt = build_prompts.build_summary_prompt(output_path)
@@ -150,28 +166,31 @@ async def summary_agent(
             if rec is not None:
                 rec["chat_id"] = chat_id
 
-            client = UnixLocalSandboxClient()
-            session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
-            await session.start()
-
-            result = Runner.run_streamed(
-                agent_setup.build_summary_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
-                prompt,
-                run_config=RunConfig(
-                    sandbox=SandboxRunConfig(session=session),
-                    workflow_name="Summary analysis",
-                ),
-                max_turns=SUMMARY_AGENT_MAX_TURNS,
-            )
-            async for event in result.stream_events():
-                if event.type == "raw_response_event" and isinstance(
-                    event.data, ResponseTextDeltaEvent
-                ):
-                    print(event.data.delta, end="", flush=True)
-                    _note(rec, event.data.delta)
-            print(flush=True)
+            session = await _open_session(root)
+            try:
+                result = Runner.run_streamed(
+                    agent_setup.build_summary_agent(agent_model.get(), root, HOST_SKILLS_DIR),
+                    prompt,
+                    run_config=RunConfig(
+                        sandbox=SandboxRunConfig(session=session),
+                        workflow_name="Summary analysis",
+                    ),
+                    max_turns=SUMMARY_AGENT_MAX_TURNS,
+                )
+                async for event in result.stream_events():
+                    if event.type == "raw_response_event" and isinstance(
+                        event.data, ResponseTextDeltaEvent
+                    ):
+                        print(event.data.delta, end="", flush=True)
+                        _note(rec, event.data.delta)
+                print(flush=True)
+            finally:
+                await _close_session(session)
+                written = root / output_path
+                if written.is_file() and written.read_text().strip():
+                    shutil.copyfile(written, summary_path)
             if rec is not None:
-                rec["output_ref"] = output_path
+                rec["output_ref"] = summary_path.relative_to(HOST_REPO_DIR).as_posix()
             result.summary_path = summary_path
             return result
 
@@ -221,7 +240,7 @@ async def _error_agent(robot_ip: str, chat_id: str | None, CDP_URL: str, rec) ->
     await _attach_odd(session, CDP_URL)
 
     result = Runner.run_streamed(
-        agent_setup.build_error_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
+        agent_setup.build_error_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR),
         input_messages,
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
@@ -265,38 +284,38 @@ async def _error_agent(robot_ip: str, chat_id: str | None, CDP_URL: str, rec) ->
 async def jira_agent(robot_ip: str, *, trigger: str | None = None) -> str:
     """
     Run the Jira agent.
+
+    Runs in its own workspace, so it can run beside other agents.
     """
     async with recorded("jira", robot_ip, trigger=trigger) as rec:
-        async with artifacts_locked():
-            await ensure_artifacts(robot_ip, need_image=False)
-
+        async with workspace(robot_ip, need_image=False) as root:
             prompt = build_prompts.build_jira_prompt()
             chat_id = database.create_chat(title="Jira ticket")
             database.add_message(chat_id, "user", prompt)
             if rec is not None:
                 rec["chat_id"] = chat_id
 
-            client = UnixLocalSandboxClient()
-            session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
-            await session.start()
-
-            result = Runner.run_streamed(
-                agent_setup.build_jira_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
-                prompt,
-                run_config=RunConfig(
-                    sandbox=SandboxRunConfig(session=session),
-                    workflow_name="Jira ticket",
-                ),
-            )
-            parts: list[str] = []
-            async for event in result.stream_events():
-                if event.type == "raw_response_event" and isinstance(
-                    event.data, ResponseTextDeltaEvent
-                ):
-                    print(event.data.delta, end="", flush=True)
-                    parts.append(event.data.delta)
-                    _note(rec, event.data.delta)
-            print(flush=True)
+            session = await _open_session(root)
+            try:
+                result = Runner.run_streamed(
+                    agent_setup.build_jira_agent(agent_model.get(), root, HOST_SKILLS_DIR),
+                    prompt,
+                    run_config=RunConfig(
+                        sandbox=SandboxRunConfig(session=session),
+                        workflow_name="Jira ticket",
+                    ),
+                )
+                parts: list[str] = []
+                async for event in result.stream_events():
+                    if event.type == "raw_response_event" and isinstance(
+                        event.data, ResponseTextDeltaEvent
+                    ):
+                        print(event.data.delta, end="", flush=True)
+                        parts.append(event.data.delta)
+                        _note(rec, event.data.delta)
+                print(flush=True)
+            finally:
+                await _close_session(session)
             if rec is not None:
                 found = re.search(r"RQA-\d+", "".join(parts))
                 if found:
@@ -363,7 +382,7 @@ async def _dashboard_agent(robot_ip: str, rec):
     watch = None
     try:
         result = Runner.run_streamed(
-            agent_setup.build_dashboard_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
+            agent_setup.build_dashboard_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR),
             prompt,
             run_config=RunConfig(
                 sandbox=SandboxRunConfig(session=session),
@@ -412,7 +431,7 @@ async def general_agent(robot_ip: str, prompt: str | None = None, *, trigger: st
         await session.start()
 
         result = Runner.run_streamed(
-            agent_setup.build_general_agent(AGENT_MODEL, HOST_REPO_DIR, HOST_SKILLS_DIR),
+            agent_setup.build_general_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR),
             prompt,
             run_config=RunConfig(
                 sandbox=SandboxRunConfig(session=session),

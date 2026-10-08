@@ -170,7 +170,7 @@ All live agents are OpenAI Agents SDK `SandboxAgent`s built in `agent/agent_setu
 
 Sandbox: `UnixLocalSandboxClient`, manifest root `sandbox/`. Temp dirs are forced under `sandbox/.tmp` because macOS seatbelt blocks `/var/folders`. Extra read-only grants: `/private/etc/ssl`, `/etc/ssl` (outbound HTTPS). Capabilities on every agent: `Filesystem`, a `_RelativePathShell` subclass, `Skills` from `sandbox/skills/` mounted at `.agents/`. The Jira agent uses `_JiraFilesystem`, which drops the `apply_patch` tool. Network is not disabled. This is not a Docker sandbox.
 
-Credentials are read from the process environment by host-side function tools (`JIRA_EMAIL`, `JIRA_API_TOKEN`). They are not written into the sandbox tree by this code. Importing `agent/build_prompts.py` calls `database.db_setup.setup()` and creates `database/chats.db`.
+Credentials are read from the process environment by host-side function tools (`JIRA_EMAIL`, `JIRA_API_TOKEN`). They are not written into the sandbox tree by this code.
 
 Tracing export is not turned off. The SDK default can send traces to OpenAI.
 
@@ -188,7 +188,7 @@ Tracing export is not turned off. The SDK default can send traces to OpenAI.
 | Tools | None beyond filesystem, shell, skills |
 | Prompts | `build_prompts.build_summary_system_prompt`, `build_summary_prompt(output_path)` |
 | Inputs | `ensure_artifacts(robot_ip, need_image=True)`, which identifies the run as `GET http://<ip>:31950/runs?pageLength=1` → `data[0].id`, then fills `sandbox/logs/latest/`, `sandbox/protocol_intent.json`, and `sandbox/error.jpg`. |
-| Output | One new file `sandbox/summaries/<sanitized protocol> YYYY-MM-DD HH-MM-SS.md` (numeric suffix if the name exists). The prompt forbids a second copy at `run_summary.md`. Chat row titled "Summary analysis" in `database/chats.db`. Token cost printed at $6 / $24 per million input / output tokens. |
+| Output | One new file `sandbox/summaries/<sanitized protocol> YYYY-MM-DD HH-MM-SS.md` (numeric suffix if the name exists). The prompt forbids a second copy at `run_summary.md`. Chat row titled "Summary analysis" in `<ABR_STATE_DIR>/orchestrator.db`. Token cost printed at $6 / $24 per million input / output tokens. |
 | Dedupe | None. Each call creates a new file. |
 | Standalone | Not a CLI. Callable as a coroutine if something imports `agent_runner`. |
 
@@ -279,7 +279,7 @@ sandbox/
   summaries/<protocol> <local timestamp>.md
   skills/                               instructions, not run evidence
   .tmp/                                 sandbox temp and playwright-cli daemon
-database/chats.db                       chat transcripts, not run history
+<ABR_STATE_DIR>/orchestrator.db         all chats (web and agent runs), approvals, audit; schema versioned via PRAGMA user_version
 ```
 
 `logs/log.py` collects into `latest/`, zips, then unzips so the agent can read individual files. `logs/robot_logs.py` can also be run alone:

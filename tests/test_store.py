@@ -63,58 +63,48 @@ def main():
 
     owner = User("ada", "developer", "Ada")
     other = User("ben", "operator", "Ben")
-    admin = User("sam", "admin", "Sam")
     manager = User("mia", "manager", "Mia")
     with tempfile.TemporaryDirectory() as raw:
         state = Path(raw)
         store.open_store(state)
-        conv = store.ensure_conversation(state, "conv-1", owner)
-        assert conv["can_write"] is True
+        store.open_store(state)  # repeating is harmless
+        con = sqlite3.connect(state / "orchestrator.db")
+        assert con.execute("PRAGMA user_version").fetchone()[0] == len(store._MIGRATIONS)
+        assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        columns = [row[1] for row in con.execute("PRAGMA table_info(conversations)")]
+        con.close()
+        assert columns == ["id", "title", "created_at", "updated_at"]
+
+        conv = store.ensure_conversation(state, "conv-1")
+        assert conv["title"] is None and "user_id" not in conv
         store.save_user_message(
             state,
             conv,
             {"id": "u1", "role": "user", "parts": [{"type": "text", "text": "x" * 80}]},
         )
-        again = store.ensure_conversation(state, "conv-1", owner)
+        again = store.ensure_conversation(state, "conv-1")
         assert again["title"] == "x" * 60
         store.save_user_message(
             state,
             again,
             {"id": "u2", "role": "user", "parts": [{"type": "text", "text": "second"}]},
         )
-        assert store.ensure_conversation(state, "conv-1", owner)["title"] == "x" * 60
+        assert store.ensure_conversation(state, "conv-1")["title"] == "x" * 60
         store.append_turn(state, again, _recorded())
 
+        # One shared pool: every caller sees and may change every chat.
+        seen = store.messages_for(state, "conv-1")
+        assert seen[0]["role"] == "user"
+        assert seen[2]["parts"][0]["text"] == "Hello lab"
+        assert [row["id"] for row in store.list_conversations(state)] == ["conv-1"]
         try:
-            store.messages_for(state, "conv-1", other)
+            store.messages_for(state, "missing")
         except StoreError as exc:
             assert exc.status == 404
         else:
-            raise AssertionError("other user read the conversation")
-
-        seen = store.messages_for(state, "conv-1", owner)
-        assert seen[0]["role"] == "user"
-        assert seen[2]["parts"][0]["text"] == "Hello lab"
-        assert [row["id"] for row in store.list_conversations(state, owner)] == ["conv-1"]
-        assert store.list_conversations(state, other) == []
-
-        as_admin = store.ensure_conversation(state, "conv-1", admin)
-        assert as_admin["can_write"] is False
-        assert len(store.list_conversations(state, admin)) == 1
-        try:
-            store.save_user_message(state, as_admin, {"role": "user", "parts": [{"type": "text", "text": "no"}]})
-        except StoreError as exc:
-            assert exc.status == 403
-        else:
-            raise AssertionError("admin wrote someone else's conversation")
-        try:
-            store.rename_conversation(state, "conv-1", admin, "nope")
-        except StoreError as exc:
-            assert exc.status == 403
-        else:
-            raise AssertionError("admin renamed someone else's conversation")
-        store.rename_conversation(state, "conv-1", owner, "Fleet week")
-        assert store.ensure_conversation(state, "conv-1", owner)["title"] == "Fleet week"
+            raise AssertionError("read a conversation that does not exist")
+        store.rename_conversation(state, "conv-1", "Fleet week")
+        assert store.ensure_conversation(state, "conv-1")["title"] == "Fleet week"
 
         class _State:
             def to_json(self):
@@ -149,7 +139,7 @@ def main():
         else:
             raise AssertionError("decided twice")
 
-        messages = store.messages_for(state, "conv-1", owner)
+        messages = store.messages_for(state, "conv-1")
         tool = messages[2]["parts"][1]
         assert tool["approval"]["approved"] is True
         assert tool["state"] == "approval-responded"
@@ -181,9 +171,9 @@ def main():
         assert ("approve", approval_id) in [(row[0], row[1]) for row in audits]
         assert ("deny", cancel_id) in [(row[0], row[1]) for row in audits]
 
-        store.delete_conversation(state, "conv-1", admin)
+        store.delete_conversation(state, "conv-1")
         try:
-            store.messages_for(state, "conv-1", owner)
+            store.messages_for(state, "conv-1")
         except StoreError as exc:
             assert exc.status == 404
         else:
@@ -238,5 +228,68 @@ def main():
         assert user_for_cookie(state, f"other=1; abr_session={cookie}").role == "operator"
 
 
+def upgrade_old_db():
+    """A database from before versioning (conversations had user_id) keeps its chats."""
+    with tempfile.TemporaryDirectory() as raw:
+        state = Path(raw)
+        con = sqlite3.connect(state / "orchestrator.db")
+        for statement in store._MIGRATIONS[0]:
+            con.execute(statement)
+        con.execute("INSERT INTO conversations VALUES ('old', 'ada', 'Old chat', 't1', 't2')")
+        con.execute("INSERT INTO ui_turns VALUES ('old', 1, 'user', '{\"role\": \"user\", \"parts\": []}', 't1')")
+        con.commit()
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 0
+        con.close()
+
+        store.open_store(state)
+        listed = store.list_conversations(state)
+        assert [(row["id"], row["title"]) for row in listed] == [("old", "Old chat")]
+        assert len(store.messages_for(state, "old")) == 1
+        store.delete_conversation(state, "old")  # foreign keys still line up
+        assert store.list_conversations(state) == []
+
+
+def newer_db_is_refused():
+    with tempfile.TemporaryDirectory() as raw:
+        state = Path(raw)
+        con = sqlite3.connect(state / "orchestrator.db")
+        con.execute(f"PRAGMA user_version={len(store._MIGRATIONS) + 1}")
+        con.close()
+        try:
+            store.open_store(state)
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("opened a database from a newer version")
+
+
+def agent_chats():
+    from database import database
+
+    with tempfile.TemporaryDirectory() as raw:
+        os.environ["ABR_STATE_DIR"] = raw
+        try:
+            chat_id = database.create_chat(title="Jira ticket")
+            database.add_message(chat_id, "user", "file it")
+            database.add_message(chat_id, "assistant", "filed")
+            assert [(m["role"], m["content"]) for m in database.get_history(chat_id)] == [
+                ("user", "file it"),
+                ("assistant", "filed"),
+            ]
+            try:
+                database.add_message("no-such-chat", "user", "x")
+            except sqlite3.IntegrityError:
+                pass
+            else:
+                raise AssertionError("message saved without a chat")
+            assert (Path(raw) / "orchestrator.db").is_file()
+        finally:
+            del os.environ["ABR_STATE_DIR"]
+
+
 if __name__ == "__main__":
     main()
+    upgrade_old_db()
+    newer_db_is_refused()
+    agent_chats()
+    print("ok")

@@ -144,12 +144,21 @@ def read_summary(run_id: str) -> str:
     return _json({"summary": text})
 
 
+def _failure(exc: Exception) -> str:
+    # A raised error would make the SDK cancel the sub-agents running beside this one.
+    return f"{type(exc).__name__}: {exc}"[:500]
+
+
 async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
     """Deploy the summary agent on a robot (e.g. "abr6"). It pulls that robot's latest
-    protocol run logs itself and returns a markdown summary. Takes a few minutes."""
+    protocol run logs itself and returns a markdown summary. Takes a few minutes.
+    Call it for several robots in the same turn to run them in parallel."""
     actor = _actor(ctx)
     ip = _robot_ip(robot)
-    text = await adapters.run_summary(ip, trigger=f"orchestrator:{actor.user_id}")
+    try:
+        text = await adapters.run_summary(ip, trigger=f"orchestrator:{actor.user_id}")
+    except Exception as exc:
+        return json.dumps({"robot": robot, "ip": ip, "summary": None, "error": _failure(exc)})
     if not isinstance(text, str) or not text.strip():
         text = None
     return json.dumps({"robot": robot, "ip": ip, "summary": text})
@@ -161,11 +170,17 @@ async def file_ticket(
     notes: str = "",
 ) -> str:
     """Deploy the Jira agent on a robot (e.g. "abr6"). It pulls that robot's latest
-    protocol run logs itself and files one Bug, or explains why it did not."""
+    protocol run logs itself and files one Bug, or explains why it did not.
+    Call it for several robots in the same turn to run them in parallel."""
     actor = _actor(ctx)
     _allow(actor.role, "developer", "operator", "admin")
     ip = _robot_ip(robot)
-    text = await adapters.run_jira(ip, notes, trigger=f"orchestrator:{actor.user_id}")
+    try:
+        text = await adapters.run_jira(ip, notes, trigger=f"orchestrator:{actor.user_id}")
+    except Exception as exc:
+        error = _failure(exc)
+        _audit(actor, "file_ticket", robot, f"error: {error}")
+        return _json({"robot": robot, "ip": ip, "ticket": None, "error": error})
     if not isinstance(text, str) or not text.strip():
         text = None
     _audit(actor, "file_ticket", robot, text)

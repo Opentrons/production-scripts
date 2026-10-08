@@ -66,7 +66,7 @@ You need these terms to follow the rest of the document.
 | **Local Unix sandbox** (part of the Agents SDK, `UnixLocalSandboxClient`) | Runs each agent inside a restricted environment on the host Mac whose root is the `sandbox/` folder. The agent can read and write files and run shell commands only inside that folder, plus explicitly granted read-only paths (SSL certificate folders so HTTPS works). Temp files are redirected into `sandbox/.tmp` because the macOS sandbox ("seatbelt") blocks the normal system temp directory. |
 | **Language models** | All four agents are configured to use a model called `openai.gpt-5.6-luna`. The `openai.` prefix and the optional `OPENAI_BASE_URL` setting indicate requests go through an OpenAI-compatible gateway. |
 | **`python-dotenv`** | Loads secrets (OpenAI key, Jira credentials) from a `.env` file. |
-| **SQLite** (standard library `sqlite3`) | A small local database file (`database/chats.db`) that stores every agent conversation: the prompt sent and, for the error agent, the reply. It lets a diagnosis conversation be continued later by its chat ID. |
+| **SQLite** (standard library `sqlite3`) | A small local database file (`<ABR_STATE_DIR>/orchestrator.db`, `/var/lib/abr` on the Pi) that stores every chat, with no per-user ownership: the prompt sent and, for the error agent, the reply. It lets a diagnosis conversation be continued later by its chat ID. |
 | **Jira REST API** (v2 for creating issues, v3 for attachments) | How the Jira agent creates a Bug ticket and uploads files to it. Authenticated with an email and API token. |
 | **`playwright-cli`** (a separate command-line tool, installed with npm) | A command-line wrapper around Playwright that an AI agent calls from its shell to take accessibility snapshots, click, and type on the touchscreen. It is attached to the robot's touchscreen at the start of an agent session. |
 | **`jq` and `grep`** (shell tools inside the sandbox) | The agents are instructed to query large JSON and log files with these instead of reading whole files, to keep the amount of text sent to the model small. |
@@ -99,7 +99,7 @@ You need these terms to follow the rest of the document.
                 │        ▼                                                         │
                 │  Jira REST API ───────────────────────────────▶ opentrons.atlassian.net
                 │                                                                  │
-                │  SQLite (database/chats.db) records the agent conversation       │
+                │  SQLite (orchestrator.db) records the agent conversation       │
                 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -478,9 +478,8 @@ is told to open the router skill first.
 | `logs/analysis.py` | Client for the cloud Protocol Analysis service, used by the Protocol agent's analysis gate. |
 | `logs/token_count.py` | Prints token usage and cost for an agent run. |
 | `ticketing/jira.py` | The two Jira tools (create Bug, attach file). |
-| `database/db_setup.py` | Creates the `chats` and `messages` tables in SQLite. |
+| `database/db_setup.py` | Ensures `orchestrator.db` exists and is migrated (schema lives in `abr_orchestrator/store.py`). |
 | `database/database.py` | Create a chat, add a message, read a chat's history. |
-| `database/chats.db` | The conversation database itself (runtime data). |
 | `sandbox/` | The agents' working folder. Contains `skills/`, the collected evidence, `run_summary.md`, a `.tmp/` folder, an Opentrons simulator config (`.opentrons/`), and `protocol/fill_column_a1.py` (the sample "ABR14 fill column A1" protocol used on `dvt10`). |
 | `test.py` | Manual runner for the General agent. |
 | `log_test.py` | Manual script that collects logs from 10.14.19.71 without running anything else. |

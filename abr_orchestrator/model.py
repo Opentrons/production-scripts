@@ -130,6 +130,10 @@ def configure_model(cfg: Config) -> str:
     )
     set_default_openai_client(client, use_for_tracing=False)
     set_default_openai_api("responses")
+    # The client above is shared by every sub-agent, so they must use its model id too.
+    from agent import agent_model
+
+    agent_model.use(cfg.model_id)
     # ponytail: export off only. The JSONL processor is phase 8.
     set_tracing_disabled(True)
     return cfg.model_id
