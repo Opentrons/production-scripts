@@ -56,7 +56,7 @@ before assuming the full workflow runs automatically.
 - **Progressive-disclosure agent skills** in `sandbox/skills/` provide
   specialized instructions for log triage, ODD interaction, HTTP fixits,
   Flex protocol review, Jira, and (currently disabled) protocol repair.
-- **SQLite** stores chats and messages in `database/chats.db`, allowing an
+- **SQLite** stores chats and messages in `<ABR_STATE_DIR>/orchestrator.db`, allowing an
   error-analysis conversation to be resumed by chat ID.
 - **Jira REST APIs** create RQA Bug issues under epic `RQA-6052` and attach
   run artifacts.

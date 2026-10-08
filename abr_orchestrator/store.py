@@ -1,6 +1,14 @@
-"""Conversations, UI turns, approvals, audit, and session cookies.
+"""Chats, approvals, audit, and session cookies.
 
 The file is ``<ABR_STATE_DIR>/orchestrator.db``, separate from ``registry.db``.
+It holds every chat, with no per-user ownership:
+
+* ``conversations`` / ``ui_turns``: the web chat.
+* ``chats`` / ``messages``: prompts and replies from the headless agents
+  (summary, jira, dashboard, general), written through ``database.database``.
+
+The schema is versioned with ``PRAGMA user_version``. To change it, append a
+migration to ``_MIGRATIONS``; never edit an existing one.
 """
 
 from __future__ import annotations
@@ -9,59 +17,94 @@ import hashlib
 import json
 import logging
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 logger = logging.getLogger("abr_orchestrator.store")
 
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS conversations (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  title TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS ui_turns (
-  conversation_id TEXT NOT NULL REFERENCES conversations(id),
-  seq INTEGER NOT NULL,
-  role TEXT NOT NULL,
-  chunks_json TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (conversation_id, seq)
-);
-CREATE TABLE IF NOT EXISTS approvals (
-  approval_id TEXT PRIMARY KEY,
-  conversation_id TEXT,
-  tool_call_id TEXT,
-  tool_name TEXT NOT NULL,
-  input_json TEXT NOT NULL,
-  requested_by TEXT NOT NULL,
-  required_roles TEXT NOT NULL,
-  state_blob TEXT,
-  status TEXT NOT NULL,
-  decided_by TEXT,
-  decided_at TEXT,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS audit (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  ts TEXT NOT NULL,
-  user_id TEXT NOT NULL,
-  role TEXT NOT NULL,
-  action TEXT NOT NULL,
-  target TEXT NOT NULL,
-  result TEXT
-);
-CREATE TABLE IF NOT EXISTS sessions (
-  token TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  role TEXT NOT NULL,
-  name TEXT,
-  expires_at TEXT NOT NULL
-);
-"""
+# Each migration is a list of statements, run in one transaction.
+_MIGRATIONS: list[list[str]] = [
+    # 1: the original schema. Databases that predate versioning already have it.
+    [
+        """CREATE TABLE IF NOT EXISTS conversations (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          title TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS ui_turns (
+          conversation_id TEXT NOT NULL REFERENCES conversations(id),
+          seq INTEGER NOT NULL,
+          role TEXT NOT NULL,
+          chunks_json TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          PRIMARY KEY (conversation_id, seq)
+        )""",
+        """CREATE TABLE IF NOT EXISTS approvals (
+          approval_id TEXT PRIMARY KEY,
+          conversation_id TEXT,
+          tool_call_id TEXT,
+          tool_name TEXT NOT NULL,
+          input_json TEXT NOT NULL,
+          requested_by TEXT NOT NULL,
+          required_roles TEXT NOT NULL,
+          state_blob TEXT,
+          status TEXT NOT NULL,
+          decided_by TEXT,
+          decided_at TEXT,
+          created_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS audit (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ts TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          role TEXT NOT NULL,
+          action TEXT NOT NULL,
+          target TEXT NOT NULL,
+          result TEXT
+        )""",
+        """CREATE TABLE IF NOT EXISTS sessions (
+          token TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          role TEXT NOT NULL,
+          name TEXT,
+          expires_at TEXT NOT NULL
+        )""",
+    ],
+    # 2: chats are one shared pool. Rebuild conversations without user_id.
+    [
+        """CREATE TABLE conversations_new (
+          id TEXT PRIMARY KEY,
+          title TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )""",
+        "INSERT INTO conversations_new SELECT id, title, created_at, updated_at FROM conversations",
+        "DROP TABLE conversations",
+        "ALTER TABLE conversations_new RENAME TO conversations",
+        "CREATE INDEX IF NOT EXISTS idx_conversations_updated ON conversations(updated_at)",
+    ],
+    # 3: chats from the headless agents, moved here from database/chats.db.
+    [
+        """CREATE TABLE IF NOT EXISTS chats (
+          chat_id TEXT PRIMARY KEY,
+          title TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""",
+        """CREATE TABLE IF NOT EXISTS messages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          chat_id TEXT NOT NULL REFERENCES chats(chat_id),
+          role TEXT NOT NULL,
+          content TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id)",
+    ],
+]
 
 _SESSION_HOURS = 8
 
@@ -104,17 +147,60 @@ def _connect(state_dir: Path) -> sqlite3.Connection:
     return con
 
 
-def open_store(state_dir: Path) -> None:
-    con = _connect(state_dir)
+def _migrate(con: sqlite3.Connection) -> None:
+    # Foreign keys off so a migration can rebuild a parent table; it cannot be
+    # toggled inside a transaction.
+    con.execute("PRAGMA foreign_keys=OFF")
     try:
-        con.executescript(_SCHEMA)
+        # The version is read under the write lock so two processes starting
+        # together (service and runner) cannot both apply the same migration.
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            version = con.execute("PRAGMA user_version").fetchone()[0]
+            if version > len(_MIGRATIONS):
+                raise RuntimeError(
+                    f"orchestrator.db is schema v{version}, newer than this code (v{len(_MIGRATIONS)})"
+                )
+            for number, statements in enumerate(_MIGRATIONS[version:], start=version + 1):
+                for statement in statements:
+                    con.execute(statement)
+                con.execute(f"PRAGMA user_version={number}")
+            if con.execute("PRAGMA foreign_key_check").fetchall():
+                raise RuntimeError("orchestrator.db failed its foreign key check after migrating")
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
     finally:
-        con.close()
+        con.execute("PRAGMA foreign_keys=ON")
+
+
+_ready: set[Path] = set()
+_ready_lock = threading.Lock()
+
+
+def open_store(state_dir: Path) -> None:
+    """Create the database if needed and bring its schema up to date. Safe to repeat."""
+    db_file = Path(state_dir) / "orchestrator.db"
+    with _ready_lock:
+        if db_file in _ready and db_file.exists():
+            return
+        con = _connect(state_dir)
+        try:
+            _migrate(con)
+        finally:
+            con.close()
+        _ready.add(db_file)
 
 
 def _db(state_dir: Path) -> sqlite3.Connection:
     open_store(state_dir)
     return _connect(state_dir)
+
+
+def connection(state_dir: Path) -> sqlite3.Connection:
+    """An initialised connection. The caller closes it."""
+    return _db(state_dir)
 
 
 def _row(row) -> dict:
@@ -127,11 +213,6 @@ def _conv_id(conv) -> str | None:
     if isinstance(conv, dict):
         return conv.get("id")
     return getattr(conv, "id", None)
-
-
-def _require_write(conv) -> None:
-    if isinstance(conv, dict) and conv.get("can_write") is False:
-        raise StoreError("only the owner may write", 403)
 
 
 def required_roles_for(name: str) -> list[str]:
@@ -151,34 +232,19 @@ def _user_message_text(message: dict) -> str:
     return "".join(bits)
 
 
-def ensure_conversation(state_dir: Path, conv_id: str, user) -> dict:
+def ensure_conversation(state_dir: Path, conv_id: str) -> dict:
     if not conv_id or not isinstance(conv_id, str) or len(conv_id) > 200:
         raise StoreError("bad conversation id", 400)
+    now = _now()
     con = _db(state_dir)
     try:
-        row = con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
-        if row is None:
-            now = _now()
-            con.execute(
-                "INSERT INTO conversations (id, user_id, title, created_at, updated_at) VALUES (?,?,?,?,?)",
-                (conv_id, _uid(user), None, now, now),
-            )
-            found = {
-                "id": conv_id,
-                "user_id": _uid(user),
-                "title": None,
-                "created_at": now,
-                "updated_at": now,
-                "can_write": True,
-            }
-            return found
-        found = _row(row)
+        con.execute(
+            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at) VALUES (?,NULL,?,?)",
+            (conv_id, now, now),
+        )
+        return _row(con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone())
     finally:
         con.close()
-    if found["user_id"] != _uid(user) and _role(user) != "admin":
-        raise StoreError("not found", 404)
-    found["can_write"] = found["user_id"] == _uid(user)
-    return found
 
 
 def _touch(con, conv_id: str, now: str) -> None:
@@ -194,7 +260,6 @@ def _next_seq(con, conv_id: str) -> int:
 
 
 def save_user_message(state_dir: Path, conv: dict, ui_message: dict) -> None:
-    _require_write(conv)
     conv_id = _conv_id(conv)
     now = _now()
     text = _user_message_text(ui_message if isinstance(ui_message, dict) else {})
@@ -223,7 +288,6 @@ def save_user_message(state_dir: Path, conv: dict, ui_message: dict) -> None:
 
 
 def append_turn(state_dir: Path, conv, chunks: list[dict]) -> None:
-    _require_write(conv)
     conv_id = _conv_id(conv)
     if not conv_id or not chunks:
         return
@@ -359,7 +423,7 @@ def _apply_approval_outcomes(messages: list[dict], approvals: list[dict]) -> Non
                 part["state"] = "approval-responded" if status == "approved" else "output-denied"
 
 
-def _can_read(state_dir: Path, conv_id: str, user) -> dict:
+def _get_conversation(state_dir: Path, conv_id: str) -> dict:
     con = _db(state_dir)
     try:
         row = con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
@@ -367,14 +431,11 @@ def _can_read(state_dir: Path, conv_id: str, user) -> dict:
         con.close()
     if row is None:
         raise StoreError("not found", 404)
-    found = _row(row)
-    if found["user_id"] != _uid(user) and _role(user) != "admin":
-        raise StoreError("not found", 404)
-    return found
+    return _row(row)
 
 
-def messages_for(state_dir: Path, conv_id: str, user) -> list[dict]:
-    _can_read(state_dir, conv_id, user)
+def messages_for(state_dir: Path, conv_id: str) -> list[dict]:
+    _get_conversation(state_dir, conv_id)
     con = _db(state_dir)
     try:
         turns = con.execute(
@@ -405,16 +466,10 @@ def messages_for(state_dir: Path, conv_id: str, user) -> list[dict]:
     return messages
 
 
-def list_conversations(state_dir: Path, user) -> list[dict]:
+def list_conversations(state_dir: Path) -> list[dict]:
     con = _db(state_dir)
     try:
-        if _role(user) == "admin":
-            rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
-        else:
-            rows = con.execute(
-                "SELECT * FROM conversations WHERE user_id=? ORDER BY updated_at DESC, id DESC",
-                (_uid(user),),
-            )
+        rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
         return [_row(row) for row in rows]
     finally:
         con.close()
@@ -437,10 +492,8 @@ def auto_title(state_dir: Path, conv_id: str, placeholder: str, title: str) -> b
         con.close()
 
 
-def rename_conversation(state_dir: Path, conv_id: str, user, title: str) -> None:
-    found = _can_read(state_dir, conv_id, user)
-    if found["user_id"] != _uid(user):
-        raise StoreError("only the owner may write", 403)
+def rename_conversation(state_dir: Path, conv_id: str, title: str) -> None:
+    _get_conversation(state_dir, conv_id)
     con = _db(state_dir)
     try:
         con.execute(
@@ -451,10 +504,8 @@ def rename_conversation(state_dir: Path, conv_id: str, user, title: str) -> None
         con.close()
 
 
-def delete_conversation(state_dir: Path, conv_id: str, user) -> None:
-    found = _can_read(state_dir, conv_id, user)
-    if found["user_id"] != _uid(user) and _role(user) != "admin":
-        raise StoreError("not found", 404)
+def delete_conversation(state_dir: Path, conv_id: str) -> None:
+    _get_conversation(state_dir, conv_id)
     con = _db(state_dir)
     try:
         con.execute("BEGIN IMMEDIATE")
@@ -490,7 +541,6 @@ def _state_blob(result_or_state_json):
 
 def save_pending(state_dir, conv, user, result_or_state_json, item, call_id, name, args) -> str:
     del item  # the serialized RunState is the resume handle; the call id finds the interruption
-    _require_write(conv)
     approval_id = uuid.uuid4().hex
     roles = required_roles_for(name)
     payload = args if isinstance(args, (dict, list)) else {"value": args}

@@ -17,7 +17,7 @@ from agent import agent_model, agent_setup, build_prompts
 from agent.activity import note_detail, recorded
 from agent.artifact_lock import artifacts_locked
 from agent.workspace import workspace
-from database import db_setup, database
+from database import database
 from logs import log
 from logs.token_count import calculate_cost
 from logs.artifact_cache import ensure_artifacts

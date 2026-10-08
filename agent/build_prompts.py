@@ -1,7 +1,5 @@
 from database.database import create_chat, add_message, get_history
-from database.db_setup import setup
 
-setup()
 
 def build_error_system_prompt() -> str:
     """
