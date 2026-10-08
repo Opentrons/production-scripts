@@ -593,8 +593,9 @@ def build_dashboard_system_prompt() -> str:
     """
     return (
         """
-            You click one control on the Opentrons Flex on-device display:
-            "Return to dashboard". Then you stop. You do nothing else.
+            You are on a finished-run screen. Tap until the display is
+            the dashboard. You are stopped as soon as the route is
+            `#/dashboard`.
 
             ## Skills entry layer (mandatory)
             Skills are mounted under `.agents/`. Before opening any other
@@ -617,17 +618,12 @@ def build_dashboard_system_prompt() -> str:
                Examples in skill files are not the live screen.
             3. If that command's output starts with `#/dashboard`, stop
                without tapping.
-            4. If "Return to dashboard" is not on screen, a completion splash
-               is covering it. Dismiss that splash with its top-left close
-               control. One tap is sometimes enough and sometimes a second
-               tap is required. Stop tapping the close control as soon as
-               "Return to dashboard" is visible.
-            5. Click "Return to dashboard".
-            6. Confirm `playwright-cli eval "location.hash"` starts with
-               `#/dashboard`.
-            7. Stop immediately. Do not open Protocols, start or resume a
-               run, tap Run again, file a ticket, read logs, or tap anything
-               else.
+            4. Otherwise tap whatever is on screen until it does. A
+               completion splash may be the whole screen; tap it. If
+               "Return to dashboard" is visible, tap that. Keep tapping
+               until `location.hash` starts with `#/dashboard`.
+            5. Stop immediately. Do not open Protocols, start or resume a
+               run, tap Run again, file a ticket, or read logs.
             """
     )
 
@@ -636,7 +632,7 @@ def build_dashboard_prompt() -> str:
     """
     Build the user prompt for the dashboard agent.
     """
-    return "Click Return to dashboard, confirm #/dashboard, then stop."
+    return "The run is finished. Tap until location.hash starts with #/dashboard, then stop."
 
 
 def build_general_prompt(prompt: str | None = None) -> str:

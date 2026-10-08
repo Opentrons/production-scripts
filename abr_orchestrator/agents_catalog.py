@@ -46,10 +46,10 @@ _STATIC = (
     {
         "name": "dashboard",
         "display": "Dashboard agent",
-        "purpose": "Taps Return to dashboard when reset() cannot",
+        "purpose": "Taps a finished-run screen until it is the dashboard",
         "availability": "enabled",
         "reason": None,
-        "trigger": "when reset() cannot return to the dashboard",
+        "trigger": "after a protocol run, until the screen is the dashboard",
     },
     {
         "name": "general",

@@ -28,8 +28,8 @@ class _Hash:
         self.route = route
         self.waits = 0
 
-    async def evaluate(self, script):
-        del script
+    async def evaluate(self, script, *_args):
+        del script, _args
         return self.route
 
     async def wait_for_function(self, script, timeout=0):
@@ -87,10 +87,34 @@ def test_sends_agent():
     assert screen.hash.waits == 1
 
 
+def test_reset_spawns_agent():
+    screen = Screen("#/runs/abc/summary")
+    seen = []
+
+    async def agent(ip, **_kwargs):
+        seen.append(ip)
+        screen.hash.route = "#/dashboard"
+
+    async def wait_for_timeout(_ms):
+        return None
+
+    class _Text:
+        async def wait_for(self, **_kwargs):
+            return None
+
+    page_mod.agent_runner.dashboard_agent = agent
+    screen.hash.wait_for_timeout = wait_for_timeout
+    screen.hash.get_by_text = lambda *_args, **_kwargs: _Text()
+    asyncio.run(page_mod.reset(screen))
+    assert seen == ["10.14.19.116"]
+    assert screen.hash.route == "#/dashboard"
+
+
 def main():
     test_hash()
     test_already_home()
     test_sends_agent()
+    test_reset_spawns_agent()
     print("ok")
 
 

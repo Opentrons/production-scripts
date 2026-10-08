@@ -88,20 +88,6 @@ async def errored(page):
     return await page.get_by_text("Launch recovery mode", exact=True).is_visible()
 
 
-async def _click_return_to_dashboard(page) -> bool:
-    button = page.get_by_text("Return to dashboard", exact=True).first
-    try:
-        await button.wait_for(state="visible", timeout=5_000)
-        await tap(page, button, timeout=5_000)
-        await page.wait_for_function(
-            "() => window.location.hash.startsWith('#/dashboard')",
-            timeout=30_000,
-        )
-    except Exception:
-        return False
-    return True
-
-
 async def wait_for_run_outcome(page, timeout=0) -> str:
     # timeout=0: wait indefinitely until the run finishes or errors
     # The summary header is one of "Run completed", "Run completed with
@@ -116,20 +102,9 @@ async def wait_for_run_outcome(page, timeout=0) -> str:
 
 
 async def reset(page):
-    if not await _click_return_to_dashboard(page):
-        await page._page.context.browser.close()
-        page._page = None
-        try:
-            await agent_runner.dashboard_agent(page.robot_ip)
-        finally:
-            if page._page is None:
-                await page.open()
-    # The tap only kicks off an async dismiss of the current run; the app calls
-    # navigate('/dashboard') when that settles, which clobbers any route we set
-    # in the meantime. Let it land before hash-routing away.
-    await page.wait_for_function(
-        "() => window.location.hash.startsWith('#/dashboard')", timeout=300_000
-    )
+    # Finished-run screens (splash or summary) go to the dashboard agent.
+    # It is cancelled as soon as the hash is #/dashboard.
+    await ensure_dashboard(page)
     await goto_route(page, "#/protocols")
     # The list renders an empty state until useAllProtocolsQuery resolves.
     await page.get_by_text("Date Added", exact=True).wait_for(

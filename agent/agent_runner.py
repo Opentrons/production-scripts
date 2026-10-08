@@ -362,7 +362,8 @@ async def _attach_odd(session, cdp_url: str) -> None:
 
 async def dashboard_agent(robot_ip: str, *, trigger: str | None = None):
     """
-    Click Return to dashboard. Caller must not be attached to the ODD.
+    Tap a finished-run screen until it is #/dashboard, then this run is cancelled.
+    Caller must not be attached to the ODD.
     """
     async with recorded("dashboard", robot_ip, trigger=trigger) as rec:
         return await _dashboard_agent(robot_ip, rec)
