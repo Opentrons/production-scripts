@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 
@@ -12,6 +13,8 @@ import abr_runner
 from abr_orchestrator import adapters
 from abr_orchestrator.context import OrchestratorContext
 from abr_runner.runner import CATALOG, ROBOTS, _state
+
+logger = logging.getLogger("abr_orchestrator.tools")
 
 _ROLES = ("manager", "developer", "operator", "admin")
 _MORE = "\n\u2026 more available"
@@ -166,8 +169,7 @@ async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> 
     # The "(summary file: ...)" footer is for the model, not for the document.
     body = re.sub(r"\n+\(summary file: [^\n]*\)\s*$", "", text)
     artifact = _attach(actor, f"{robot} protocol run summary", body)
-    if artifact:
-        out["artifact"] = artifact
+    out["artifact" if artifact else "artifact_error"] = artifact or "the summary could not be attached to the chat"
     return json.dumps(out)
 
 
@@ -178,6 +180,7 @@ def _attach(actor: OrchestratorContext, title: str, markdown: str) -> dict | Non
     try:
         return store.save_artifact(_state(), actor.conversation_id, title, markdown, f"{actor.user_id} ({actor.role})")
     except Exception:
+        logger.exception("could not save artifact %r", title)
         return None
 
 

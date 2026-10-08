@@ -38,6 +38,9 @@ STATIC = "\n".join(
         "robot name (for example abr6). The summary agent fetches the robot's logs itself; it does not "
         "need a registry run. The summary is attached to the chat as a document the user can open and "
         "download, so do not paste it back: reply with the key takeaway in a few lines per robot.",
+        "Say a document is attached only when a tool result in this turn contains an `artifact`. If the "
+        "result has `artifact_error` or `error`, tell the user the document could not be attached and "
+        "give the key points in your reply.",
         "For other long write-ups (weekly report, comparison), call create_artifact(title, markdown) "
         "and reply with one or two sentences. Keep short answers in the reply.",
         "To file a ticket, call file_ticket(robot). Check for an existing RQA key first when the robot has registry runs.",

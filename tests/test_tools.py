@@ -134,6 +134,17 @@ def main():
         assert attached["artifact"]["title"] == "summary"
         assert "no summary file" in json.loads(_call(tools.attach_summary, manager, b))["error"]
         assert "error" in json.loads(_call(tools.attach_summary, manager, "", "../etc/passwd"))
+        real_save = store.save_artifact
+
+        def broken(*args, **kwargs):
+            raise RuntimeError("disk full")
+
+        store.save_artifact = broken
+        failed = json.loads(_call(tools.summarize, developer, "abr1"))
+        assert "artifact" not in failed and failed["summary"] == "ok" and "could not be attached" in failed["artifact_error"]
+        assert "error" in json.loads(_call(tools.create_artifact, manager, "Weekly", "# Week"))
+        store.save_artifact = real_save
+        del summary_calls[-1]  # the extra call made above
         made_doc = json.loads(_call(tools.create_artifact, manager, "Weekly", "# Week"))
         assert store.get_artifact(tmp, made_doc["artifact"]["id"])["content"] == "# Week"
         assert summary_calls == [(_IP, None, f"orchestrator:{_USER}")]
