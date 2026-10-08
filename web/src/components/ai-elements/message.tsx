@@ -347,7 +347,8 @@ export const MessageResponse = memo(
     return (
       <Streamdown
         className={cn(
-          "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+          // --sidebar is dark navy in this app; keep tables on the card surface.
+          "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_[data-streamdown=table-wrapper]]:bg-muted/40",
           className
         )}
         plugins={plugins}

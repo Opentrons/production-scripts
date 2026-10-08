@@ -1,4 +1,4 @@
-import type { AgentInfo, Approval, Conversation, Robot, RobotLive, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, Approval, ArtifactDoc, Conversation, Robot, RobotLive, RunRow, UiPart, User } from "./types";
 
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", ...init });
@@ -50,6 +50,8 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ approve }),
     }),
+  artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
+  artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
   conversations: () => read<Conversation[]>("/api/conversations"),
   messages: (id: string) => read<Array<{ id: string; role: string; parts: UiPart[] }>>(`/api/conversations/${id}`),
   rename: (id: string, title: string) =>

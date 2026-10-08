@@ -69,6 +69,14 @@ def error_signature(text: str) -> str:
     return hashlib.sha1(folded.encode()).hexdigest()
 
 
+def _uuid7() -> uuid.UUID:
+    # uuid.uuid7 is Python 3.14+; the Pi runs 3.13. Same layout: 48-bit ms timestamp, then random.
+    if hasattr(uuid, "uuid7"):
+        return uuid.uuid7()
+    rand = int.from_bytes(os.urandom(10), "big")
+    return uuid.UUID(int=(time.time_ns() // 1_000_000) << 80 | rand, version=7)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -373,7 +381,7 @@ def enqueue(
             if existing:
                 con.commit()
                 return existing["run_id"]
-        run_id = str(uuid.uuid7())
+        run_id = str(_uuid7())
         day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         run_dir = str(state_dir / "runs" / day / run_id)
         con.execute(
@@ -864,7 +872,7 @@ def add_schedule(state_dir: Path, script_id: str, interval_s: int) -> str:
     con = _con(state_dir)
     try:
         _script(con, script_id)
-        schedule_id = str(uuid.uuid7())
+        schedule_id = str(_uuid7())
         con.execute(
             "INSERT INTO schedules (schedule_id, script_id, interval_s, enabled) VALUES (?,?,?,1)",
             (schedule_id, script_id, interval_s),

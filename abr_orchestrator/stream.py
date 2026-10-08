@@ -270,6 +270,9 @@ def translate(ev, text_open: set, call_of_item: dict, inputs_sent: set) -> list[
             if truncated:
                 part["truncated"] = True
             parts.append(part)
+            artifact = output.get("artifact") if isinstance(output, dict) else None
+            if isinstance(artifact, dict) and artifact.get("id"):
+                parts.append({"type": "data-artifact", "data": artifact})
             return parts
         _remember_unknown(f"run_item:{name}")
         return []

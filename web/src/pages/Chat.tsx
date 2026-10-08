@@ -13,10 +13,12 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { PromptInput, PromptInputFooter, PromptInputSubmit, PromptInputTextarea } from "@/components/ai-elements/prompt-input";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Shimmer } from "@/components/ai-elements/shimmer";
+import { ApprovalCard } from "../components/ApprovalCard";
+import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
 import { WorkGroup } from "../components/WorkGroup";
 import { api } from "../lib/api";
 import { newId } from "../lib/id";
-import type { Role, UiPart } from "../lib/types";
+import type { ArtifactRef, Role, UiPart } from "../lib/types";
 import { useSession } from "../session";
 
 const COLUMN = "mx-auto w-full max-w-3xl px-4 md:px-6";
@@ -144,6 +146,7 @@ function Thread({
   const [title, setTitle] = useState<string | null>(null);
   const shownTitle = title ?? savedTitle;
   const [editing, setEditing] = useState(false);
+  const [openArtifact, setOpenArtifact] = useState<ArtifactRef | null>(null);
   const role = user?.role || "operator";
   const refreshList = () => void queryClient.invalidateQueries({ queryKey: ["conversations"] });
   const chat = useChat({
@@ -175,6 +178,9 @@ function Thread({
   }, [answering, queryClient]);
   const started = chat.messages.length > 0 || streaming;
   const lastMessage = chat.messages.at(-1);
+  const pending = ((lastMessage?.role === "assistant" ? lastMessage.parts : []) as UiPart[]).filter(
+    (part) => part.state === "approval-requested" && part.approval?.id,
+  );
   const waiting = streaming && (lastMessage?.role !== "assistant" || !hasVisibleContent((lastMessage.parts || []) as UiPart[]));
 
   const turnStart = useRef<number | null>(null);
@@ -192,14 +198,7 @@ function Thread({
   function renderBlock(block: Block, key: string, live: boolean) {
     if (block.kind === "tools") {
       return (
-        <WorkGroup
-          key={key}
-          parts={block.parts}
-          streaming={live}
-          role={role}
-          who={`${user?.name || "you"} (${role})`}
-          onDecide={(id, approved) => void chat.addToolApprovalResponse({ id, approved })}
-        />
+        <WorkGroup key={key} parts={block.parts} streaming={live} />
       );
     }
     const part = block.parts[0];
@@ -241,7 +240,8 @@ function Thread({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="relative flex h-full min-h-0">
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <AnimatePresence initial={false}>
         {started && (
           <motion.header
@@ -290,7 +290,7 @@ function Thread({
               <Message key={message.id} from={message.role}>
                 <MessageContent>
                   {process.length > 0 && (
-                    <ChainOfThought defaultOpen={!answer.some((block) => block.kind === "text") || parts.some((part) => part.state === "approval-requested")}>
+                    <ChainOfThought defaultOpen={!answer.some((block) => block.kind === "text")}>
                       <ChainOfThoughtHeader>
                         {thoughtLabel(timingMs(parts) ?? clientMs[message.id])}
                         <span className="nums text-[12px]"> · {stepCount(process)}</span>
@@ -301,6 +301,12 @@ function Thread({
                     </ChainOfThought>
                   )}
                   {answer.map((block, blockIndex) => render(block, `${message.id}-a-${blockIndex}`))}
+                  {parts
+                    .filter((part) => part.type === "data-artifact")
+                    .map((part) => part.data as ArtifactRef)
+                    .map((item) => (
+                      <ArtifactCard key={item.id} artifact={item} active={openArtifact?.id === item.id} onOpen={setOpenArtifact} />
+                    ))}
                 </MessageContent>
               </Message>
             );
@@ -318,7 +324,39 @@ function Thread({
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
+      {pending.length > 0 && (
+        <div className="shrink-0 border-t bg-card py-3">
+          <div className={`${COLUMN} flex flex-col gap-2`}>
+            {pending.map((part) => (
+              <ApprovalCard
+                key={part.approval?.id}
+                tool={part.toolName || part.type.replace(/^tool-/, "")}
+                input={part.input}
+                role={role}
+                who={`${user?.name || "you"} (${role})`}
+                approvalId={part.approval?.id || ""}
+                onDecide={(approved) => void chat.addToolApprovalResponse({ id: part.approval?.id || "", approved })}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       <Composer status={chat.status} onSubmit={send} onStop={() => void chat.stop()} />
+    </div>
+    <AnimatePresence initial={false}>
+      {openArtifact && (
+        <motion.aside
+          key="artifact"
+          className="absolute inset-0 z-20 bg-background p-3 lg:static lg:w-[46%] lg:max-w-2xl lg:shrink-0 lg:border-l"
+          initial={{ opacity: 0, x: 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 24 }}
+          transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+        >
+          <ArtifactPanel key={openArtifact.id} artifact={openArtifact} onClose={() => setOpenArtifact(null)} />
+        </motion.aside>
+      )}
+    </AnimatePresence>
     </div>
   );
 }

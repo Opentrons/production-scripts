@@ -132,6 +132,16 @@ def main():
                 assert allowed.status_code == 200, allowed.text
                 assert abr_runner.get_run(tmp, run_id)["status"] == "cancelled"
 
+                from abr_orchestrator import store
+
+                art = store.save_artifact(tmp, "conv-x", "abr6 / run summary", "# Hi", "maria (operator)")
+                doc = client.get(f"/api/artifacts/{art['id']}")
+                assert doc.status_code == 200 and doc.json()["content"] == "# Hi"
+                dl = client.get(f"/api/artifacts/{art['id']}/download")
+                assert dl.text == "# Hi"
+                assert dl.headers["content-disposition"] == 'attachment; filename="abr6-run-summary.md"'
+                assert client.get("/api/artifacts/nope").status_code == 404
+
                 fleet = client.get("/api/fleet").json()
                 ips = {row["ip"] for row in fleet}
                 assert len(fleet) == 10

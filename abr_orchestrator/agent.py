@@ -32,7 +32,10 @@ STATIC = "\n".join(
         "robots can be running protocols while the registry shows nothing.",
         "When the user asks for a summary of a robot's run, call summarize(robot) right away with the "
         "robot name (for example abr6). The summary agent fetches the robot's logs itself; it does not "
-        "need a registry run. Relay the summary it returns in your reply.",
+        "need a registry run. The summary is attached to the chat as a document the user can open and "
+        "download, so do not paste it back: reply with the key takeaway in a few lines per robot.",
+        "For other long write-ups (weekly report, comparison), call create_artifact(title, markdown) "
+        "and reply with one or two sentences. Keep short answers in the reply.",
         "To file a ticket, call file_ticket(robot). Check for an existing RQA key first when the robot has registry runs.",
         "summarize and file_ticket each start an independent sub-agent and may run at the same time. "
         "When a request covers several robots or both actions, call all of those tools in the same "

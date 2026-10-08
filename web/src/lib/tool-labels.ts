@@ -48,6 +48,8 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
       return done ? `Read the summary for run ${short(run)}` : `Reading the summary for run ${short(run)}`;
     case "summarize":
       return done ? `Summary agent finished for ${robot || "the robot"}` : `Summary agent is writing a summary for ${robot || "a robot"}`;
+    case "create_artifact":
+      return done ? "Attached a document" : "Writing a document";
     case "file_ticket":
       return done ? "Filed a Jira bug" : `Filing a Jira bug for ${robot || "a robot"}`;
     case "start_run":

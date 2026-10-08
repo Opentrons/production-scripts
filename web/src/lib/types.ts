@@ -103,6 +103,10 @@ export type RunRow = {
   requested_by?: string;
 };
 
+export type ArtifactRef = { id: string; title: string };
+
+export type ArtifactDoc = ArtifactRef & { content: string; created_by: string; created_at: string };
+
 export type UiPart = {
   type: string;
   text?: string;

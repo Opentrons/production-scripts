@@ -48,6 +48,12 @@ def main():
     assert early[0]["toolCallId"] == early[1]["toolCallId"] == "call_1"
     assert early[1]["output"] == {"n": 1}
 
+    made = Ev(output='{"summary": "s", "artifact": {"id": "art_1", "title": "T"}}', raw_item={"call_id": "call_a"})
+    attached = stream.translate(Ev(type="run_item_stream_event", name="tool_output", item=made), set(), {}, {"call_a"})
+    assert attached[-1] == {"type": "data-artifact", "data": {"id": "art_1", "title": "T"}}
+    folded = fold_chunks(attached)["parts"]
+    assert folded[-1] == {"type": "data-artifact", "data": {"id": "art_1", "title": "T"}}
+
     huge = Ev(output="x" * 200_001, raw_item={"call_id": "call_1"})
     capped = stream.translate(
         Ev(type="run_item_stream_event", name="tool_output", item=huge),

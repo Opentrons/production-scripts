@@ -28,7 +28,7 @@ and, when present, `paths:`. Use `time` to resolve "overnight", "today", and
 
 | Request looks like | Open | First tools |
 |---|---|---|
-| "Summarize abr6", "summary of abr6's latest/recent run", "what happened on abr6's last protocol" | No skill. Call the tool directly | `summarize(robot="abr6")`, then relay its `summary` |
+| "Summarize abr6", "summary of abr6's latest/recent run", "what happened on abr6's last protocol" | No skill. Call the tool directly | `summarize(robot="abr6")`, then give the key takeaway (the full summary is attached to the chat) |
 | Status of one robot or the fleet, "what's running", "what happened overnight" | `fleet-status` | `query_runs`, `get_run` |
 | Start, stop, restart a robot / driver | `run-control` | `list_scripts`, `query_runs(status=running)` |
 | Why did a run or robot fail, is it recurring | `failure-investigation` | `get_run`, `find_similar_failures` |
@@ -41,8 +41,10 @@ and, when present, `paths:`. Use `time` to resolve "overnight", "today", and
 on that robot. Each agent pulls the robot's latest protocol run logs from the
 robot itself, so neither needs a registry run. Do not look up registry runs
 before calling `summarize`, and do not refuse because the registry is empty.
-Relay the returned summary in your reply, shaped for the user's role (§5),
-and cite the `summary file:` path it ends with. The agent covers only the
+The returned summary is attached to the chat as a document the user can open
+and download, so do not paste it back. Reply with the key takeaway shaped for
+the user's role (§5), and cite the `summary file:` path it ends with. The
+agent covers only the
 robot's **latest** protocol run; for older runs, read existing files under
 `paths.summaries_dir`.
 

@@ -165,14 +165,14 @@ function RobotDrawer({ robot }: { robot: Robot }) {
                 void api.start(script).then(() => {
                   toast(`Started ${robotName(script)}`);
                   void client.invalidateQueries({ queryKey: ["fleet"] });
-                })
+                }).catch((error: Error) => toast.error(`Could not start ${robotName(script)}: ${error.message}`))
               }
             >
               Start {robotName(script)}
             </PrimaryButton>
           ))}
         {canStop && robot.active_driver && (
-          <SecondaryButton isDangerous onClick={() => void api.cancel(robot.active_driver!.run_id, false).then(() => toast("Stop requested. An approval is waiting."))}>
+          <SecondaryButton isDangerous onClick={() => void api.cancel(robot.active_driver!.run_id, false).then(() => toast("Stop requested. An approval is waiting.")).catch((error: Error) => toast.error(`Could not stop: ${error.message}`))}>
             Stop driver
           </SecondaryButton>
         )}

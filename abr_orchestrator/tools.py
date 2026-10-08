@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from agents import RunContextWrapper, function_tool
@@ -160,8 +161,34 @@ async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> 
     except Exception as exc:
         return json.dumps({"robot": robot, "ip": ip, "summary": None, "error": _failure(exc)})
     if not isinstance(text, str) or not text.strip():
-        text = None
-    return json.dumps({"robot": robot, "ip": ip, "summary": text})
+        return json.dumps({"robot": robot, "ip": ip, "summary": None})
+    out = {"robot": robot, "ip": ip, "summary": text}
+    # The "(summary file: ...)" footer is for the model, not for the document.
+    body = re.sub(r"\n+\(summary file: [^\n]*\)\s*$", "", text)
+    artifact = _attach(actor, f"{robot} protocol run summary", body)
+    if artifact:
+        out["artifact"] = artifact
+    return json.dumps(out)
+
+
+def _attach(actor: OrchestratorContext, title: str, markdown: str) -> dict | None:
+    """Save a document to this chat. The stream turns the returned reference into a card."""
+    from abr_orchestrator import store
+
+    try:
+        return store.save_artifact(_state(), actor.conversation_id, title, markdown, f"{actor.user_id} ({actor.role})")
+    except Exception:
+        return None
+
+
+async def create_artifact(ctx: RunContextWrapper[OrchestratorContext], title: str, markdown: str) -> str:
+    """Attach a markdown document to the chat so the user can open, copy and download it.
+    Use it for reports and write-ups longer than a few lines (weekly report, comparison,
+    run write-up). Not for short answers. Reply with one or two sentences; do not repeat the document."""
+    artifact = _attach(_actor(ctx), title, markdown)
+    if artifact is None:
+        return json.dumps({"error": "could not save the document; put it in your reply instead"})
+    return json.dumps({"artifact": artifact})
 
 
 async def file_ticket(
@@ -228,6 +255,7 @@ _ALL = [
     function_tool(find_similar_failures),
     function_tool(read_summary),
     function_tool(summarize),
+    function_tool(create_artifact),
     function_tool(file_ticket, needs_approval=True),
     function_tool(list_schedules),
     function_tool(fleet_status),

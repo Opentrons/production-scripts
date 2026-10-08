@@ -407,6 +407,31 @@ def summary_file(name: str, user: User = Depends(current_user)):
     return PlainTextResponse(text)
 
 
+@app.get("/api/artifacts/{artifact_id}")
+def artifact(artifact_id: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import store
+
+    row = store.get_artifact(_state(), artifact_id)
+    return {key: row[key] for key in ("id", "title", "content", "created_by", "created_at")}
+
+
+@app.get("/api/artifacts/{artifact_id}/download")
+def artifact_download(artifact_id: str, user: User = Depends(current_user)):
+    del user
+    import re
+
+    from abr_orchestrator import store
+
+    row = store.get_artifact(_state(), artifact_id)
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", row["title"]).strip("-") or "document"
+    return PlainTextResponse(
+        row["content"],
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}.md"'},
+    )
+
+
 @app.get("/api/agents")
 def agents(user: User = Depends(current_user)):
     del user

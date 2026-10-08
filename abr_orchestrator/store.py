@@ -104,6 +104,18 @@ _MIGRATIONS: list[list[str]] = [
         )""",
         "CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id)",
     ],
+    # 4: documents the assistant attaches to a chat (summaries, reports).
+    [
+        """CREATE TABLE IF NOT EXISTS artifacts (
+          id TEXT PRIMARY KEY,
+          conversation_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_artifacts_conversation ON artifacts(conversation_id)",
+    ],
 ]
 
 _SESSION_HOURS = 8
@@ -504,6 +516,31 @@ def rename_conversation(state_dir: Path, conv_id: str, title: str) -> None:
         con.close()
 
 
+def save_artifact(state_dir: Path, conv_id: str, title: str, content: str, created_by: str) -> dict:
+    """Store a markdown document for a chat. Returns the small reference the UI renders as a card."""
+    ref = {"id": f"art_{uuid.uuid4().hex[:12]}", "title": (title or "").strip()[:120] or "Document"}
+    con = _db(state_dir)
+    try:
+        con.execute(
+            "INSERT INTO artifacts (id, conversation_id, title, content, created_by, created_at) VALUES (?,?,?,?,?,?)",
+            (ref["id"], conv_id, ref["title"], content, created_by, _now()),
+        )
+    finally:
+        con.close()
+    return ref
+
+
+def get_artifact(state_dir: Path, artifact_id: str) -> dict:
+    con = _db(state_dir)
+    try:
+        row = con.execute("SELECT * FROM artifacts WHERE id=?", (artifact_id,)).fetchone()
+    finally:
+        con.close()
+    if row is None:
+        raise StoreError("not found", 404)
+    return _row(row)
+
+
 def delete_conversation(state_dir: Path, conv_id: str) -> None:
     _get_conversation(state_dir, conv_id)
     con = _db(state_dir)
@@ -511,6 +548,7 @@ def delete_conversation(state_dir: Path, conv_id: str) -> None:
         con.execute("BEGIN IMMEDIATE")
         con.execute("DELETE FROM ui_turns WHERE conversation_id=?", (conv_id,))
         con.execute("DELETE FROM approvals WHERE conversation_id=?", (conv_id,))
+        con.execute("DELETE FROM artifacts WHERE conversation_id=?", (conv_id,))
         con.execute("DELETE FROM conversations WHERE id=?", (conv_id,))
         con.commit()
     except Exception:

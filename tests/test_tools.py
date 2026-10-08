@@ -25,6 +25,7 @@ _ALL = {
     "find_similar_failures",
     "read_summary",
     "summarize",
+    "create_artifact",
     "file_ticket",
     "list_schedules",
     "fleet_status",
@@ -119,9 +120,16 @@ def main():
         assert body.endswith("\n\u2026 more available") and body.startswith("x" * 1500)
         assert json.loads(tools.read_summary(b)) == {"summary": None}
 
-        assert json.loads(_call(tools.summarize, developer, "ABR1")) == {
-            "robot": "ABR1", "ip": _IP, "summary": "ok"
-        }
+        made = json.loads(_call(tools.summarize, developer, "ABR1"))
+        artifact = made.pop("artifact")
+        assert made == {"robot": "ABR1", "ip": _IP, "summary": "ok"}
+        from abr_orchestrator import store
+
+        saved = store.get_artifact(tmp, artifact["id"])
+        assert saved["content"] == "ok" and saved["title"] == "ABR1 protocol run summary"
+        assert saved["conversation_id"] == "conv" and saved["created_by"] == f"{_USER} (developer)"
+        made_doc = json.loads(_call(tools.create_artifact, manager, "Weekly", "# Week"))
+        assert store.get_artifact(tmp, made_doc["artifact"]["id"])["content"] == "# Week"
         assert summary_calls == [(_IP, None, f"orchestrator:{_USER}")]
         assert json.loads(_call(tools.summarize, manager, "abr6"))["ip"] == "10.14.19.114"
         assert json.loads(_call(tools.summarize, manager, "Ultima"))["ip"] == "10.14.19.159"
