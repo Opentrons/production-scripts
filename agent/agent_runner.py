@@ -1,4 +1,5 @@
 import asyncio
+import glob
 import os
 import re
 import threading
@@ -356,12 +357,55 @@ async def _stop_when_dashboard(robot_ip: str, result) -> None:
         await asyncio.sleep(0.5)
 
 
-async def _attach_odd(session, cdp_url: str) -> None:
-    cli = shutil.which("playwright-cli")
+def _tool_dirs() -> list[str]:
+    """Places npm puts global CLIs. A systemd service has a minimal PATH that misses most of them."""
+    home = Path.home()
+    dirs = [
+        home / ".local" / "bin",
+        home / ".npm-global" / "bin",
+        Path("/usr/local/bin"),
+        Path("/opt/homebrew/bin"),
+        Path("/usr/bin"),
+        EXAMPLE_DIR.parent / "node_modules" / ".bin",
+        Path("/opt/abr/node_modules/.bin"),
+    ]
+    for pattern in ("/home/*/.local/bin", "/home/*/.npm-global/bin", "/home/*/.nvm/versions/node/*/bin",
+                    "/opt/*/bin", "/usr/local/lib/node_modules/.bin"):
+        dirs += sorted(Path(p) for p in glob.glob(pattern))
+    return [str(d) for d in dirs if d.is_dir()]
+
+
+def ensure_playwright_cli() -> str:
+    """
+    Return the playwright-cli path and put its directory (and node's) on this process's PATH.
+
+    The sandbox copies the process environment, so the agent's own shell finds the CLI too.
+    ABR_PLAYWRIGHT_CLI overrides the search.
+    """
+    cli = os.environ.get("ABR_PLAYWRIGHT_CLI") or shutil.which("playwright-cli")
+    searched = _tool_dirs()
+    if cli is None:
+        cli = shutil.which("playwright-cli", path=os.pathsep.join(searched))
     if cli is None:
         raise RuntimeError(
-            "playwright-cli is not on PATH. Install it with: npm install -g @playwright/cli"
+            "playwright-cli not found on PATH or in "
+            + ", ".join(searched)
+            + ". Install it with: npm install -g @playwright/cli, or set ABR_PLAYWRIGHT_CLI."
         )
+    # The CLI is a node script (#!/usr/bin/env node), so node must resolve too.
+    extra = [str(Path(cli).parent)]
+    if shutil.which("node") is None:
+        node = shutil.which("node", path=os.pathsep.join([str(Path(cli).parent), *searched]))
+        if node is None:
+            raise RuntimeError(f"playwright-cli is at {cli}, but node is not on PATH or in {searched}")
+        extra.append(str(Path(node).parent))
+    current = os.environ.get("PATH", "").split(os.pathsep)
+    os.environ["PATH"] = os.pathsep.join([d for d in extra if d not in current] + current)
+    return cli
+
+
+async def _attach_odd(session, cdp_url: str) -> None:
+    cli = ensure_playwright_cli()
     result = await session.exec(cli, "attach", f"--cdp={cdp_url}")
     if result.ok():
         return

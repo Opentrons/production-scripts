@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 # from typing import Any
 
@@ -37,6 +38,12 @@ EXAMPLE_DIR = Path(__file__).resolve().parent
 def sandbox_manifest(host_repo_dir: Path) -> Manifest:
     """Manifest with temp dirs under the workspace (seatbelt blocks /var/folders)."""
     tmp = host_repo_dir / ".tmp"
+    if tmp.exists() and not os.access(tmp, os.W_OK | os.X_OK) or (
+        (tmp / "pw-daemon").exists() and not os.access(tmp / "pw-daemon", os.W_OK | os.X_OK)
+    ):
+        # Left behind by another user (for example a hand run as admin); playwright-cli
+        # would fail with EACCES creating its daemon dir. Use one this user owns.
+        tmp = host_repo_dir / f".tmp-{os.getuid()}"
     daemon = tmp / "pw-daemon"
     tmp.mkdir(parents=True, exist_ok=True)
     daemon.mkdir(parents=True, exist_ok=True)
