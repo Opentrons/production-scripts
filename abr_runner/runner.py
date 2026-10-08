@@ -73,8 +73,11 @@ def _uuid7() -> uuid.UUID:
     # uuid.uuid7 is Python 3.14+; the Pi runs 3.13. Same layout: 48-bit ms timestamp, then random.
     if hasattr(uuid, "uuid7"):
         return uuid.uuid7()
+    # UUID(version=7) is rejected before 3.14, so set the version/variant bits by hand.
     rand = int.from_bytes(os.urandom(10), "big")
-    return uuid.UUID(int=(time.time_ns() // 1_000_000) << 80 | rand, version=7)
+    rand_a, rand_b = rand >> 68, rand & ((1 << 62) - 1)  # 12 + 62 random bits
+    n = (time.time_ns() // 1_000_000) << 80 | 7 << 76 | rand_a << 64 | 0b10 << 62 | rand_b
+    return uuid.UUID(int=n)
 
 
 def _now() -> str:

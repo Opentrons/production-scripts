@@ -87,8 +87,9 @@ Default layout (adapt with the persona; managers get `manager-brief`):
 4. Coverage: which runs had missing stdout, which counts are partial, which
    robots had no driver in the window.
 
-Save long reports to scratch (for example `reports/fleet-<window>.md`) only if
-the user asks for a file, and give the path.
+For a long report, or when the user asks for a file, call
+`create_artifact(title, markdown)` so it is attached to the chat. Do not write
+it to scratch or give a path.
 
 ## Anti-patterns
 

@@ -25,6 +25,7 @@ _ALL = {
     "find_similar_failures",
     "read_summary",
     "summarize",
+    "attach_summary",
     "create_artifact",
     "file_ticket",
     "list_schedules",
@@ -128,6 +129,11 @@ def main():
         saved = store.get_artifact(tmp, artifact["id"])
         assert saved["content"] == "ok" and saved["title"] == "ABR1 protocol run summary"
         assert saved["conversation_id"] == "conv" and saved["created_by"] == f"{_USER} (developer)"
+        attached = json.loads(_call(tools.attach_summary, manager, a))
+        assert store.get_artifact(tmp, attached["artifact"]["id"])["content"] == "x" * 1600
+        assert attached["artifact"]["title"] == "summary"
+        assert "no summary file" in json.loads(_call(tools.attach_summary, manager, b))["error"]
+        assert "error" in json.loads(_call(tools.attach_summary, manager, "", "../etc/passwd"))
         made_doc = json.loads(_call(tools.create_artifact, manager, "Weekly", "# Week"))
         assert store.get_artifact(tmp, made_doc["artifact"]["id"])["content"] == "# Week"
         assert summary_calls == [(_IP, None, f"orchestrator:{_USER}")]

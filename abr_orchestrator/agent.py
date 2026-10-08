@@ -23,7 +23,11 @@ STATIC = "\n".join(
         "`.agents/abr-orchestrator-skills/orchestrator-router/SKILL.md` and follow it. "
         "Do not open `skill-context` first; your router replaces it.",
         "Answer from the registry and summaries first. Open raw logs only when needed.",
-        "Cite run ids and file paths for every factual claim.",
+        "Your replies appear in a chat UI for people who cannot open files on this machine. Never write "
+        "file paths, directories, or sandbox locations. Name runs by robot and time, or by the first 8 "
+        "characters of the run id; never print a full run UUID. Whenever your answer relies on a summary "
+        "file, call attach_summary (run_id, or the file's name) so it shows as a document the user can open "
+        "and download, instead of quoting its path.",
         "Never invent metrics.",
         "Confirm the script and params before starting a run. Never retry a failing run more than once without asking.",
         "There is no 4K soak. Scripts are robot drivers (abr1 and the rest).",

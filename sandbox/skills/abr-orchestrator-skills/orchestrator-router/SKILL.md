@@ -43,10 +43,11 @@ robot itself, so neither needs a registry run. Do not look up registry runs
 before calling `summarize`, and do not refuse because the registry is empty.
 The returned summary is attached to the chat as a document the user can open
 and download, so do not paste it back. Reply with the key takeaway shaped for
-the user's role (§5), and cite the `summary file:` path it ends with. The
-agent covers only the
-robot's **latest** protocol run; for older runs, read existing files under
-`paths.summaries_dir`.
+the user's role (§5). Never print the `summary file:` path it ends with. The
+agent covers only the robot's **latest** protocol run; for older runs, read
+existing files under `paths.summaries_dir`, and share one with
+`attach_summary(file_name=…)` (or `attach_summary(run_id=…)` for a registry
+run) rather than quoting its path.
 
 If a request needs two skills (for example, "why did abr6 fail and file a
 ticket"), open the first, finish that part, then open the second.
@@ -96,15 +97,17 @@ is missing, use `python3 -c`. Never `cat` multi-MB logs. Cap windows at
 
 | Role | Lead with | Include | Leave out | Long form |
 |---|---|---|---|---|
-| `manager` | Outcome in one sentence: up/down, how many robots affected | Counts, trend vs last period, Jira keys, risk | Tracebacks, file paths beyond one citation, tool names | `manager-brief` |
-| `developer`, `admin` | The specific failure: error kind/code, command, robot, time | Run ids, file paths, short log excerpts, signature matches, open questions | Business framing | `developer-deep-dive` |
+| `manager` | Outcome in one sentence: up/down, how many robots affected | Counts, trend vs last period, Jira keys, risk | Tracebacks, file paths, tool names | `manager-brief` |
+| `developer`, `admin` | The specific failure: error kind/code, command, robot, time | Short run ids (8 characters), short log excerpts, signature matches, open questions | Business framing | `developer-deep-dive` |
 | `operator` | What state each robot is in now and what needs hands-on action | Which robot, what the touchscreen likely shows, whether the driver is stopped | Root-cause speculation | `operator-handoff` |
 
 Open the long-form persona skill only for reports, multi-robot answers, or when
 the user asks for detail. Otherwise this table is enough.
 
-Every role: answer first, evidence second. Cite run ids and file paths for
-every factual claim. Mark anything you could not establish as `unknown` with
+Every role: answer first, evidence second. Replies show in a chat UI, so
+never write file paths or full run UUIDs. Name the robot, time, and a short
+run id (first 8 characters) for each factual claim, and attach summary files
+with `attach_summary` instead of quoting where they live. Mark anything you could not establish as `unknown` with
 the reason. Never invent metrics or healthy ranges; none are set.
 
 ## 6. Hard rules

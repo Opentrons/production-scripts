@@ -126,8 +126,9 @@ You do not have `error.jpg` or the protocol source in your sandbox. Do not fill
 Include, in this order, shaped by the router's persona table:
 
 1. **What failed**: layer (driver / protocol / both), robot, time window.
-2. **Evidence**: run id, the exception or error kind/code, failing command if
-   known, file paths.
+2. **Evidence**: short run id, the exception or error kind/code, failing
+   command if known. No file paths; if you used a summary file, call
+   `attach_summary` so the user can open it.
 3. **Recurring?** Signature matches (driver) and prior Jira keys in stdout.
 4. **Ticket status**: filed (key), not filed, or not ticket-worthy (a missing
    tip is user error).

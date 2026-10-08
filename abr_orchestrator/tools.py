@@ -181,6 +181,30 @@ def _attach(actor: OrchestratorContext, title: str, markdown: str) -> dict | Non
         return None
 
 
+async def attach_summary(ctx: RunContextWrapper[OrchestratorContext], run_id: str = "", file_name: str = "") -> str:
+    """Attach an existing summary file to the chat as a document the user can open and download.
+    Pass a registry run_id (its summary file) or the summary file's name. Call it whenever your
+    answer relies on a summary file, instead of quoting its path."""
+    from abr_orchestrator import fleet
+
+    try:
+        if run_id:
+            found = abr_runner.get_run(_state(), run_id).get("summary_path")
+            if not found or not Path(found).is_file():
+                raise ValueError("that run has no summary file")
+            path = Path(found)
+            text = path.read_text(errors="replace")
+        else:
+            path = Path(file_name)
+            text = fleet.read_summary_file(path.name)
+    except Exception as exc:
+        return json.dumps({"error": _failure(exc)})
+    artifact = _attach(_actor(ctx), path.stem, text)
+    if artifact is None:
+        return json.dumps({"error": "could not attach the summary"})
+    return json.dumps({"artifact": artifact})
+
+
 async def create_artifact(ctx: RunContextWrapper[OrchestratorContext], title: str, markdown: str) -> str:
     """Attach a markdown document to the chat so the user can open, copy and download it.
     Use it for reports and write-ups longer than a few lines (weekly report, comparison,
@@ -255,6 +279,7 @@ _ALL = [
     function_tool(find_similar_failures),
     function_tool(read_summary),
     function_tool(summarize),
+    function_tool(attach_summary),
     function_tool(create_artifact),
     function_tool(file_ticket, needs_approval=True),
     function_tool(list_schedules),
