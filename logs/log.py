@@ -8,11 +8,8 @@ from logs.robot_logs import get_logs as get_robot_logs
 
 HOST_REPO_DIR = Path(__file__).parent.parent / "sandbox"
 
-async def get_logs(robot_ip: str):
-    """
-    Get the logs from the robot.
-    """
-    latest = HOST_REPO_DIR / "logs" / "latest"
+
+def _fetch_logs(robot_ip: str, latest: Path) -> None:
     if latest.exists():
         shutil.rmtree(latest)
     latest.mkdir(parents=True)
@@ -21,7 +18,26 @@ async def get_logs(robot_ip: str):
     with zipfile.ZipFile(zip_path) as zf:
         zf.extractall(latest)
 
-def get_image(robot_ip: str):
+
+async def get_logs(robot_ip: str):
+    """
+    Get the logs from the robot.
+    """
+    _fetch_logs(robot_ip, HOST_REPO_DIR / "logs" / "latest")
+
+
+def collect(robot_ip: str, root: Path, need_image: bool = False) -> None:
+    """Blocking. Fetch logs, protocol intent, and optionally the error image into root.
+
+    Run it in a thread: it does several seconds of network and SSH work.
+    """
+    _fetch_logs(robot_ip, root / "logs" / "latest")
+    get_protocol(robot_ip, root)
+    if need_image:
+        get_image(robot_ip, root)
+
+
+def get_image(robot_ip: str, root: Path = HOST_REPO_DIR):
     """
     Get the image from the robot.
     """
@@ -33,7 +49,7 @@ def get_image(robot_ip: str):
     images = requests.get(
         f"{base}/dataFiles/{run_id}/images", headers=headers, timeout=10
     ).json()["data"]
-    dest = HOST_REPO_DIR / "error.jpg"
+    dest = root / "error.jpg"
     if not images:
         dest.unlink(missing_ok=True)
         return None
@@ -44,7 +60,7 @@ def get_image(robot_ip: str):
     dest.write_bytes(image.content)
     return image.content
 
-def get_protocol(robot_ip: str):
+def get_protocol(robot_ip: str, root: Path = HOST_REPO_DIR):
     """
     Get the protocol from the robot.
     """
@@ -62,7 +78,7 @@ def get_protocol(robot_ip: str):
         headers=headers,
         timeout=30,
     ).json()
-    (HOST_REPO_DIR / "protocol_intent.json").write_text(
+    (root / "protocol_intent.json").write_text(
         json.dumps(
             {
                 "protocol_id": protocol["id"],

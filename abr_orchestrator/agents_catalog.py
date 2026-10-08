@@ -78,11 +78,9 @@ def _normalize(name: str) -> str:
 
 def _agent_model() -> tuple[str, str | None]:
     try:
-        from agent import agent_runner
+        from agent import agent_model
 
-        model = getattr(agent_runner, "AGENT_MODEL", None)
-        if model:
-            return str(model), None
+        return agent_model.get(), None
     except Exception:
         pass
     return _FALLBACK_MODEL, _MODEL_NOTE

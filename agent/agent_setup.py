@@ -8,7 +8,7 @@ from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 # from openai.types.responses import ResponseTextDeltaEvent
 from agent import build_prompts
-from ticketing.jira import attach_jira_file, create_jira_issue
+from ticketing.jira import attach_jira_file_in, create_jira_issue
 # TEMPORARILY DISABLED with protocol agent — re-enable later
 # from analysis import analysis as run_protocol_analysis
 
@@ -164,7 +164,7 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
             build_prompts.build_jira_system_prompt()
         ),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
-        tools=[create_jira_issue, attach_jira_file],
+        tools=[create_jira_issue, attach_jira_file_in(HOST_REPO_DIR)],
         capabilities=[
             _JiraFilesystem(),
             _RelativePathShell(),
