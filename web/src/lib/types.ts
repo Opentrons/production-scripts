@@ -8,6 +8,9 @@ export type ProtocolRun = {
   id?: string;
   protocolName?: string | null;
   status: WellStatus;
+  robotStatus?: string | null;
+  errors?: RobotError[];
+  hasEverEnteredErrorRecovery?: boolean;
   error_notch?: boolean;
   createdAt?: string | null;
   startedAt?: string | null;
@@ -101,7 +104,14 @@ export type RunRow = {
   finished_at?: string | null;
   error_excerpt?: string | null;
   requested_by?: string;
+  request_reason?: string | null;
+  params?: string | null;
+  exit_code?: number | null;
+  pid?: number | null;
+  schedule_id?: string | null;
 };
+
+export type DriverRobotRuns = { robot: string | null; ip: string | null; runs: ProtocolRun[] };
 
 export type AnyRun = {
   kind: "robot" | "driver";

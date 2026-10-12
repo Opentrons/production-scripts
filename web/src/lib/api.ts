@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, Approval, ArtifactDoc, ChatJobs, Conversation, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, Approval, ArtifactDoc, ChatJobs, Conversation, DriverRobotRuns, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", ...init });
@@ -29,6 +29,7 @@ export const api = {
   robotCommands: (robot: string, id: string) =>
     read<RobotCommand[]>(`/api/robots/${encodeURIComponent(robot)}/runs/${encodeURIComponent(id)}/commands`),
   run: (id: string) => read<RunRow & { metrics?: Record<string, number> }>(`/api/runs/${id}`),
+  driverRobotRuns: (id: string) => read<DriverRobotRuns>(`/api/runs/${id}/robot-runs`),
   events: (id: string) => read<Array<Record<string, unknown>>>(`/api/runs/${id}/events`),
   stdout: (id: string) =>
     read<{ text: string; summaries: string[]; tickets: string[]; logs_collected: number }>(`/api/runs/${id}/stdout`),

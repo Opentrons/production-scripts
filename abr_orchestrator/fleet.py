@@ -234,6 +234,19 @@ def driver_for(state_dir: Path, robot: str, created_at) -> dict | None:
     return _brief(run, True) if run else None
 
 
+def robot_runs_for(state_dir: Path, run_id: str, protocol_runs=None) -> dict:
+    """The robot a driver run drove and the robot runs created while it was running, newest first."""
+    run = get_run(Path(state_dir), run_id)
+    robot = next((name for name, ids in _drivers_by_robot(state_dir).items() if run["script_id"] in ids), None)
+    if robot is None:
+        return {"robot": None, "ip": None, "runs": []}
+    windows = _windows([run])
+    rows = [row for row in _protocol_rows(protocol_runs, ROBOTS[robot])[0] if _driver_at(windows, row.get("createdAt"))]
+    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    rows.sort(key=lambda row: _ts(row.get("createdAt")) or epoch, reverse=True)
+    return {"robot": robot, "ip": ROBOTS[robot], "runs": rows}
+
+
 def all_runs(state_dir: Path, protocol_runs=None) -> list[dict]:
     """Every run the robots report, plus driver runs that never reached a robot, newest first.
 

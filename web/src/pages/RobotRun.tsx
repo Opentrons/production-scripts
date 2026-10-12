@@ -30,7 +30,7 @@ type Filter = "all" | "failed" | "notes";
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
-function Section({ title, ask, children }: { title: string; ask?: ReactNode; children: ReactNode }) {
+export function Section({ title, ask, children }: { title: string; ask?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-lg border bg-card p-4">
       <div className="mb-3 flex items-center gap-2">
@@ -42,7 +42,7 @@ function Section({ title, ask, children }: { title: string; ask?: ReactNode; chi
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
+export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
   return (
     <div className="rounded-lg border bg-card px-4 py-3">
       <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{label}</StyledText>
@@ -51,7 +51,7 @@ function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 
   );
 }
 
-function ErrorCard({ error, extra, ask }: { error: RobotError; extra?: ReactNode; ask: ReactNode }) {
+export function ErrorCard({ error, extra, ask }: { error: RobotError; extra?: ReactNode; ask: ReactNode }) {
   return (
     <div className="rounded-lg border border-[var(--error)]/40 bg-[color-mix(in_oklch,var(--error),transparent_94%)] p-3">
       <div className="flex items-start gap-2">
@@ -79,6 +79,27 @@ function ErrorCard({ error, extra, ask }: { error: RobotError; extra?: ReactNode
 
 export function RobotRunPage() {
   const { robot, runId } = useParams({ strict: false }) as { robot: string; runId: string };
+  return <RobotRunView robot={robot} runId={runId} />;
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: Array<[T, string]>; onChange: (value: T) => void }) {
+  return (
+    <div className="inline-flex flex-wrap rounded-lg bg-muted p-[3px]">
+      {options.map(([id, text]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onChange(id)}
+          className={`rounded-md px-2.5 py-1 text-sm ${value === id ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function RobotRunView({ robot, runId, embedded = false }: { robot: string; runId: string; embedded?: boolean }) {
   const detail = useQuery({
     queryKey: ["robot-run", robot, runId],
     queryFn: () => api.robotRun(robot, runId),
@@ -136,10 +157,10 @@ export function RobotRunPage() {
     setScrollTo(failed[0].index);
   }, [failed, jumped]);
 
-  if (detail.isLoading) return <div className="p-6"><Skeleton className="h-40 w-full" /></div>;
+  if (detail.isLoading) return <div className={embedded ? "" : "p-6"}><Skeleton className="h-40 w-full" /></div>;
   if (detail.isError || !data || !run || !name) {
     return (
-      <div className="p-6">
+      <div className={embedded ? "" : "p-6"}>
         <Banner type="error">
           {detail.error?.message === "robot did not answer" ? `${robotName(robot)} did not answer, and this run is not in the recent cache.` : "This run was not found."}
         </Banner>
@@ -165,6 +186,7 @@ export function RobotRunPage() {
   const errorCount = runErrors.length + stepErrors.length;
   const firstFailure = failed[0];
   const done = steps.filter((step) => step.status === "succeeded").length;
+  const reached = steps.filter((step) => step.status !== "queued");
   const setup = {
     pipettes: run.pipettes || [],
     modules: run.modules || [],
@@ -204,12 +226,34 @@ export function RobotRunPage() {
     ["steps", `Steps${steps.length ? ` (${steps.length})` : ""}`],
     ["errors", `Errors${errorCount ? ` (${errorCount})` : ""}`],
     ["setup", "Setup"],
-    ...(data.driver ? ([["driver", "Driver"]] as Array<[Tab, string]>) : []),
+    ...(data.driver && !embedded ? ([["driver", "Driver"]] as Array<[Tab, string]>) : []),
     ["raw", "Raw"],
   ];
 
+  const chips = (
+    <>
+      <Chip type={CHIP[run.well]} text={run.status ? words(run.status) : WELL_WORD[run.well]} chipSize="small" background pulseIcon={live} hasIcon={live || run.well === "error"} />
+      {run.hasEverEnteredErrorRecovery && <Chip type="warning" text="Error recovery used" chipSize="small" background />}
+    </>
+  );
+
   return (
-    <div className="h-full overflow-auto">
+    <div className={embedded ? "" : "h-full overflow-auto"}>
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <StyledText desktopStyle="bodyLargeSemiBold" as="h2" className="min-w-0 truncate">{protocol}</StyledText>
+          {chips}
+          <span className="nums text-sm text-muted-foreground">
+            <span className="font-mono">{run.id.slice(0, 8)}</span> · {localTime(run.startedAt || run.createdAt)}
+          </span>
+          <span className="ml-auto flex items-center gap-2">
+            <Link to="/runs/robot/$robot/$runId" params={{ robot, runId: run.id }} className="text-sm font-semibold text-primary">
+              Open full page
+            </Link>
+            <AskAgent subject={subject} target={tabAsk[tab]} />
+          </span>
+        </div>
+      ) : (
       <PageHeader
         title={protocol}
         subtitle={
@@ -233,8 +277,7 @@ export function RobotRunPage() {
           </BreadcrumbList>
         </Breadcrumb>
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <Chip type={CHIP[run.well]} text={run.status ? words(run.status) : WELL_WORD[run.well]} chipSize="small" background pulseIcon={live} hasIcon={live || run.well === "error"} />
-          {run.hasEverEnteredErrorRecovery && <Chip type="warning" text="Error recovery used" chipSize="small" background />}
+          {chips}
           {data.driver ? (
             <Link to="/runs/$runId" params={{ runId: data.driver.run_id }} className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-semibold text-primary">
               Driver · {data.driver.run_id.slice(0, 8)}
@@ -244,8 +287,9 @@ export function RobotRunPage() {
           )}
         </div>
       </PageHeader>
+      )}
 
-      <div className="grid gap-4 px-6 py-5">
+      <div className={embedded ? "grid gap-4" : "grid gap-4 px-6 py-5"}>
         {!data.reachable && (
           <Banner type="warning">{robotName(robot)} did not answer. Showing what the server last saw; steps and setup need the robot.</Banner>
         )}
@@ -257,7 +301,11 @@ export function RobotRunPage() {
           <Stat label="Error recovery" value={run.hasEverEnteredErrorRecovery ? "Used" : "Not used"} tone={run.hasEverEnteredErrorRecovery ? "text-[var(--recovered-text)]" : ""} />
         </div>
 
-        <Tabs tabs={tabs.map(([id, text]) => ({ text, isActive: tab === id, onClick: () => setTab(id) }))} />
+        {embedded ? (
+          <Segmented value={tab} options={tabs} onChange={setTab} />
+        ) : (
+          <Tabs tabs={tabs.map(([id, text]) => ({ text, isActive: tab === id, onClick: () => setTab(id) }))} />
+        )}
 
         {tab === "overview" && (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -288,9 +336,9 @@ export function RobotRunPage() {
                 )}
               </Section>
               {steps.length > 0 && (
-                <Section title="Last steps" ask={<AskAgent compact subject={subject} target={{ area: "the last steps of the run", context: steps.slice(-8).map((s) => `${s.index + 1}. ${label(s)} [${s.status}]`) }} />}>
+                <Section title="Latest steps" ask={<AskAgent compact subject={subject} target={{ area: "the latest steps of the run", context: reached.slice(-8).map((s) => `${s.index + 1}. ${label(s)} [${s.status}]`) }} />}>
                   <ol className="grid gap-1 text-sm">
-                    {steps.slice(-6).map((step) => (
+                    {reached.slice(-6).map((step) => (
                       <li key={step.id} className="flex items-center gap-2">
                         <span className={`size-2 shrink-0 rounded-full ${DOT[step.status] || DOT.queued}`} aria-label={step.status} />
                         <button type="button" className="nums w-12 shrink-0 text-left text-muted-foreground hover:text-primary" onClick={() => jumpTo(step.index)}>

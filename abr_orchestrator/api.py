@@ -413,6 +413,18 @@ def one_run(run_id: str, user: User = Depends(current_user)):
     return run
 
 
+@app.get("/api/runs/{run_id}/robot-runs")
+def driver_robot_runs(run_id: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    protocol = app.state.robots.snapshot() if getattr(app.state, "robots", None) else {}
+    try:
+        return fleet_mod.robot_runs_for(_state(), run_id, protocol)
+    except ValueError:
+        raise HTTPException(404, "not found") from None
+
+
 @app.get("/api/runs/{run_id}/events")
 def run_events(run_id: str, user: User = Depends(current_user)):
     del user

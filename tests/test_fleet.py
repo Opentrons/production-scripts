@@ -117,6 +117,10 @@ def main():
         assert by_id[old]["kind"] == "driver"
         assert every[0]["id"] == "robot-1"
         assert every[-1]["id"] == old
+        driven = fleet.robot_runs_for(state, running, protocol_runs)
+        assert driven["robot"] == "abr7"
+        assert [row["id"] for row in driven["runs"]] == ["robot-1"]
+        assert fleet.robot_runs_for(state, queued, protocol_runs)["runs"] == []
 
         markers = fleet.parse_markers(run_dir / "stdout.log", run_id=finished)
         assert markers["summaries"] == ["Olink Target 96 48 v3 Deck Safe 2026-10-05 12-02-15.md"]
