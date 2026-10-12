@@ -114,6 +114,58 @@ export type AnyRun = {
   driver: string | null;
 };
 
+export type RobotError = {
+  id?: string;
+  errorType?: string;
+  errorCode?: string | null;
+  detail?: string;
+  createdAt?: string;
+  wrappedErrors?: RobotError[];
+};
+
+export type RobotRunRecord = {
+  id: string;
+  status: string | null;
+  well: WellStatus;
+  protocolName?: string | null;
+  createdAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  current?: boolean;
+  errors?: RobotError[];
+  hasEverEnteredErrorRecovery?: boolean;
+  actions?: Array<{ id: string; createdAt: string; actionType: string }>;
+  pipettes?: Array<{ id: string; pipetteName: string; mount: string }>;
+  modules?: Array<{ id: string; model: string; location?: { slotName?: string }; serialNumber?: string }>;
+  labware?: Array<{ id: string; loadName: string; displayName?: string | null; location?: unknown; definitionUri?: string }>;
+  liquids?: Array<{ id: string; displayName: string; description?: string }>;
+  labwareOffsets?: unknown[];
+  runTimeParameters?: Array<{ displayName: string; variableName?: string; value: unknown; type?: string }>;
+};
+
+export type RobotRunDetail = {
+  reachable: boolean;
+  robot: string;
+  run: RobotRunRecord;
+  protocol: { name: string | null; metadata: Record<string, unknown>; files: string[]; robotType?: string | null } | null;
+  command_errors: RobotError[];
+  driver: DriverBrief | null;
+};
+
+export type RobotCommand = {
+  index: number;
+  id: string;
+  commandType: string;
+  status: string;
+  intent?: string | null;
+  params: Record<string, unknown>;
+  error: { errorType?: string; errorCode?: string | null; detail?: string } | null;
+  notes: Array<{ noteKind?: string; shortMessage?: string; longMessage?: string }>;
+  createdAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+};
+
 export type ArtifactRef = { id: string; title: string };
 
 export type SubagentJob = { job_id: string; agent: "summary" | "jira"; robot: string; started_at: string; done: boolean };

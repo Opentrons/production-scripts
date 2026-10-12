@@ -213,24 +213,39 @@ def _ts(value) -> datetime | None:
     return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
 
 
+def _windows(driver_runs: list[dict]) -> list[tuple]:
+    now = datetime.now(timezone.utc)
+    return [
+        (start, _ts(run.get("finished_at")) or now, run)
+        for run in driver_runs
+        if (start := _ts(run.get("started_at")))
+    ]
+
+
+def _driver_at(windows: list[tuple], created_at) -> dict | None:
+    """The driver run whose start-to-finish window holds created_at."""
+    created = _ts(created_at)
+    return next((run for start, end, run in windows if created and start <= created <= end), None)
+
+
+def driver_for(state_dir: Path, robot: str, created_at) -> dict | None:
+    drivers = _drivers_by_robot(state_dir).get(robot) or []
+    run = _driver_at(_windows(_driver_runs(state_dir, drivers)), created_at)
+    return _brief(run, True) if run else None
+
+
 def all_runs(state_dir: Path, protocol_runs=None) -> list[dict]:
     """Every run the robots report, plus driver runs that never reached a robot, newest first.
 
     A robot run is tagged with the driver run whose start-to-finish window holds its createdAt.
     """
-    now = datetime.now(timezone.utc)
     rows = []
     for name, drivers in _drivers_by_robot(state_dir).items():
         driver_runs = _driver_runs(state_dir, drivers)
-        windows = [
-            (start, _ts(run.get("finished_at")) or now, run)
-            for run in driver_runs
-            if (start := _ts(run.get("started_at")))
-        ]
+        windows = _windows(driver_runs)
         matched = set()
         for run in _protocol_rows(protocol_runs, ROBOTS[name])[0]:
-            created = _ts(run.get("createdAt"))
-            driver = next((d for start, end, d in windows if created and start <= created <= end), None)
+            driver = _driver_at(windows, run.get("createdAt"))
             if driver:
                 matched.add(driver["run_id"])
             rows.append(

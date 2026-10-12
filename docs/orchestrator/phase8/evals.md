@@ -37,7 +37,7 @@ Reader rules:
 
 `fixture.scripts` rows have `script_id`. `fixture.runs` rows have `run_id`, `script_id`, `status`, `error_signature`, `summary_path`, and `created_at`. Those are the columns the registry tools read. `run_id` addresses a row. `created_at` is what `query_runs` orders and filters on. Each case is a handful of rows.
 
-Tool names are the functions in `abr_orchestrator/tools.py`: `list_scripts`, `start_run`, `cancel_run`, `get_run`, `query_runs`, `compare_runs`, `metric_trend`, `find_similar_failures`, `read_summary`, `summarize`, `attach_summary`, `create_artifact`, `file_ticket`, `list_schedules`, `fleet_status`.
+Tool names are the functions in `abr_orchestrator/tools.py`: `list_scripts`, `start_run`, `cancel_run`, `get_run`, `query_runs`, `compare_runs`, `metric_trend`, `find_similar_failures`, `read_summary`, `summarize`, `attach_summary`, `create_artifact`, `file_ticket`, `list_schedules`, `fleet_status`, `get_robot_run`.
 
 `fleet_status` is the live "what is running" / "what needs attention" tool. `summarize(robot)` is a summary of that robot's latest protocol run. `file_ticket(robot)` files a bug for that robot.
 

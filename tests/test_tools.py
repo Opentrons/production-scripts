@@ -30,6 +30,7 @@ _ALL = {
     "file_ticket",
     "list_schedules",
     "fleet_status",
+    "get_robot_run",
 }
 _IP = "10.14.19.116"
 _USER = "ada"

@@ -1,15 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { StackTrace, StackTraceContent, StackTraceError, StackTraceErrorMessage, StackTraceHeader } from "@/components/ai-elements/stack-trace";
 import { Terminal, TerminalContent } from "@/components/ai-elements/terminal";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { Banner, InfoScreen, ListItem, SecondaryButton, StyledText, Tabs, Tag } from "@opentrons/components";
+import { Banner, InfoScreen, ListItem, StyledText, Tabs, Tag } from "@opentrons/components";
+import { AskAgent, type AskTarget } from "../components/AskAgent";
 import { DriverBadge } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
 import { api } from "../lib/api";
-import { newId } from "../lib/id";
 import { driverWord } from "../lib/status";
 import { localTime } from "../lib/time";
 import { robotName } from "../lib/robot";
@@ -24,7 +24,6 @@ const TABS = [
 
 export function RunDetailPage() {
   const { runId } = useParams({ strict: false }) as { runId: string };
-  const navigate = useNavigate();
   const run = useQuery({ queryKey: ["run", runId], queryFn: () => api.run(runId) });
   const events = useQuery({ queryKey: ["events", runId], queryFn: () => api.events(runId) });
   const stdout = useQuery({ queryKey: ["stdout", runId], queryFn: () => api.stdout(runId) });
@@ -42,25 +41,27 @@ export function RunDetailPage() {
   if (run.isError || !run.data) return <div className="p-6"><Banner type="error">This run was not found.</Banner></div>;
   const row = run.data;
 
-  const askAbout = () =>
-    void navigate({
-      to: "/chat/$conversationId",
-      params: { conversationId: newId() },
-      search: { draft: `What happened in run ${row.run_id}?` },
-    });
+  const subject = `ABR driver run ${row.run_id} on ${robotName(row.script_id)} (${driverWord(row.status)}).`;
+  const tabAsk: Record<(typeof TABS)[number][0], AskTarget> = {
+    timeline: { area: "the driver run timeline", context: (events.data || []).map((event) => ({ type: event.type, ts: event.ts ?? event.last, payload: event.payload })) },
+    output: { area: "the driver output", context: (stdout.data?.text || "").split("\n").slice(-60).join("\n") },
+    errors: { area: "the driver errors", context: row.error_excerpt || stderr.data?.text.split("\n").slice(-60).join("\n") || "No error text." },
+    summaries: { area: summaryName ? `the summary ${summaryName}` : "the robot's summaries", context: summaryName ? summary.data || "" : (summaries.data || []).map((item) => item.name) },
+    tickets: { area: "the tickets this run mentioned", context: stdout.data?.tickets || [] },
+  };
 
   return (
     <div className="h-full overflow-auto">
       <PageHeader
         title={robotName(row.script_id)}
         subtitle={<><span className="font-mono">{row.run_id}</span> · <span className="nums">{localTime(row.started_at || row.created_at)}</span></>}
-        actions={<SecondaryButton onClick={askAbout}>Ask about this run</SecondaryButton>}
+        actions={<AskAgent subject={subject} target={tabAsk[tab]} />}
       >
         <Breadcrumb className="mb-2">
           <BreadcrumbList>
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
-                <Link to="/runs">Driver runs</Link>
+                <Link to="/runs">Runs</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />

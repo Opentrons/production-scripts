@@ -73,6 +73,29 @@ def _protocol_name(payload) -> str | None:
     return None
 
 
+_PAGE = 200
+# ponytail: 20k commands covers the longest ABR soak; raise it if a run gets cut off.
+_COMMAND_CAP = 20_000
+_COMMANDS: dict[tuple[str, str], list[dict]] = {}
+
+
+def _slim(command: dict, index: int) -> dict:
+    error = command.get("error") or None
+    return {
+        "index": index,
+        "id": command.get("id"),
+        "commandType": command.get("commandType"),
+        "status": command.get("status"),
+        "intent": command.get("intent"),
+        "params": command.get("params") or {},
+        "error": {key: error.get(key) for key in ("errorType", "errorCode", "detail")} if error else None,
+        "notes": command.get("notes") or [],
+        "createdAt": command.get("createdAt"),
+        "startedAt": command.get("startedAt"),
+        "completedAt": command.get("completedAt"),
+    }
+
+
 def _ips() -> list[str]:
     return list(ROBOTS.values())
 
@@ -187,6 +210,69 @@ class RobotCache:
                     "status": command.get("status"),
                 }
         out["run"] = run
+        return out
+
+    async def run_detail(self, ip: str, run_id: str, client) -> dict:
+        """The robot's full record of one run, its protocol metadata, and its command errors."""
+        headers = {"opentrons-version": "*"}
+
+        async def get(path: str) -> dict:
+            response = await client.get(f"http://{ip}:31950{path}", headers=headers, timeout=5)
+            response.raise_for_status()
+            return response.json()
+
+        try:
+            run = (await get(f"/runs/{run_id}"))["data"]
+        except Exception:
+            cached = next((r for r in (self._rows.get(ip) or {}).get("runs") or [] if r.get("id") == run_id), None)
+            if cached:
+                cached = {**cached, "status": cached.get("robotStatus"), "well": cached.get("status")}
+            return {"reachable": False, "run": cached, "protocol": None, "command_errors": []}
+        protocol = None
+        if run.get("protocolId"):
+            with contextlib.suppress(Exception):
+                data = (await get(f"/protocols/{run['protocolId']}"))["data"]
+                protocol = {
+                    "name": _protocol_name({"data": data}),
+                    "metadata": data.get("metadata") or {},
+                    "files": [f.get("name") for f in data.get("files") or [] if isinstance(f, dict)],
+                    "robotType": data.get("robotType"),
+                }
+        run["protocolName"] = (protocol or {}).get("name")
+        errors = []
+        with contextlib.suppress(Exception):
+            errors = (await get(f"/runs/{run_id}/commandErrors?pageLength=200")).get("data") or []
+        return {"reachable": True, "run": {**run, "well": well_status(run)}, "protocol": protocol, "command_errors": errors}
+
+    async def run_commands(self, ip: str, run_id: str, client) -> list[dict]:
+        """Every command in the run, slimmed. Finished runs are cached since they never change."""
+        key = (ip, run_id)
+        if key in _COMMANDS:
+            return _COMMANDS[key]
+        headers = {"opentrons-version": "*"}
+        out: list[dict] = []
+        cursor = 0
+        while cursor < _COMMAND_CAP:
+            response = await client.get(
+                f"http://{ip}:31950/runs/{run_id}/commands?cursor={cursor}&pageLength={_PAGE}",
+                headers=headers,
+                timeout=10,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            page = payload.get("data") or []
+            for command in page:
+                out.append(_slim(command, len(out)))
+            total = int((payload.get("meta") or {}).get("totalLength") or 0)
+            cursor += len(page)
+            if not page or cursor >= total:
+                break
+        run = await client.get(f"http://{ip}:31950/runs/{run_id}", headers=headers, timeout=5)
+        with contextlib.suppress(Exception):
+            if _norm(run.json()["data"].get("status")) not in _LIVE:
+                if len(_COMMANDS) >= 16:
+                    _COMMANDS.pop(next(iter(_COMMANDS)))
+                _COMMANDS[key] = out
         return out
 
     async def _loop(self, ips) -> None:

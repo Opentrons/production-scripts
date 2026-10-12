@@ -68,6 +68,55 @@ def main():
     assert awaiting_recovery(by_id["failed-run"]) is False
 
     asyncio.run(_poll())
+    asyncio.run(_detail())
+
+
+class RunClient:
+    def __init__(self, total=450, status="failed"):
+        self.total = total
+        self.status = status
+        self.pages = 0
+
+    async def get(self, url, headers=None, timeout=None):
+        if "/commandErrors" in url:
+            return Resp({"data": [{"id": "e1", "errorType": "tipPhysicallyMissing", "detail": "no tip"}]})
+        if "/commands?" in url:
+            self.pages += 1
+            cursor = int(url.split("cursor=")[1].split("&")[0])
+            page = [
+                {"id": f"c{i}", "commandType": "aspirate", "status": "failed" if i == self.total - 1 else "succeeded",
+                 "params": {"volume": 10}, "error": {"errorType": "x", "detail": "boom", "wrappedErrors": []} if i == self.total - 1 else None}
+                for i in range(cursor, min(cursor + 200, self.total))
+            ]
+            return Resp({"data": page, "meta": {"totalLength": self.total}})
+        if "/protocols/" in url:
+            return Resp({"data": {"metadata": {"protocolName": "Olink Target"}, "files": [{"name": "olink.py"}]}})
+        return Resp({"data": {"id": "r9", "status": self.status, "protocolId": "p1", "errors": []}})
+
+
+async def _detail():
+    cache = RobotCache()
+    detail = await cache.run_detail("10.0.0.9", "r9", RunClient())
+    assert detail["reachable"] is True
+    assert detail["run"]["well"] == "error"
+    assert detail["protocol"]["name"] == "Olink Target"
+    assert detail["command_errors"][0]["errorType"] == "tipPhysicallyMissing"
+
+    client = RunClient()
+    commands = await cache.run_commands("10.0.0.9", "r9", client)
+    assert [cmd["index"] for cmd in commands] == list(range(450))
+    assert client.pages == 3
+    assert commands[-1]["error"] == {"errorType": "x", "errorCode": None, "detail": "boom"}
+    assert await cache.run_commands("10.0.0.9", "r9", client) is commands
+    assert client.pages == 3
+
+    live = RunClient(total=5, status="running")
+    await cache.run_commands("10.0.0.9", "live", live)
+    await cache.run_commands("10.0.0.9", "live", live)
+    assert live.pages == 2
+
+    down = await cache.run_detail("10.0.0.9", "r9", Client(fail=True))
+    assert down == {"reachable": False, "run": None, "protocol": None, "command_errors": []}
 
 
 async def _poll():

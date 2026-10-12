@@ -284,6 +284,34 @@ async def fleet_status() -> str:
     return _json(robots)
 
 
+async def get_robot_run(robot: str, run_id: str) -> str:
+    """One protocol run straight from the robot's own API: status, errors, setup, the failed
+    commands, and the last few commands. Use it when asked what happened in a robot run."""
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    ip = _robot_ip(robot)
+    cache = robots_api._active or robots_api.RobotCache()
+    async with httpx.AsyncClient() as client:
+        detail = await cache.run_detail(ip, run_id, client)
+        commands = []
+        if detail["reachable"]:
+            try:
+                commands = await cache.run_commands(ip, run_id, client)
+            except Exception as exc:
+                detail["commands_error"] = _failure(exc)
+    run = detail.get("run") or {}
+    detail["run"] = {key: run.get(key) for key in (
+        "id", "status", "well", "protocolName", "createdAt", "startedAt", "completedAt", "errors",
+        "hasEverEnteredErrorRecovery", "pipettes", "modules", "labware", "actions",
+    )}
+    detail["command_count"] = len(commands)
+    detail["failed_commands"] = [cmd for cmd in commands if cmd["status"] == "failed"]
+    detail["last_commands"] = commands[-5:]
+    return _json(detail)
+
+
 _HIDDEN = {
     "manager": {"start_run", "cancel_run", "file_ticket"},
     "developer": {"cancel_run"},
@@ -304,6 +332,7 @@ _ALL = [
     function_tool(file_ticket, needs_approval=True),
     function_tool(list_schedules),
     function_tool(fleet_status),
+    function_tool(get_robot_run),
 ]
 
 

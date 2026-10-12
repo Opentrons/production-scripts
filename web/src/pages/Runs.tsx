@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -61,7 +61,7 @@ export function RunsPage() {
           const id = info.getValue();
           if (!id) return <span className="text-muted-foreground">—</span>;
           return (
-            <Link to="/runs/$runId" params={{ runId: id }} className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-semibold text-primary">
+            <Link to="/runs/$runId" params={{ runId: id }} onClick={(event) => event.stopPropagation()} className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-semibold text-primary">
               Driver · {id.slice(0, 8)}
             </Link>
           );
@@ -71,6 +71,11 @@ export function RunsPage() {
     [],
   );
   const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel() });
+  const navigate = useNavigate();
+  const open = (run: AnyRun) =>
+    void (run.kind === "robot"
+      ? navigate({ to: "/runs/robot/$robot/$runId", params: { robot: run.robot, runId: run.id } })
+      : navigate({ to: "/runs/$runId", params: { runId: run.id } }));
 
   return (
     <div className="h-full overflow-auto">
@@ -125,7 +130,7 @@ export function RunsPage() {
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
+            <TableRow key={row.id} className="cursor-pointer" onClick={() => open(row.original)}>
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
               ))}

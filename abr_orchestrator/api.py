@@ -321,6 +321,45 @@ async def robot_live(robot: str, user: User = Depends(current_user)):
         return await app.state.robots.live(ip, client)
 
 
+def _robot_ip_or_404(robot: str) -> str:
+    from abr_runner.runner import ROBOTS
+
+    ip = ROBOTS.get(robot)
+    if not ip:
+        raise HTTPException(404, "unknown robot")
+    return ip
+
+
+@app.get("/api/robots/{robot}/runs/{run_id}")
+async def robot_run(robot: str, run_id: str, user: User = Depends(current_user)):
+    del user
+    import httpx2 as httpx
+
+    from abr_orchestrator import fleet as fleet_mod
+
+    ip = _robot_ip_or_404(robot)
+    async with httpx.AsyncClient() as client:
+        body = await app.state.robots.run_detail(ip, run_id, client)
+    if body["run"] is None:
+        raise HTTPException(502 if not body["reachable"] else 404, "robot did not answer")
+    body["robot"] = robot
+    body["driver"] = fleet_mod.driver_for(_state(), robot, body["run"].get("createdAt"))
+    return body
+
+
+@app.get("/api/robots/{robot}/runs/{run_id}/commands")
+async def robot_run_commands(robot: str, run_id: str, user: User = Depends(current_user)):
+    del user
+    import httpx2 as httpx
+
+    ip = _robot_ip_or_404(robot)
+    try:
+        async with httpx.AsyncClient() as client:
+            return await app.state.robots.run_commands(ip, run_id, client)
+    except Exception:
+        raise HTTPException(502, "robot did not answer") from None
+
+
 @app.post("/api/fleet/{script_id}/start")
 async def start_driver(script_id: str, request: Request, user: User = Depends(current_user)):
     from abr_orchestrator import store

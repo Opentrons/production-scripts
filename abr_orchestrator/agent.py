@@ -34,6 +34,9 @@ STATIC = "\n".join(
         "For what is running or what a robot is doing now, call fleet_status. It reads each robot's own "
         "API. The registry and drivers_running only cover driver processes this runner started, so "
         "robots can be running protocols while the registry shows nothing.",
+        "Questions from the run page name a robot and a protocol run id and paste the part of the run "
+        "the user is looking at. Answer about that part first. Call get_robot_run(robot, run_id) when "
+        "you need more of the run than the message gives you.",
         "When the user asks for a summary of a robot's run, call summarize(robot) right away with the "
         "robot name (for example abr6). The summary agent fetches the robot's logs itself; it does not "
         "need a registry run. The summary is attached to the chat as a document the user can open and "
