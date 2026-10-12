@@ -189,8 +189,32 @@ async def chat(request: Request, user: User = Depends(current_user)):
         run_input = stream.text_of(last)
         if first and run_input.strip():
             title_from = run_input
+    return _follow(stream.start_turn(conv, user, run_input, title_from=title_from))
+
+
+@app.get("/api/chat/{conv_id}/stream")
+def rejoin_chat(conv_id: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import stream
+
+    turn = stream.live_turn(conv_id)
+    return Response(status_code=204) if turn is None else _follow(turn)
+
+
+@app.delete("/api/chat/{conv_id}/stream")
+def stop_chat(conv_id: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import stream
+
+    stream.stop_turn(conv_id)
+    return Response(status_code=204)
+
+
+def _follow(turn) -> StreamingResponse:
+    from abr_orchestrator import stream
+
     return StreamingResponse(
-        stream.stream_turn_safe(conv, user, run_input, request, title_from=title_from),
+        stream.follow(turn),
         media_type="text/event-stream",
         headers={
             "x-vercel-ai-ui-message-stream": "v1",
@@ -221,6 +245,14 @@ def conversation(conv_id: str, user: User = Depends(current_user)):
     from abr_orchestrator import store
 
     return store.messages_for(_state(), conv_id)
+
+
+@app.get("/api/conversations/{conv_id}/jobs")
+def conversation_jobs(conv_id: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import jobs
+
+    return jobs.status(conv_id)
 
 
 @app.patch("/api/conversations/{conv_id}")
@@ -320,6 +352,15 @@ def runs(
 ):
     del user
     return abr_runner.query_runs(_state(), script_id, status, since, until, limit, cursor)
+
+
+@app.get("/api/runs/all")
+def every_run(user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import fleet as fleet_mod
+
+    protocol = app.state.robots.snapshot() if getattr(app.state, "robots", None) else {}
+    return fleet_mod.all_runs(_state(), protocol)
 
 
 @app.get("/api/runs/{run_id}")

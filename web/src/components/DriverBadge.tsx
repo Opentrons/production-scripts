@@ -2,7 +2,7 @@ import { Chip } from "@opentrons/components";
 import { driverTone, driverWord } from "../lib/status";
 import { localTime } from "../lib/time";
 
-const CHIP = {
+export const CHIP = {
   live: "info",
   error: "error",
   recovered: "warning",

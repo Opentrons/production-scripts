@@ -4,6 +4,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -92,6 +93,30 @@ def main():
         assert shared[0]["last_finished"]["error_excerpt"] == "boom"
         assert shared[0]["tickets_7d"] == ["RQA-42", "RQA-7"]
         assert queued
+
+        before = (now - timedelta(hours=1)).isoformat()
+        later = (now + timedelta(milliseconds=1)).isoformat().replace("+00:00", "Z")
+        time.sleep(0.01)
+        protocol_runs = {
+            ROBOTS["abr7"]: {
+                "reachable": True,
+                "runs": [
+                    {"id": "manual-1", "protocolName": "Hand run", "status": "completed", "createdAt": before},
+                    {"id": "robot-1", "protocolName": "Olink", "status": "live", "createdAt": later},
+                ],
+            }
+        }
+        every = fleet.all_runs(state, protocol_runs)
+        by_id = {row["id"]: row for row in every}
+        assert by_id["robot-1"]["driver_run_id"] == running
+        assert by_id["robot-1"]["driver"] == "abr7"
+        assert by_id["manual-1"]["driver_run_id"] is None
+        assert by_id["manual-1"]["kind"] == "robot"
+        assert running not in by_id
+        assert by_id[queued]["kind"] == "driver"
+        assert by_id[old]["kind"] == "driver"
+        assert every[0]["id"] == "robot-1"
+        assert every[-1]["id"] == old
 
         markers = fleet.parse_markers(run_dir / "stdout.log", run_id=finished)
         assert markers["summaries"] == ["Olink Target 96 48 v3 Deck Safe 2026-10-05 12-02-15.md"]

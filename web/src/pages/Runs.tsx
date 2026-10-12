@@ -5,40 +5,67 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { InfoScreen } from "@opentrons/components";
-import { DriverBadge } from "../components/DriverBadge";
+import { Chip, InfoScreen } from "@opentrons/components";
+import { CHIP } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "../lib/api";
-import { driverWord } from "../lib/status";
+import { driverTone, driverWord, WELL_WORD } from "../lib/status";
 import { localTime } from "../lib/time";
-import type { RunRow } from "../lib/types";
+import type { AnyRun, WellStatus } from "../lib/types";
 import { robotName } from "../lib/robot";
 
 const RunChart = lazy(() => import("./RunChart").then((mod) => ({ default: mod.RunChart })));
-const columnsHelper = createColumnHelper<RunRow>();
+const columnsHelper = createColumnHelper<AnyRun>();
+const LIMIT = 100;
+
+function tone(run: AnyRun): WellStatus {
+  return run.kind === "robot" ? ((run.status as WellStatus) in WELL_WORD ? (run.status as WellStatus) : "unknown") : driverTone(run.status);
+}
+
+function word(run: AnyRun): string {
+  return run.kind === "robot" ? WELL_WORD[tone(run)] : driverWord(run.status);
+}
 
 export function RunsPage() {
-  const [script, setScript] = useState("");
+  const [robot, setRobot] = useState("");
   const [status, setStatus] = useState("");
-  const query = new URLSearchParams();
-  if (script) query.set("script_id", script);
-  if (status) query.set("status", status);
-  query.set("limit", "40");
-  const runs = useQuery({ queryKey: ["runs", script, status], queryFn: () => api.runs(`?${query.toString()}`) });
-  const rows = runs.data?.runs || [];
+  const [source, setSource] = useState("");
+  const runs = useQuery({ queryKey: ["runs", "all"], queryFn: api.allRuns, refetchInterval: 30_000 });
+  const rows = useMemo(
+    () =>
+      (runs.data || [])
+        .filter((run) => !robot || robotName(run.robot).toLowerCase().includes(robot.toLowerCase()))
+        .filter((run) => !status || tone(run) === status)
+        .filter((run) => !source || (source === "driver") === Boolean(run.driver_run_id))
+        .slice(0, LIMIT),
+    [runs.data, robot, status, source],
+  );
   const columns = useMemo(
     () => [
-      columnsHelper.accessor("script_id", { header: "Robot", cell: (info) => robotName(info.getValue()) }),
-      columnsHelper.accessor("status", { header: "Status", cell: (info) => <DriverBadge status={info.getValue()} runId={info.row.original.run_id} started={info.row.original.started_at} /> }),
-      columnsHelper.accessor("created_at", { header: "Started", cell: (info) => <span className="nums">{localTime(info.row.original.started_at || info.getValue())}</span> }),
-      columnsHelper.accessor("run_id", {
-        header: "Run",
-        cell: (info) => (
-          <Link to="/runs/$runId" params={{ runId: info.getValue() }} className="font-mono font-semibold text-primary">
-            {info.getValue().slice(0, 8)}
-          </Link>
-        ),
+      columnsHelper.accessor("robot", { header: "Robot", cell: (info) => robotName(info.getValue()) }),
+      columnsHelper.accessor("protocol", { header: "Protocol", cell: (info) => info.getValue() || <span className="text-muted-foreground">—</span> }),
+      columnsHelper.accessor("status", {
+        header: "Status",
+        cell: (info) => {
+          const run = info.row.original;
+          const live = tone(run) === "live";
+          return <Chip type={CHIP[tone(run)]} text={word(run)} chipSize="small" background pulseIcon={live} hasIcon={live || tone(run) === "error"} />;
+        },
+      }),
+      columnsHelper.accessor("created_at", { header: "Started", cell: (info) => <span className="nums">{localTime(info.getValue() || "")}</span> }),
+      columnsHelper.accessor("id", { header: "Run", cell: (info) => <span className="font-mono">{info.getValue().slice(0, 8)}</span> }),
+      columnsHelper.accessor("driver_run_id", {
+        header: "Driver",
+        cell: (info) => {
+          const id = info.getValue();
+          if (!id) return <span className="text-muted-foreground">—</span>;
+          return (
+            <Link to="/runs/$runId" params={{ runId: id }} className="rounded bg-muted px-1.5 py-0.5 text-[12px] font-semibold text-primary">
+              Driver · {id.slice(0, 8)}
+            </Link>
+          );
+        },
       }),
     ],
     [],
@@ -47,33 +74,43 @@ export function RunsPage() {
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="Driver runs" subtitle="Every ABR driver run, newest first." />
+      <PageHeader title="Runs" subtitle="Every run on the fleet, newest first. Runs started by an ABR driver are tagged." />
       <div className="px-6 py-5">
       <div className="flex gap-2">
-        <Input value={script} onChange={(event) => setScript(event.target.value)} placeholder="Robot" className="max-w-40 bg-card" />
+        <Input value={robot} onChange={(event) => setRobot(event.target.value)} placeholder="Robot" className="max-w-40 bg-card" />
         <Select value={status || "any"} onValueChange={(value) => setStatus(value === "any" ? "" : value)}>
           <SelectTrigger className="w-44 bg-card" aria-label="Status">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="any">Any status</SelectItem>
-            {["queued", "running", "succeeded", "failed", "cancelled", "crashed", "timed_out"].map((item) => (
+            {(Object.keys(WELL_WORD) as WellStatus[]).map((item) => (
               <SelectItem key={item} value={item}>
-                {driverWord(item)}
+                {WELL_WORD[item]}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={source || "any"} onValueChange={(value) => setSource(value === "any" ? "" : value)}>
+          <SelectTrigger className="w-44 bg-card" aria-label="Source">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="any">Driver and manual</SelectItem>
+            <SelectItem value="driver">Driver only</SelectItem>
+            <SelectItem value="manual">Manual only</SelectItem>
           </SelectContent>
         </Select>
       </div>
       {runs.isLoading && <Skeleton className="mt-4 h-40 w-full" />}
       {!rows.length && !runs.isLoading && (
         <div className="mt-4 overflow-hidden rounded-lg">
-          <InfoScreen content="No runs in this filter" subContent="Start a driver from the Fleet page or widen the window." backgroundColor="var(--white)" />
+          <InfoScreen content="No runs in this filter" subContent="Widen the filter, or check that the robots are reachable." backgroundColor="var(--white)" />
         </div>
       )}
       {rows.length > 0 && (
         <Suspense fallback={<Skeleton className="mt-4 h-40 w-full" />}>
-          <RunChart rows={rows} />
+          <RunChart rows={rows.map((run) => ({ status: word(run) }))} />
         </Suspense>
       )}
       {rows.length > 0 && <div className="mt-4 overflow-hidden rounded-lg bg-card"><Table>

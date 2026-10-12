@@ -124,6 +124,55 @@ async def test_tools():
     assert json.loads(a)["summary"] == "slow" and "error" in json.loads(b)
 
 
+async def test_background():
+    import abr_orchestrator.adapters as adapters
+    import abr_orchestrator.jobs as jobs
+    import abr_orchestrator.stream as stream
+    import abr_orchestrator.tools as tools
+    from agents import RunContextWrapper
+    from abr_orchestrator import store
+    from abr_orchestrator.context import OrchestratorContext
+    from abr_runner.runner import _state
+
+    ctx = RunContextWrapper(OrchestratorContext(user_id="u", role="developer", conversation_id="bg", background=True))
+    store.ensure_conversation(_state(), "bg")
+    gate = asyncio.Event()
+    turns = []
+
+    async def held(robot_ip, *args, **kwargs):
+        await gate.wait()
+        return f"ticket for {robot_ip}"
+
+    async def fake_turn(conv, user, text, request, lead_parts=()):
+        jobs.turn_started(conv["id"])
+        turns.append(text)
+        yield ""
+        jobs.turn_ended(conv["id"])
+
+    real = adapters.run_jira, stream.stream_turn_safe
+    adapters.run_jira, stream.stream_turn_safe = held, fake_turn
+    try:
+        # The user's turn is still streaming when the tools start the sub-agents.
+        jobs.turn_started("bg")
+        first = json.loads(await tools.file_ticket(ctx, "abr1"))
+        again = json.loads(await tools.file_ticket(ctx, "abr1"))
+        assert first["status"] == "started" and again == {**first, "status": "already running"}
+        await tools.file_ticket(ctx, "abr6")
+        assert [job["done"] for job in jobs.status("bg")["jobs"]] == [False, False]
+
+        # Sub-agents done but the user's turn is still open: no report yet.
+        gate.set()
+        await asyncio.sleep(0.05)
+        assert turns == [] and all(job["done"] for job in jobs.status("bg")["jobs"])
+
+        jobs.turn_ended("bg")
+        await asyncio.sleep(0.05)
+        assert len(turns) == 1 and "ticket for 10.14.19.116" in turns[0] and "abr6" in turns[0]
+        assert jobs.status("bg") == {"jobs": [], "resuming": False}
+    finally:
+        adapters.run_jira, stream.stream_turn_safe = real
+
+
 async def test_workspaces():
     from agent import artifact_lock, workspace as ws
     from logs import artifact_cache, log
@@ -199,6 +248,7 @@ def main():
         test_model()
         asyncio.run(test_adapters())
         asyncio.run(test_tools())
+        asyncio.run(test_background())
         asyncio.run(test_workspaces())
         test_jira_attach_root()
     print("ok")

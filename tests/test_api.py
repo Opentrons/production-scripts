@@ -160,6 +160,10 @@ def main():
                 assert chat.headers["x-vercel-ai-ui-message-stream"] == "v1"
                 assert "data: [DONE]" in chat.text
                 assert "Hi" in chat.text
+                assert client.get("/api/chat/conv-1/stream").status_code == 204
+                assert client.delete("/api/chat/conv-1/stream").status_code == 204
+                saved = client.get("/api/conversations/conv-1").json()
+                assert [message["role"] for message in saved] == ["user", "assistant"]
         finally:
             agents.Runner.run_streamed = old_run
             sandbox_mod.client = old_client

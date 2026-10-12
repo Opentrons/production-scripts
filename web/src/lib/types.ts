@@ -103,7 +103,22 @@ export type RunRow = {
   requested_by?: string;
 };
 
+export type AnyRun = {
+  kind: "robot" | "driver";
+  id: string;
+  robot: string;
+  protocol: string | null;
+  status: string;
+  created_at: string | null;
+  driver_run_id: string | null;
+  driver: string | null;
+};
+
 export type ArtifactRef = { id: string; title: string };
+
+export type SubagentJob = { job_id: string; agent: "summary" | "jira"; robot: string; started_at: string; done: boolean };
+
+export type ChatJobs = { jobs: SubagentJob[]; resuming: boolean };
 
 export type ArtifactDoc = ArtifactRef & { content: string; created_by: string; created_at: string };
 

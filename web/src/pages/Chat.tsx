@@ -15,6 +15,7 @@ import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ApprovalCard } from "../components/ApprovalCard";
 import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
+import { SubagentHold } from "../components/SubagentHold";
 import { WorkGroup } from "../components/WorkGroup";
 import { api } from "../lib/api";
 import { newId } from "../lib/id";
@@ -106,7 +107,17 @@ function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: 
   );
 }
 
-function Composer({ status, onSubmit, onStop }: { status?: ReturnType<typeof useChat>["status"]; onSubmit: (text: string) => void; onStop?: () => void }) {
+function Composer({
+  status,
+  holding = false,
+  onSubmit,
+  onStop,
+}: {
+  status?: ReturnType<typeof useChat>["status"];
+  holding?: boolean;
+  onSubmit: (text: string) => void;
+  onStop?: () => void;
+}) {
   const busy = status === "submitted" || status === "streaming";
   return (
     <div className="border-t bg-card py-3">
@@ -115,11 +126,12 @@ function Composer({ status, onSubmit, onStop }: { status?: ReturnType<typeof use
           <PromptInputTextarea
             id="composer"
             className="min-h-11 px-3.5 pt-3 pb-1 text-[15px] leading-6"
-            placeholder="Ask about the fleet…"
+            placeholder={holding ? "Waiting for the agents to finish…" : "Ask about the fleet…"}
+            disabled={holding}
             onKeyDown={(event) => event.key === "Escape" && busy && onStop?.()}
           />
           <PromptInputFooter className="justify-end px-2 pt-0 pb-2">
-            <PromptInputSubmit status={status} onStop={onStop} size="sm" className="h-8 rounded-md px-3">
+            <PromptInputSubmit status={status} onStop={onStop} disabled={holding} size="sm" className="h-8 rounded-md px-3">
               {busy ? "Stop" : "Send"}
             </PromptInputSubmit>
           </PromptInputFooter>
@@ -149,9 +161,11 @@ function Thread({
   const [openArtifact, setOpenArtifact] = useState<ArtifactRef | null>(null);
   const role = user?.role || "operator";
   const refreshList = () => void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+  const [resume] = useState(!draft);
   const chat = useChat({
     id: conversationId,
     messages: initial as never,
+    resume,
     transport: new DefaultChatTransport({ api: "/api/chat", credentials: "same-origin" }),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {
@@ -159,7 +173,10 @@ function Thread({
       setTitle((part.data as { title: string }).title);
       refreshList();
     },
-    onFinish: refreshList,
+    onFinish: () => {
+      refreshList();
+      void queryClient.invalidateQueries({ queryKey: ["jobs", conversationId] });
+    },
   });
 
   useEffect(() => {
@@ -182,6 +199,24 @@ function Thread({
     (part) => part.state === "approval-requested" && part.approval?.id,
   );
   const waiting = streaming && (lastMessage?.role !== "assistant" || !hasVisibleContent((lastMessage.parts || []) as UiPart[]));
+
+  const jobs = useQuery({
+    queryKey: ["jobs", conversationId],
+    queryFn: () => api.jobs(conversationId),
+    enabled: !streaming,
+    refetchInterval: (query) => (query.state.data?.jobs.length || query.state.data?.resuming ? 2000 : false),
+  });
+  const holding = !streaming && !!jobs.data && (jobs.data.jobs.length > 0 || jobs.data.resuming);
+  const held = useRef(false);
+  const { setMessages } = chat;
+  useEffect(() => {
+    if (holding) held.current = true;
+    else if (held.current) {
+      held.current = false;
+      void api.messages(conversationId).then((fresh) => setMessages(fresh as never));
+      refreshList();
+    }
+  }, [holding, conversationId, setMessages]);
 
   const turnStart = useRef<number | null>(null);
   const [clientMs, setClientMs] = useState<Record<string, number>>({});
@@ -235,7 +270,7 @@ function Thread({
 
   function send(text: string) {
     const next = text.trim();
-    if (!next || streaming) return;
+    if (!next || streaming || holding) return;
     void chat.sendMessage({ text: next });
   }
 
@@ -318,6 +353,15 @@ function Thread({
               </MessageContent>
             </Message>
           )}
+          <AnimatePresence initial={false}>
+            {holding && jobs.data && (
+              <Message key="hold" from="assistant">
+                <MessageContent>
+                  <SubagentHold status={jobs.data} />
+                </MessageContent>
+              </Message>
+            )}
+          </AnimatePresence>
           {chat.status === "error" && (
             <InlineNotification type="error" heading="The request failed" message={chat.error?.message} linkText="Retry" onLinkClick={() => void chat.regenerate()} />
           )}
@@ -341,7 +385,7 @@ function Thread({
           </div>
         </div>
       )}
-      <Composer status={chat.status} onSubmit={send} onStop={() => void chat.stop()} />
+      <Composer status={chat.status} holding={holding} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />
     </div>
     <AnimatePresence initial={false}>
       {openArtifact && (
@@ -377,7 +421,7 @@ function HistoryGate({ conversationId, draft }: { conversationId: string; draft:
     queryFn: () => api.messages(conversationId),
     enabled: !fresh,
   });
-  if (!fresh && history.isLoading) return <p className="p-6 text-muted-foreground">Loading conversation…</p>;
+  if (!fresh && !history.isFetchedAfterMount) return <p className="p-6 text-muted-foreground">Loading conversation…</p>;
   return <Thread key={conversationId} conversationId={conversationId} draft={draft} initial={fresh ? [] : history.data || []} />;
 }
 

@@ -51,6 +51,10 @@
   --sidebar-accent-foreground: var(--white);
   --sidebar-border: var(--black-80);
   --sidebar-ring: var(--blue-50);
+  --matrix-cycle: 1200ms;
+  --matrix-base: #d9d9d9;
+  --matrix-active: #85858f;
+  --matrix-ease: ease-in-out;
 }
 
 @theme inline {
@@ -206,6 +210,30 @@ body {
   .ping::after { animation: none; display: none; }
   .well-live .fill { animation: none; }
   .grow { transition: none; }
+}
+
+/* Matrix dot loader — https://transitions.dev/detail.html?t=matrix-dot-loader */
+.t-matrix {
+  display: grid;
+  grid-template-columns: repeat(4, 2px);
+  grid-auto-rows: 2px;
+  gap: 2px;
+}
+.t-matrix i {
+  display: block;
+  background: var(--matrix-base);
+  animation: t-matrix-pulse var(--matrix-cycle) var(--matrix-ease) infinite;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+/* Hole positions (rounded variants) render nothing. */
+.t-matrix i.is-gap { visibility: hidden; animation: none; }
+@keyframes t-matrix-pulse {
+  0%, 45%, 100% { background-color: var(--matrix-base); }
+  15%           { background-color: var(--matrix-active); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-matrix i { animation: none !important; }
 }
 
 .grow {

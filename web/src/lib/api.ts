@@ -1,4 +1,4 @@
-import type { AgentInfo, Approval, ArtifactDoc, Conversation, Robot, RobotLive, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, Approval, ArtifactDoc, ChatJobs, Conversation, Robot, RobotLive, RunRow, UiPart, User } from "./types";
 
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", ...init });
@@ -24,6 +24,7 @@ export const api = {
   robotLive: (robot: string) => read<RobotLive>(`/api/fleet/${encodeURIComponent(robot)}/live`),
   agents: () => read<{ agents: AgentInfo[] }>("/api/agents"),
   runs: (query: string) => read<{ runs: RunRow[]; cursor: string | null }>(`/api/runs${query}`),
+  allRuns: () => read<AnyRun[]>("/api/runs/all"),
   run: (id: string) => read<RunRow & { metrics?: Record<string, number> }>(`/api/runs/${id}`),
   events: (id: string) => read<Array<Record<string, unknown>>>(`/api/runs/${id}/events`),
   stdout: (id: string) =>
@@ -54,6 +55,8 @@ export const api = {
   artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
   conversations: () => read<Conversation[]>("/api/conversations"),
   messages: (id: string) => read<Array<{ id: string; role: string; parts: UiPart[] }>>(`/api/conversations/${id}`),
+  stopChat: (id: string) => read<void>(`/api/chat/${encodeURIComponent(id)}/stream`, { method: "DELETE" }),
+  jobs: (id: string) => read<ChatJobs>(`/api/conversations/${id}/jobs`),
   rename: (id: string, title: string) =>
     read<{ ok: boolean }>(`/api/conversations/${id}`, {
       method: "PATCH",

@@ -10,3 +10,6 @@ class OrchestratorContext:
     user_id: str
     role: str  # manager | developer | operator | admin
     conversation_id: str
+    # Web chat: sub-agents run in the background and a later turn reports them (see jobs.py).
+    # The CLI has no later turn, so its tools wait for the sub-agent instead.
+    background: bool = False

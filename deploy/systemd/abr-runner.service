@@ -6,6 +6,7 @@ After=network-online.target
 User=abr
 Environment=ABR_STATE_DIR=/var/lib/abr
 Environment=ABR_REPO=/opt/abr
+Environment=ABR_ORCHESTRATOR_CONFIG=/etc/abr/orchestrator.yaml
 ExecStart=/opt/abr/.venv/bin/python -m abr_runner.service
 Restart=always
 RestartSec=5

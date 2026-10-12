@@ -597,9 +597,11 @@ description: Use when the user is a manager or asks for an executive/high-level 
 
 ## 12. Phase 8 — Observability and evals
 
-- **Tracing**: a custom SDK `TracingProcessor` writes spans as JSONL to `/var/lib/abr/traces/YYYY-MM-DD.jsonl`. Each span records the agent, tool calls, token usage, latency, and `user_id`, with tool outputs redacted or truncated. Add OTel export later if needed.
-- **Metrics**: Bedrock tokens and cost per day; tool-call counts; approval rate; average turns per answer; runner throughput; failure rate per script.
-- **Evals**: `evals/cases.yaml`. Each case has a question, a role, a fixture registry snapshot, the expected tools, and a rubric. `python -m abr_orchestrator.evals` replays the cases and grades them with deterministic checks first and an LLM grader second. Run the evals whenever the model, prompts, or skills change.
+Specified in `docs/orchestrator/PHASE_8.md`. Not implemented.
+
+- **Tracing**: a custom SDK `TracingProcessor` writes spans as JSONL to `<state>/traces/YYYY-MM-DD.jsonl`. Each span records the agent, tool calls, token usage, latency, and `user_id`, with tool outputs redacted or truncated. OpenTelemetry stays out until someone asks.
+- **Metrics**: Bedrock tokens and cost per day; tool-call counts; approval rate; average turns per answer; runner throughput; failure rate per script. Computed by reading the traces file plus the existing databases.
+- **Evals**: `evals/cases.yaml`. Each case has a question, a role, a fixture registry snapshot, the expected tools, and a rubric. `python -m abr_orchestrator.evals` replays the cases and grades them with deterministic checks first and an LLM grader second (`ABR_EVAL_GRADER=1`). Run the evals whenever the model, prompts, or skills change.
 
 ---
 

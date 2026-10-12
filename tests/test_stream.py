@@ -1,5 +1,6 @@
 """python tests/test_stream.py"""
 
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -114,6 +115,46 @@ def main():
     assert folded["id"] == "msg_recorded"
     assert folded["role"] == "assistant"
     assert folded["parts"] == [{"type": "text", "text": "Hello lab"}]
+
+    asyncio.run(live_turns())
+
+
+async def live_turns():
+    gate = asyncio.Event()
+
+    async def fake_turn(conv, user, run_input, request, title_from=None):
+        yield "a"
+        await gate.wait()
+        yield "stopped" if request.is_disconnected() else "b"
+
+    real = stream.stream_turn_safe
+    stream.stream_turn_safe = fake_turn
+    try:
+        # The page that started the turn goes away mid-turn: the turn carries on.
+        turn = stream.start_turn({"id": "c1"}, None, "hi")
+        first = stream.follow(turn)
+        assert await anext(first) == "a"
+        await first.aclose()
+        assert stream.live_turn("c1") is turn
+        rejoined = asyncio.create_task(_collect(stream.follow(turn)))
+        gate.set()
+        await turn.task
+        assert await rejoined == ["a", "b"]
+        assert stream.live_turn("c1") is None
+
+        # Stop ends the turn without a connection dropping.
+        gate.clear()
+        turn = stream.start_turn({"id": "c1"}, None, "hi")
+        await asyncio.sleep(0)
+        stream.stop_turn("c1")
+        gate.set()
+        assert await _collect(stream.follow(turn)) == ["a", "stopped"]
+    finally:
+        stream.stream_turn_safe = real
+
+
+async def _collect(frames):
+    return [frame async for frame in frames]
 
 
 if __name__ == "__main__":

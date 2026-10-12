@@ -47,11 +47,11 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
     case "read_summary":
       return done ? `Read the summary for run ${short(run)}` : `Reading the summary for run ${short(run)}`;
     case "summarize":
-      return done ? `Summary agent finished for ${robot || "the robot"}` : `Summary agent is writing a summary for ${robot || "a robot"}`;
+      return done ? `Started the summary agent for ${robot || "the robot"}` : `Starting the summary agent for ${robot || "a robot"}`;
     case "create_artifact":
       return done ? "Attached a document" : "Writing a document";
     case "file_ticket":
-      return done ? "Filed a Jira bug" : `Filing a Jira bug for ${robot || "a robot"}`;
+      return done ? `Started the Jira agent for ${robot || "the robot"}` : `Starting the Jira agent for ${robot || "a robot"}`;
     case "start_run":
       return done ? `Queued ${script || "a driver"}` : `Starting ${script || "a driver"}`;
     case "cancel_run":

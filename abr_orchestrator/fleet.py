@@ -178,7 +178,7 @@ def robot_of(script_id: str, ip: str | None) -> str | None:
     return next((name for name, robot_ip in ROBOTS.items() if robot_ip == ip), None)
 
 
-def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
+def _drivers_by_robot(state_dir: Path) -> dict[str, list[str]]:
     grouped: dict[str, list[str]] = {name: [] for name in ROBOTS}
     pairs = list(CATALOG)
     try:
@@ -190,17 +190,89 @@ def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
         if name and script_id not in grouped[name]:
             grouped[name].append(script_id)
     catalog_pos = {script_id: index for index, (script_id, _ip) in enumerate(CATALOG)}
+    return {name: sorted(ids, key=lambda sid: catalog_pos.get(sid, 999)) for name, ids in grouped.items()}
+
+
+def _driver_runs(state_dir: Path, drivers: list[str]) -> list[dict]:
+    runs = []
+    for script_id in drivers:
+        try:
+            runs.extend(query_runs(Path(state_dir), script_id=script_id, limit=_RUN_LIMIT)["runs"])
+        except Exception:
+            continue
+    return runs
+
+
+def _ts(value) -> datetime | None:
+    if not value:
+        return None
+    try:
+        stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+
+
+def all_runs(state_dir: Path, protocol_runs=None) -> list[dict]:
+    """Every run the robots report, plus driver runs that never reached a robot, newest first.
+
+    A robot run is tagged with the driver run whose start-to-finish window holds its createdAt.
+    """
+    now = datetime.now(timezone.utc)
+    rows = []
+    for name, drivers in _drivers_by_robot(state_dir).items():
+        driver_runs = _driver_runs(state_dir, drivers)
+        windows = [
+            (start, _ts(run.get("finished_at")) or now, run)
+            for run in driver_runs
+            if (start := _ts(run.get("started_at")))
+        ]
+        matched = set()
+        for run in _protocol_rows(protocol_runs, ROBOTS[name])[0]:
+            created = _ts(run.get("createdAt"))
+            driver = next((d for start, end, d in windows if created and start <= created <= end), None)
+            if driver:
+                matched.add(driver["run_id"])
+            rows.append(
+                {
+                    "kind": "robot",
+                    "id": run.get("id"),
+                    "robot": name,
+                    "protocol": run.get("protocolName"),
+                    "status": run.get("status"),
+                    "created_at": run.get("createdAt"),
+                    "driver_run_id": driver["run_id"] if driver else None,
+                    "driver": driver["script_id"] if driver else None,
+                }
+            )
+        for run in driver_runs:
+            if run["run_id"] in matched:
+                continue
+            rows.append(
+                {
+                    "kind": "driver",
+                    "id": run["run_id"],
+                    "robot": name,
+                    "protocol": None,
+                    "status": run["status"],
+                    "created_at": run.get("started_at") or run.get("created_at"),
+                    "driver_run_id": run["run_id"],
+                    "driver": run["script_id"],
+                }
+            )
+    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    rows.sort(key=lambda row: _ts(row["created_at"]) or epoch, reverse=True)
+    return rows
+
+
+def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
+    grouped = _drivers_by_robot(state_dir)
     start = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     now = datetime.now(timezone.utc).isoformat()
     robots = []
     for name, ip in ROBOTS.items():
-        drivers = sorted(grouped[name], key=lambda sid: catalog_pos.get(sid, 999))
-        runs = []
-        for script_id in drivers:
-            try:
-                runs.extend(query_runs(Path(state_dir), script_id=script_id, limit=_RUN_LIMIT)["runs"])
-            except Exception:
-                continue
+        drivers = grouped[name]
+        runs = _driver_runs(state_dir, drivers)
         running = [run for run in runs if run["status"] == "running"]
         queued = [run for run in runs if run["status"] == "queued"]
         active = _newest(running, "started_at") or _newest(queued, "created_at")

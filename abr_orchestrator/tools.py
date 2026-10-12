@@ -153,24 +153,37 @@ def _failure(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"[:500]
 
 
-async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
-    """Deploy the summary agent on a robot (e.g. "abr6"). It pulls that robot's latest
-    protocol run logs itself and returns a markdown summary. Takes a few minutes.
-    Call it for several robots in the same turn to run them in parallel."""
-    actor = _actor(ctx)
-    ip = _robot_ip(robot)
+async def _deploy(actor: OrchestratorContext, agent: str, robot: str, work) -> str:
+    """Web chat: start the sub-agent in the background. CLI: wait for its result."""
+    if actor.background:
+        from abr_orchestrator import jobs
+
+        return json.dumps(jobs.spawn(actor, agent, robot, work))
+    return json.dumps(await work)
+
+
+async def _summary(actor: OrchestratorContext, robot: str, ip: str) -> dict:
     try:
         text = await adapters.run_summary(ip, trigger=f"orchestrator:{actor.user_id}")
     except Exception as exc:
-        return json.dumps({"robot": robot, "ip": ip, "summary": None, "error": _failure(exc)})
+        return {"robot": robot, "ip": ip, "summary": None, "error": _failure(exc)}
     if not isinstance(text, str) or not text.strip():
-        return json.dumps({"robot": robot, "ip": ip, "summary": None})
+        return {"robot": robot, "ip": ip, "summary": None}
     out = {"robot": robot, "ip": ip, "summary": text}
     # The "(summary file: ...)" footer is for the model, not for the document.
     body = re.sub(r"\n+\(summary file: [^\n]*\)\s*$", "", text)
     artifact = _attach(actor, f"{robot} protocol run summary", body)
     out["artifact" if artifact else "artifact_error"] = artifact or "the summary could not be attached to the chat"
-    return json.dumps(out)
+    return out
+
+
+async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
+    """Deploy the summary agent on a robot (e.g. "abr6"). It pulls that robot's latest
+    protocol run logs itself and writes a markdown summary. Takes a few minutes.
+    Call it for several robots in the same turn to run them in parallel."""
+    actor = _actor(ctx)
+    ip = _robot_ip(robot)
+    return await _deploy(actor, "summary", robot, _summary(actor, robot, ip))
 
 
 def _attach(actor: OrchestratorContext, title: str, markdown: str) -> dict | None:
@@ -229,16 +242,20 @@ async def file_ticket(
     actor = _actor(ctx)
     _allow(actor.role, "developer", "operator", "admin")
     ip = _robot_ip(robot)
+    return await _deploy(actor, "jira", robot, _ticket(actor, robot, ip, notes))
+
+
+async def _ticket(actor: OrchestratorContext, robot: str, ip: str, notes: str) -> dict:
     try:
         text = await adapters.run_jira(ip, notes, trigger=f"orchestrator:{actor.user_id}")
     except Exception as exc:
         error = _failure(exc)
         _audit(actor, "file_ticket", robot, f"error: {error}")
-        return _json({"robot": robot, "ip": ip, "ticket": None, "error": error})
+        return _clip({"robot": robot, "ip": ip, "ticket": None, "error": error})
     if not isinstance(text, str) or not text.strip():
         text = None
     _audit(actor, "file_ticket", robot, text)
-    return _json({"robot": robot, "ip": ip, "ticket": text})
+    return _clip({"robot": robot, "ip": ip, "ticket": text})
 
 
 def list_schedules() -> str:

@@ -317,8 +317,9 @@ def _context(user, conv_id: str):
             user_id: str
             role: str
             conversation_id: str
+            background: bool = False
 
-    return OrchestratorContext(user_id=user.id, role=user.role, conversation_id=conv_id)
+    return OrchestratorContext(user_id=user.id, role=user.role, conversation_id=conv_id, background=True)
 
 
 def _max_turns() -> int:
@@ -370,7 +371,7 @@ async def _resume_approval(run_input, agent, user, state_dir, conv_id: str):
     return run_state, denied
 
 
-async def stream_turn(conv, user, run_input, request, state: TurnState, denied_call_ids=None, title_from=None):
+async def stream_turn(conv, user, run_input, request, state: TurnState, denied_call_ids=None, title_from=None, lead_parts=()):
     from agents import Runner
     from agents.exceptions import MaxTurnsExceeded
     from agents.run import RunConfig
@@ -402,6 +403,8 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
     try:
         try:
             yield emit({"type": "start", "messageId": f"msg_{uuid.uuid4().hex}"})
+            for part in lead_parts:
+                yield emit(part)
             ctx = _context(user, conv_id)
             agent = orchestrator(user.id, user.role)
             run_input, extra_denied = await _resume_approval(run_input, agent, user, state_dir, conv_id)
@@ -520,10 +523,14 @@ def _finish_invocation(invocation, ok: bool) -> None:
     finish_invocation(invocation, ok)
 
 
-async def stream_turn_safe(conv, user, run_input, request, denied_call_ids=None, title_from=None):
+async def stream_turn_safe(conv, user, run_input, request, denied_call_ids=None, title_from=None, lead_parts=()):
+    from abr_orchestrator import jobs
+
     state = TurnState()
+    conv_id = conv["id"] if isinstance(conv, dict) else conv.id
+    jobs.turn_started(conv_id)
     try:
-        async for frame in stream_turn(conv, user, run_input, request, state, denied_call_ids, title_from):
+        async for frame in stream_turn(conv, user, run_input, request, state, denied_call_ids, title_from, lead_parts):
             yield frame
     finally:
         result = state.result
@@ -546,3 +553,70 @@ async def stream_turn_safe(conv, user, run_input, request, denied_call_ids=None,
             await _stop_sandbox(state.sandbox)
         except Exception:
             logger.warning("stop_session failed")
+        jobs.turn_ended(conv_id)
+
+
+class _StopFlag:
+    """Takes the request's place in stream_turn, so only Stop ends a turn, not a dropped connection."""
+
+    def __init__(self):
+        self.stopped = False
+
+    def is_disconnected(self) -> bool:
+        return self.stopped
+
+
+@dataclass
+class LiveTurn:
+    frames: list = field(default_factory=list)
+    done: bool = False
+    stop: _StopFlag = field(default_factory=_StopFlag)
+    changed: asyncio.Event = field(default_factory=asyncio.Event)
+    task: asyncio.Task | None = None
+
+
+_live: dict[str, LiveTurn] = {}  # conversation id -> the turn streaming in it
+
+
+def start_turn(conv, user, run_input, title_from=None) -> LiveTurn:
+    """Run a chat turn in the background, so it outlives the page that started it."""
+    conv_id = conv["id"] if isinstance(conv, dict) else conv.id
+    turn = LiveTurn()
+    _live[conv_id] = turn
+
+    async def run():
+        try:
+            async for frame in stream_turn_safe(conv, user, run_input, turn.stop, title_from=title_from):
+                turn.frames.append(frame)
+                turn.changed.set()
+        finally:
+            turn.done = True
+            turn.changed.set()
+            if _live.get(conv_id) is turn:
+                del _live[conv_id]
+
+    turn.task = asyncio.create_task(run())
+    return turn
+
+
+def live_turn(conv_id: str) -> LiveTurn | None:
+    return _live.get(conv_id)
+
+
+def stop_turn(conv_id: str) -> None:
+    turn = _live.get(conv_id)
+    if turn is not None:
+        turn.stop.stopped = True
+
+
+async def follow(turn: LiveTurn):
+    """Every frame of the turn from its start, then new ones as they come, until it ends."""
+    sent = 0
+    while True:
+        while sent < len(turn.frames):
+            yield turn.frames[sent]
+            sent += 1
+        if turn.done:
+            return
+        turn.changed.clear()
+        await turn.changed.wait()
