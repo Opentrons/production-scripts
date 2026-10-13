@@ -163,7 +163,17 @@ def test_protocol_outcomes(tmp: Path):
     assert len(rows) == 1
     assert rows[0]["outcome"] == "error" and rows[0]["protocol_name"] == "Omega"
     assert rows[0]["api_version"] == "9.1.2" and rows[0]["driver_run_id"] == run_id
-    assert [row["robot_ip"] for row in abr_runner.query_outcomes(tmp, api_version="9.2.0")] == ["10.14.19.73"]
+    assert [row["robot_ip"] for row in abr_runner.query_outcomes(tmp, software="9.2")] == ["10.14.19.73"]
+    versions = {(row["robot_ip"], row["api_version"]): row["outcomes"] for row in abr_runner.outcome_versions(tmp)}
+    assert versions == {("10.14.19.71", "9.1.2"): 1, ("10.14.19.73", "9.2.0"): 1}
+
+    match = runner.version_matches
+    for version in ("10.1.0-alpha.6", "10.1.0a6", "v10.1.0-alpha.6", "10.1-alpha.6"):
+        assert match("10.1 alpha 6", version), version
+    for version in ("10.1.0-alpha.16", "10.1.0-alpha.5", "10.2.1-alpha.6", "10.1.0", "10.11.0-alpha.6", None):
+        assert not match("10.1 alpha 6", version), version
+    assert match("10.1", "10.1.0-alpha.6") and match("10.1", "10.1.3")
+    assert not match("10.1", "10.2.1") and not match("10.1", "10.10.0")
 
 
 def test_timeout(tmp: Path):

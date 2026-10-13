@@ -417,29 +417,75 @@ def record_outcome(
         con.close()
 
 
+_PRE = {"a": "alpha", "b": "beta"}
+
+
+def _version_parts(text: str | None) -> tuple[list[int], list[str]]:
+    tokens = [_PRE.get(tok, tok) for tok in re.findall(r"\d+|[a-z]+", (text or "").lower())]
+    if tokens[:1] == ["v"]:
+        tokens = tokens[1:]
+    cut = next((i for i, tok in enumerate(tokens) if not tok.isdigit()), len(tokens))
+    release = [int(tok) for tok in tokens[:cut]]
+    while release and release[-1] == 0:
+        release.pop()
+    return release, tokens[cut:]
+
+
+def version_matches(query: str, version: str | None) -> bool:
+    """"10.1 alpha 6" matches 10.1.0-alpha.6 and 10.1.0a6. "10.1" matches every 10.1 build."""
+    q_rel, q_pre = _version_parts(query)
+    v_rel, v_pre = _version_parts(version)
+    if not (q_rel or q_pre) or not version:
+        return False
+    if q_pre:
+        return q_rel == v_rel and v_pre[: len(q_pre)] == q_pre
+    return v_rel[: len(q_rel)] == q_rel
+
+
 def query_outcomes(
     state_dir: Path,
     robot_ip: str | None = None,
-    api_version: str | None = None,
+    software: str | None = None,
     since: str | None = None,
     limit: int = 50,
 ) -> list[dict]:
     clauses, args = [], []
-    for column, value in (("robot_ip", robot_ip), ("api_version", api_version)):
-        if value:
-            clauses.append(f"{column}=?")
-            args.append(value)
+    if robot_ip:
+        clauses.append("robot_ip=?")
+        args.append(robot_ip)
     if since:
         clauses.append("recorded_at>=?")
         args.append(since)
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     con = _con(state_dir)
     try:
+        rows = con.execute(f"SELECT * FROM protocol_outcomes{where} ORDER BY recorded_at DESC, id DESC", args)
+        found = []
+        for row in rows:
+            if software and not (
+                version_matches(software, row["api_version"]) or version_matches(software, row["system_version"])
+            ):
+                continue
+            found.append(_row(row))
+            if len(found) >= limit:
+                break
+        return found
+    finally:
+        con.close()
+
+
+def outcome_versions(state_dir: Path, robot_ip: str | None = None) -> list[dict]:
+    con = _con(state_dir)
+    try:
         return [
             _row(row)
             for row in con.execute(
-                f"SELECT * FROM protocol_outcomes{where} ORDER BY recorded_at DESC, id DESC LIMIT ?",
-                (*args, limit),
+                """
+                SELECT robot_ip, api_version, COUNT(*) AS outcomes, MAX(recorded_at) AS last_seen
+                FROM protocol_outcomes WHERE ?1 IS NULL OR robot_ip=?1
+                GROUP BY robot_ip, api_version ORDER BY last_seen DESC
+                """,
+                (robot_ip,),
             )
         ]
     finally:

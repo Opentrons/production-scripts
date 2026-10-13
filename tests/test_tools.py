@@ -244,7 +244,7 @@ def main():
         robot, robot_ip = next(iter(runner.ROBOTS.items()))
         done = {"id": "r0", "status": "succeeded"}
         busy = {"id": "r1", "status": "running", "protocolName": "Soak"}
-        cached = {robot_ip: {"reachable": True, "runs": [robots_api.well(done), robots_api.well(busy)]}}
+        cached = {robot_ip: {"reachable": True, "software": "10.1.0-alpha.6", "runs": [robots_api.well(done), robots_api.well(busy)]}}
         robots_api._active = types.SimpleNamespace(snapshot=lambda: cached)
         try:
             rows = {row["robot"]: row for row in json.loads(_call(tools.fleet_status))}
@@ -254,6 +254,7 @@ def main():
             robots_api._active = None
         assert not abr_runner.query_runs(tmp, status="running")["runs"]
         assert rows[robot]["reachable"] is True
+        assert rows[robot]["software"] == "10.1.0-alpha.6"
         assert [run["id"] for run in rows[robot]["live_runs"]] == ["r1"]
         assert rows[robot]["latest_run"]["protocolName"] == "Soak"
         assert "protocol_runs" not in rows[robot]

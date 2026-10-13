@@ -322,12 +322,14 @@ def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
                     seen.add(key)
                     tickets.append(key)
         protocol, reachable = _protocol_rows(protocol_runs, ip)
+        live = (protocol_runs or {}).get(ip)
         robots.append(
             {
                 "robot": name,
                 "ip": ip,
                 "drivers": drivers,
                 "reachable": reachable,
+                "software": live.get("software") if isinstance(live, dict) else None,
                 "active_driver": _brief(active, False) if active else None,
                 "last_finished": _brief(finished, True) if finished else None,
                 "tickets_7d": sorted(tickets),

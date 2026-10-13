@@ -123,10 +123,15 @@ def query_runs(script_id: str = "", status: str = "", since: str = "") -> str:
 
 def protocol_outcomes(robot: str = "", software: str = "", since: str = "") -> str:
     """Finished protocols recorded by the drivers, newest first, each with outcome and the robot's
-    software (api_version). Filter by robot, exact software version, or ISO since. Use it to count
-    outcomes or compare software versions."""
+    software (api_version). Filter by robot, software (loose: "10.1 alpha 6" matches
+    10.1.0-alpha.6), or ISO since. versions lists every software version recorded per robot with
+    counts; an empty list means no outcomes are recorded yet, not that no robot runs that version.
+    For the software a robot runs right now, use fleet_status."""
     ip = _robot_ip(robot) if robot.strip() else None
-    return _json(abr_runner.query_outcomes(_state(), ip, software or None, since or None))
+    return _json({
+        "outcomes": abr_runner.query_outcomes(_state(), ip, software or None, since or None),
+        "versions": abr_runner.outcome_versions(_state(), ip),
+    })
 
 
 def compare_runs(run_ids: str) -> str:
@@ -380,7 +385,7 @@ def list_schedules() -> str:
 
 async def fleet_status(robot: str = "") -> str:
     """What robots are doing right now: live protocol runs from the robot's own HTTP API,
-    its latest run, and any registry driver process. Use this for "what's running" questions.
+    its latest run, its current software (api_version from /health), and any registry driver process. Use this for "what's running" questions.
     Pass robot (e.g. "abr6") when the user asks about one robot to get only that robot's
     status; leave it empty for the whole fleet."""
     from abr_orchestrator import fleet, robots_api

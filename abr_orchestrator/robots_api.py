@@ -142,6 +142,13 @@ class RobotCache:
                 row["reachable"] = True
                 row["unreachable"] = False
                 row["fetched_at"] = datetime.now(timezone.utc).isoformat()
+                with contextlib.suppress(Exception):
+                    health = await client.get(f"http://{ip}:31950/health", headers={"opentrons-version": "*"}, timeout=3)
+                    if hasattr(health, "raise_for_status"):
+                        health.raise_for_status()
+                    health = health.json() if hasattr(health, "json") else health
+                    row["software"] = health.get("api_version")
+                    row["system_version"] = health.get("system_version")
             except Exception as exc:
                 row["failures"] = int(row.get("failures") or 0) + 1
                 if row["failures"] >= 2:

@@ -13,6 +13,7 @@ from abr_runner.runner import (
     list_schedules,
     list_scripts,
     metric_trend,
+    outcome_versions,
     query_outcomes,
     query_runs,
     record_outcome,

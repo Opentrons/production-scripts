@@ -53,6 +53,8 @@ class Client:
         if "/protocols/" in url:
             self.protocol_gets += 1
             return Resp({"data": {"id": "p-olink", "metadata": {"protocolName": "Olink Target"}}})
+        if url.endswith("/health"):
+            return Resp({"api_version": "10.1.0-alpha.6", "system_version": "v10.1.0-alpha.6"})
         self.runs_gets += 1
         assert "pageLength=12" in url
         return Resp(json.loads(FIXTURE.read_text()))
@@ -126,10 +128,11 @@ async def _poll():
     await cache.poll_once(["10.14.19.114"], client)
     assert client.protocol_gets == 1
     assert client.runs_gets == 2
-    assert client.timeouts == [3, 3, 3]
+    assert client.timeouts == [3, 3, 3, 3, 3]
     assert client.headers[0]["opentrons-version"] == "*"
     row = cache.get("10.14.19.114")
     assert row["reachable"] is True
+    assert row["software"] == "10.1.0-alpha.6"
     assert row["failures"] == 0
     wells = {run["id"]: run for run in row["runs"]}
     assert wells["completed-run"]["status"] == "completed"

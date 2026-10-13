@@ -65,6 +65,14 @@ summary files. A row with `api_version` null means the robot did not answer
 `/health`. Outcomes from before this table existed are not in it; say so when a
 period starts earlier.
 
+The `software` filter is loose: "10.1 alpha 6" matches `10.1.0-alpha.6` and
+`10.1.0a6`; "10.1" matches every 10.1 build. The tool also returns `versions`,
+the recorded versions per robot. If `versions` is empty, no outcomes are
+recorded yet. That does not mean no robot runs the version.
+
+For "which robots run version X right now", use `fleet_status`: each robot has
+`software` from its `/health`. It is null only when the robot did not answer.
+
 ## Metrics
 
 `run_metrics` / `metrics.json` exist only when a `run_log.json` lands in the
