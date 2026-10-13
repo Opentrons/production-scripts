@@ -370,6 +370,82 @@ def find_by_error_signature(state_dir: Path, sig: str, limit: int = 20) -> list[
         con.close()
 
 
+def record_outcome(
+    state_dir: Path,
+    robot_ip: str,
+    outcome: str,
+    *,
+    protocol_name: str | None = None,
+    leg: str | None = None,
+    driver_run_id: str | None = None,
+    health: dict | None = None,
+    robot_run: dict | None = None,
+) -> None:
+    """One finished protocol on a robot, with the software the robot reported at that moment."""
+    health, robot_run = health or {}, robot_run or {}
+    con = _con(state_dir)
+    try:
+        con.execute(
+            """
+            INSERT INTO protocol_outcomes (
+                driver_run_id, robot_ip, robot_run_id, protocol_name, leg, outcome, robot_status,
+                api_version, system_version, robot_serial, started_at, completed_at, recorded_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(robot_ip, robot_run_id) DO UPDATE SET
+                outcome=excluded.outcome,
+                robot_status=excluded.robot_status,
+                completed_at=excluded.completed_at,
+                recorded_at=excluded.recorded_at
+            """,
+            (
+                driver_run_id,
+                robot_ip,
+                robot_run.get("id"),
+                protocol_name,
+                leg,
+                outcome,
+                robot_run.get("status"),
+                health.get("api_version"),
+                health.get("system_version"),
+                health.get("robot_serial"),
+                robot_run.get("startedAt"),
+                robot_run.get("completedAt"),
+                _now(),
+            ),
+        )
+    finally:
+        con.close()
+
+
+def query_outcomes(
+    state_dir: Path,
+    robot_ip: str | None = None,
+    api_version: str | None = None,
+    since: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    clauses, args = [], []
+    for column, value in (("robot_ip", robot_ip), ("api_version", api_version)):
+        if value:
+            clauses.append(f"{column}=?")
+            args.append(value)
+    if since:
+        clauses.append("recorded_at>=?")
+        args.append(since)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    con = _con(state_dir)
+    try:
+        return [
+            _row(row)
+            for row in con.execute(
+                f"SELECT * FROM protocol_outcomes{where} ORDER BY recorded_at DESC, id DESC LIMIT ?",
+                (*args, limit),
+            )
+        ]
+    finally:
+        con.close()
+
+
 def list_schedules(state_dir: Path) -> list[dict]:
     con = _con(state_dir)
     try:
@@ -738,6 +814,7 @@ def execute(state_dir: Path, run_id: str) -> dict:
     env = os.environ.copy()
     env["ABR_RUN_ID"] = run_id
     env["ABR_RUN_DIR"] = str(run_dir)
+    env["ABR_STATE_DIR"] = str(state_dir)
     out_f = open(out_path, "wb")
     err_f = open(err_path, "wb")
     cfg = _cfg()

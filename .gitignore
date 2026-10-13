@@ -5,6 +5,7 @@ web/dist/
 .DS_Store
 __pycache__/
 sandbox/.agents/
+sandbox/.agents-stale-*/
 database/chats.db
 sandbox/Library/
 sandbox/.opentrons/

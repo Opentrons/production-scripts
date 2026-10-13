@@ -148,6 +148,24 @@ def test_metrics(tmp: Path):
     assert trend and trend[-1]["value"] == 2
 
 
+def test_protocol_outcomes(tmp: Path):
+    abr_runner.init(tmp)
+    run_id = abr_runner.enqueue(tmp, "abr7", requested_by="test")
+    health = {"api_version": "9.1.2", "system_version": "v1.2", "robot_serial": "FLX1"}
+    robot_run = {"id": "r1", "status": "succeeded", "startedAt": "s", "completedAt": "c"}
+    abr_runner.record_outcome(
+        tmp, "10.14.19.71", "completed", protocol_name="Omega", leg="forward",
+        driver_run_id=run_id, health=health, robot_run=robot_run,
+    )
+    abr_runner.record_outcome(tmp, "10.14.19.71", "error", health=health, robot_run=robot_run)
+    abr_runner.record_outcome(tmp, "10.14.19.73", "completed", health={"api_version": "9.2.0"})
+    rows = abr_runner.query_outcomes(tmp, robot_ip="10.14.19.71")
+    assert len(rows) == 1
+    assert rows[0]["outcome"] == "error" and rows[0]["protocol_name"] == "Omega"
+    assert rows[0]["api_version"] == "9.1.2" and rows[0]["driver_run_id"] == run_id
+    assert [row["robot_ip"] for row in abr_runner.query_outcomes(tmp, api_version="9.2.0")] == ["10.14.19.73"]
+
+
 def test_timeout(tmp: Path):
     with _Env(ABR_POLL_S=0.05, ABR_TERM_WAIT_S=2):
         abr_runner.init(tmp)
@@ -320,6 +338,7 @@ def main():
             test_success_and_catalog,
             test_failure_signature,
             test_metrics,
+            test_protocol_outcomes,
             test_timeout,
             test_cancel_kills_group,
             test_one_robot_at_a_time,

@@ -121,6 +121,14 @@ def query_runs(script_id: str = "", status: str = "", since: str = "") -> str:
     return _json(abr_runner.query_runs(_state(), script_id, status, since))
 
 
+def protocol_outcomes(robot: str = "", software: str = "", since: str = "") -> str:
+    """Finished protocols recorded by the drivers, newest first, each with outcome and the robot's
+    software (api_version). Filter by robot, exact software version, or ISO since. Use it to count
+    outcomes or compare software versions."""
+    ip = _robot_ip(robot) if robot.strip() else None
+    return _json(abr_runner.query_outcomes(_state(), ip, software or None, since or None))
+
+
 def compare_runs(run_ids: str) -> str:
     """Compare metrics for comma-separated run ids."""
     ids = [part.strip() for part in run_ids.split(",") if part.strip()]
@@ -434,6 +442,7 @@ _ALL = [
     function_tool(cancel_run, needs_approval=True),
     function_tool(get_run),
     function_tool(query_runs),
+    function_tool(protocol_outcomes),
     function_tool(compare_runs),
     function_tool(metric_trend),
     function_tool(find_similar_failures),

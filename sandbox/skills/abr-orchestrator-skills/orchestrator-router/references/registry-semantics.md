@@ -24,7 +24,7 @@ Scheduling:
 | Registry status | How it happens | What to tell the user |
 |---|---|---|
 | `queued` | Waiting for a slot | Not started yet; say what it is waiting on if you can tell |
-| `running` | Driver process alive | Driver is looping; protocol outcomes are in `stdout.log` |
+| `running` | Driver process alive | Driver is looping; protocol outcomes are in `protocol_outcomes` |
 | `succeeded` | Driver exited 0 | Rare. The loop is endless, so the driver ended on purpose |
 | `failed` | Driver exited non-zero (for example `abr9` raises after an error) | The driver stopped. Check `stderr.log` and the last Jira/summary lines in `stdout.log` |
 | `timed_out` | Ran 7 days and was stopped | Expected for a long soak; restart only if asked |
@@ -51,6 +51,19 @@ Scheduling:
 
 `query_runs` returns at most 20 rows per call plus a `cursor` when more exist.
 Long strings are clipped at 1500 characters with "… more available".
+
+## Protocol outcomes and software versions
+
+`protocol_outcomes` (tool of the same name) has one row per finished protocol,
+written by the driver when the run summary screen shows. Each row has
+`outcome` (`completed` / `error`), `protocol_name`, `leg`, `robot_run_id`,
+`driver_run_id`, and the software the robot reported over `/health` at that
+moment: `api_version`, `system_version`, `robot_serial`.
+
+Use it to count protocol outcomes and to group them by software version, not
+summary files. A row with `api_version` null means the robot did not answer
+`/health`. Outcomes from before this table existed are not in it; say so when a
+period starts earlier.
 
 ## Metrics
 

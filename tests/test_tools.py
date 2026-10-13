@@ -20,6 +20,7 @@ _ALL = {
     "cancel_run",
     "get_run",
     "query_runs",
+    "protocol_outcomes",
     "compare_runs",
     "metric_trend",
     "find_similar_failures",

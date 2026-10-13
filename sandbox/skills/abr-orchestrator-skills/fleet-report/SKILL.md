@@ -39,10 +39,18 @@ Per `script_id`, compute:
 | Driver stops | Count of `failed` + `crashed` + `timed_out` + `cancelled` that finished in the window, by status |
 | Restarts | Runs with `requested_by = scheduler` started in the window |
 
-## 3. Protocol activity from stdout markers
+## 3. Protocol activity
 
-Registry rows do not count protocol runs. Count them from each run's
-`stdout.log` with one shell command over all the `run_dir`s you collected:
+Registry runs do not count protocol runs. Start with
+`protocol_outcomes(since=<window start>)`: one row per finished protocol with
+`outcome` and the robot's software version (`api_version`). Count completed
+and errored protocols per robot and per `api_version` from it. Each call
+returns at most 20 rows, so narrow by `robot` or `software` until every group
+fits.
+
+For the part of the window before this table existed, or a robot with no rows,
+fall back to the stdout markers below and say those counts have no software
+version. Run one shell command over all the `run_dir`s you collected:
 
 ```bash
 for d in <run_dir_1> <run_dir_2> ...; do
@@ -80,8 +88,8 @@ Default layout (adapt with the persona; managers get `manager-brief`):
    errors ticketed, change vs previous window if computed.
 2. Per-robot table:
 
-   | Robot | Driver uptime | Protocol runs completed | Errors ticketed (keys) | Driver stops | Notes |
-   |---|---|---|---|---|---|
+   | Robot | Software | Driver uptime | Protocol runs completed | Errors ticketed (keys) | Driver stops | Notes |
+   |---|---|---|---|---|---|---|
 
 3. Recurring failures (signature or key, count, robots).
 4. Coverage: which runs had missing stdout, which counts are partial, which

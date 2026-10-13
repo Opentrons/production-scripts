@@ -9,7 +9,7 @@ from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 
-from agent.agent_setup import _RelativePathShell
+from agent.agent_setup import _RelativePathShell, claim_skills_dir
 from utils.ripgrep import ensure_ripgrep
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -22,6 +22,7 @@ def _ro(path: Path) -> SandboxPathGrant:
 def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
     ensure_ripgrep()
     scratch.mkdir(parents=True, exist_ok=True)
+    claim_skills_dir(scratch)
     tmp = scratch / ".tmp"
     tmp.mkdir(exist_ok=True)
     grants = [

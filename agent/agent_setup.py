@@ -1,4 +1,5 @@
 import os
+import time
 from pathlib import Path
 # from typing import Any
 
@@ -36,9 +37,39 @@ EXAMPLE_DIR = Path(__file__).resolve().parent
 #     return await run_protocol_analysis(file_path)
 
 
+def claim_skills_dir(root: Path) -> None:
+    """Make sure this user can chmod ``<root>/.agents``; otherwise move it aside.
+
+    The SDK copies the skills there and chmods the folder on every session start, and
+    only the owner may chmod. After a ``chown -R`` of the install, or a hand run as
+    another user, every agent would fail before its first turn.
+    """
+    agents = root / ".agents"
+    try:
+        os.chmod(agents, agents.stat().st_mode)
+        return
+    except FileNotFoundError:
+        return
+    except PermissionError:
+        pass
+    owner = agents.stat().st_uid
+    stale = root / f".agents-stale-{owner}-{time.time_ns()}"
+    try:
+        agents.rename(stale)
+    except FileNotFoundError:
+        return  # another agent moved it first
+    except OSError as e:
+        raise RuntimeError(
+            f"{agents} belongs to uid {owner} and uid {os.getuid()} cannot chmod or move it ({e}). "
+            f"Fix with: sudo chown -R {os.getuid()} {agents}"
+        ) from e
+    print(f"{agents} belonged to uid {owner}; moved it to {stale.name} so the skills are copied again", flush=True)
+
+
 def sandbox_manifest(host_repo_dir: Path) -> Manifest:
     """Manifest with temp dirs under the workspace (seatbelt blocks /var/folders)."""
     ensure_ripgrep()
+    claim_skills_dir(host_repo_dir)
     tmp = host_repo_dir / ".tmp"
     if tmp.exists() and not os.access(tmp, os.W_OK | os.X_OK) or (
         (tmp / "pw-daemon").exists() and not os.access(tmp / "pw-daemon", os.W_OK | os.X_OK)

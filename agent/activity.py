@@ -105,6 +105,8 @@ async def recorded(agent: str, robot_ip: str = "", trigger: str | None = None):
     except BaseException as exc:
         ok = False
         holder["output_ref"] = str(exc)[:500]
+        _detail_at.pop(row_id, None)
+        note_detail(row_id, f"{type(exc).__name__}: {exc}")
         raise
     finally:
         finish_invocation(row_id, ok, holder.get("output_ref"))

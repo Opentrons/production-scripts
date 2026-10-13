@@ -1,11 +1,50 @@
 """The forward/reverse loop every driver runs. utils.checkpoint records where it is."""
 
+import asyncio
+import os
 import traceback
 
+import requests
+
+from abr_runner import runner
 from agent import agent_runner
 from utils.checkpoint import LEGS, load_checkpoint, resume_point, save
 from utils.page import connect, on_run_screen, reset, wait_for_run_outcome
 from utils.shift import Shift
+
+
+def _robot_get(robot_ip, path):
+    response = requests.get(f"http://{robot_ip}:31950{path}", headers={"opentrons-version": "*"}, timeout=10)
+    response.raise_for_status()
+    return response.json()
+
+
+def record_outcome(robot_ip, where, outcome):
+    """Save the outcome and the robot's software version in the registry. Never raises."""
+    try:
+        state = runner._state()
+        if not (state / "registry.db").is_file():
+            return
+        health, latest = {}, {}
+        try:
+            health = _robot_get(robot_ip, "/health")
+            latest = (_robot_get(robot_ip, "/runs?pageLength=1").get("data") or [{}])[-1]
+        except (requests.RequestException, ValueError) as exc:
+            print(f"outcome recorded without robot details: {exc}", flush=True)
+        runner.record_outcome(
+            state,
+            robot_ip,
+            outcome,
+            protocol_name=where.get("protocol"),
+            leg=where.get("leg"),
+            driver_run_id=os.environ.get("ABR_RUN_ID"),
+            health=health,
+            robot_run=latest,
+        )
+        print(f"outcome {outcome} on software {health.get('api_version') or 'unknown'}", flush=True)
+    except Exception:
+        print("could not record the protocol outcome; protocol loop continues", flush=True)
+        traceback.print_exc()
 
 
 async def soak(robot_ip, launches, hours=None, start=None):
@@ -31,6 +70,7 @@ async def soak(robot_ip, launches, hours=None, start=None):
                     save(robot_ip, **where, phase="run")
                     outcome = await wait_for_run_outcome(page)
                     save(robot_ip, **where, phase="report", outcome=outcome)
+                    await asyncio.to_thread(record_outcome, robot_ip, where, outcome)
                     if outcome == "error":
                         await agent_runner.file_jira(robot_ip)
                     else:

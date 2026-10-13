@@ -34,7 +34,7 @@ and, when present, `paths:`. Use `time` to resolve "overnight", "today", and
 | A pasted driver error or traceback (`protocol_runs/`, `utils/`, Date Added `LookupError`, `StepError`), "fix the driver", "resume abr2" | `driver-repair` | `driver_state`, `fix_driver` |
 | Why did a run or robot fail, is it recurring | `failure-investigation` | `get_run`, `find_similar_failures` |
 | File / check / dedupe a Jira ticket | `ticket-filing` | `find_similar_failures`, `get_run` |
-| Daily/weekly/period report, trends, comparisons across robots | `fleet-report` | `query_runs(since=…)`, `compare_runs`, `metric_trend` |
+| Daily/weekly/period report, trends, comparisons across robots | `fleet-report` | `query_runs(since=…)`, `protocol_outcomes(since=…)`, `compare_runs`, `metric_trend` |
 | Protocol authoring, deck/labware technique | Not yours. Say the Error/Protocol workflow owns it; do not open Flex skills. | — |
 | Driving the touchscreen, recovery taps, fixit commands | Not yours. Say a person or the General agent does this. Do not open `playwright-cli`, `opentrons-odd`, or `error-recovery-fixit`. The one exception is getting a stopped driver unstuck: `driver-repair` deploys the screen agent. | — |
 

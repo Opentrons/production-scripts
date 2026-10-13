@@ -25,6 +25,8 @@ class _Screen:
 
 
 RETRY_S = 5
+# Dashboard agents that keep failing (for example before their first turn) back off to this.
+MAX_RETRY_S = 600
 # After "Return to dashboard" the app only navigates once the run dismiss settles.
 SETTLE_MS = 30_000
 # A second "Return to dashboard" tap navigates again when its dismiss settles, which
@@ -66,7 +68,7 @@ async def ensure_dashboard(page):
     Each agent is cancelled as soon as the route is #/dashboard. An agent that ends
     any other way (final answer, max turns, error) is replaced by a new one.
     """
-    attempt = 0
+    attempt = failures = 0
     while True:
         route = await _route(page)
         if is_dashboard(route):
@@ -80,10 +82,13 @@ async def ensure_dashboard(page):
         await _disconnect(page)
         try:
             await agent_runner.dashboard_agent(page.robot_ip)
-        except Exception:
-            print("dashboard agent failed; spawning another", flush=True)
+            failures = 0
+        except Exception as e:
+            failures += 1
+            wait = min(RETRY_S * 2 ** (failures - 1), MAX_RETRY_S)
+            print(f"dashboard agent failed ({failures} in a row): {type(e).__name__}: {e}; next one in {wait}s", flush=True)
             traceback.print_exc()
-            await asyncio.sleep(RETRY_S)
+            await asyncio.sleep(wait)
         try:
             await page.open()
             await page.wait_for_function(
