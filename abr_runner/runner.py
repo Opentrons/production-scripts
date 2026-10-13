@@ -31,7 +31,10 @@ _SOAK_S = 7 * 24 * 3600
 _DRIVER_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "properties": {"mode": {"enum": ["24/7", "12/7"]}},
+    "properties": {
+        "mode": {"enum": ["24/7", "12/7"], "default": "24/7"},
+        "start": {"enum": ["forward", "reverse", "resume"]},
+    },
 }
 # The lab's robots, matching robots.py.
 ROBOTS = {
@@ -43,7 +46,7 @@ ROBOTS = {
     "abr6": "10.14.19.114",
     "abr7": "10.14.19.71",
     "abr8": "10.14.19.70",
-    "abr9": "10.14.19.124",
+    "abr9": "10.14.19.68",
     "abr10": "10.14.19.73",
     "abr11": "10.14.19.74",
     "abr12": "10.14.19.69",
@@ -570,9 +573,12 @@ def _argv(run: dict) -> list[str]:
     argv = [sys.executable if part == "{python}" else part for part in json.loads(run["command"])]
     props = json.loads(run["params_schema"]).get("properties") or {}
     params = json.loads(run["params"] or "{}")
-    for key in props:
-        if key in params:
-            argv.append(str(params[key]))
+    # Params are positional, so a missing earlier param takes its default.
+    for key, spec in props.items():
+        value = params.get(key, spec.get("default"))
+        if value is None:
+            break
+        argv.append(str(value))
     return argv
 
 
