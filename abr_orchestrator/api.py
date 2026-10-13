@@ -368,13 +368,16 @@ async def start_driver(script_id: str, request: Request, user: User = Depends(cu
     body = {}
     if request.headers.get("content-length") not in (None, "0"):
         body = await request.json()
-    run_id = abr_runner.enqueue(
-        _state(),
-        script_id,
-        body.get("params") or {},
-        requested_by=_user_label(user),
-        reason=body.get("reason") or "",
-    )
+    try:
+        run_id = abr_runner.enqueue(
+            _state(),
+            script_id,
+            body.get("params") or {},
+            requested_by=_user_label(user),
+            reason=body.get("reason") or "",
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
     store.audit(_state(), user, "start_run", script_id, run_id)
     return {"run_id": run_id}
 

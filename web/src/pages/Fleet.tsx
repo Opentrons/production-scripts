@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Banner, ListItem, PrimaryButton, SecondaryButton, StyledText, Tag } from "@opentrons/components";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DriverBadge } from "../components/DriverBadge";
@@ -12,7 +14,7 @@ import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { driverTone, robotStatus } from "../lib/status";
 import { localTime } from "../lib/time";
-import type { Robot } from "../lib/types";
+import type { DriverMode, Robot } from "../lib/types";
 import { useSession } from "../session";
 import { newId } from "../lib/id";
 import { robotName } from "../lib/robot";
@@ -146,6 +148,7 @@ function RobotDrawer({ robot }: { robot: Robot }) {
   const role = user?.role || "manager";
   const canStart = role === "developer" || role === "operator" || role === "admin";
   const canStop = role === "operator" || role === "admin";
+  const [mode, setMode] = useState<DriverMode>("24/7");
   const runs = useQuery({
     queryKey: ["runs", robot.drivers.join(",")],
     queryFn: () => api.runs(`?script_id=${robot.drivers[0]}&limit=8`),
@@ -157,13 +160,24 @@ function RobotDrawer({ robot }: { robot: Robot }) {
       <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{robot.ip}</StyledText>
       <RobotLive robot={robot.robot} ip={robot.ip} />
       <div className="mt-4 flex flex-wrap gap-2">
+        {canStart && robot.drivers.length > 0 && (
+          <Select value={mode} onValueChange={(value) => setMode(value as DriverMode)}>
+            <SelectTrigger className="w-56 bg-card" aria-label="Run schedule">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="24/7">24/7, until stopped</SelectItem>
+              <SelectItem value="12/7">12/7, stop after 12 hours</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
         {canStart &&
           robot.drivers.map((script) => (
             <PrimaryButton
               key={script}
               onClick={() =>
-                void api.start(script).then(() => {
-                  toast(`Started ${robotName(script)}`);
+                void api.start(script, mode).then(() => {
+                  toast(`Started ${robotName(script)} (${mode})`);
                   void client.invalidateQueries({ queryKey: ["fleet"] });
                 }).catch((error: Error) => toast.error(`Could not start ${robotName(script)}: ${error.message}`))
               }

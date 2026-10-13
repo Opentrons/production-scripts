@@ -28,6 +28,11 @@ from pathlib import Path
 # ponytail: uuid7 is the stdlib sortable id. No ulid, croniter, or pyyaml.
 _SCHEMA = '{"type":"object","additionalProperties":false}'
 _SOAK_S = 7 * 24 * 3600
+_DRIVER_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {"mode": {"enum": ["24/7", "12/7"]}},
+}
 # The lab's robots, matching robots.py.
 ROBOTS = {
     "abr1": "10.14.19.116",
@@ -163,6 +168,7 @@ def init(state_dir: Path) -> None:
             timeout_s=_SOAK_S,
             tags=[f"ip:{ip}"],
             workdir=repo,
+            params_schema=_DRIVER_SCHEMA,
             display_name=script_id,
         )
 
@@ -228,6 +234,10 @@ def _check_params(schema_text: str, params: dict) -> None:
     missing = [key for key in schema.get("required") or [] if key not in params]
     if missing:
         raise ValueError(f"missing params: {missing}")
+    for key, value in params.items():
+        allowed = (props.get(key) or {}).get("enum")
+        if allowed and value not in allowed:
+            raise ValueError(f"{key} must be one of {allowed}")
 
 
 def list_scripts(state_dir: Path) -> list[dict]:

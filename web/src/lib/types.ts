@@ -111,6 +111,8 @@ export type RunRow = {
   schedule_id?: string | null;
 };
 
+export type DriverMode = "24/7" | "12/7";
+
 export type DriverRobotRuns = { robot: string | null; ip: string | null; runs: ProtocolRun[] };
 
 export type AnyRun = {

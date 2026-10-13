@@ -76,6 +76,14 @@ def test_success_and_catalog(tmp: Path):
         raise AssertionError("expected ValueError")
     except ValueError:
         pass
+    try:
+        abr_runner.enqueue(tmp, "abr1", {"mode": "6/7"})
+        raise AssertionError("expected bad mode")
+    except ValueError:
+        pass
+    shift_run = abr_runner.get_run(tmp, abr_runner.enqueue(tmp, "abr1", {"mode": "12/7"}))
+    assert runner._argv(shift_run)[-2:] == ["abr1", "12/7"]
+    abr_runner.request_cancel(tmp, shift_run["run_id"])
     abr_runner.upsert_script(tmp, "echo", [sys.executable, "-c", "print('hello')"], workdir=str(tmp))
     try:
         abr_runner.enqueue(tmp, "echo", {"x": 1})

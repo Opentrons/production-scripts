@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, Approval, ArtifactDoc, ChatJobs, Conversation, DriverRobotRuns, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, Approval, ArtifactDoc, ChatJobs, Conversation, DriverMode, DriverRobotRuns, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", ...init });
@@ -36,11 +36,11 @@ export const api = {
   stderr: (id: string) => read<{ text: string }>(`/api/runs/${id}/stderr`),
   summaries: (robot?: string) => read<Array<{ name: string; robot: string | null; when: string }>>(`/api/summaries${robot ? `?robot=${encodeURIComponent(robot)}` : ""}`),
   summary: (name: string) => read<string>(`/api/summaries/${encodeURIComponent(name)}`),
-  start: (scriptId: string) =>
+  start: (scriptId: string, mode: DriverMode) =>
     read<{ run_id: string }>(`/api/fleet/${encodeURIComponent(scriptId)}/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "from the fleet page" }),
+      body: JSON.stringify({ reason: "from the fleet page", params: { mode } }),
     }),
   cancel: (runId: string, confirm: boolean) =>
     read<{ approval_id?: string; status: string; run_id?: string }>(`/api/runs/${runId}/cancel`, {
