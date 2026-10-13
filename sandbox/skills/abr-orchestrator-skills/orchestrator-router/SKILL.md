@@ -29,7 +29,7 @@ and, when present, `paths:`. Use `time` to resolve "overnight", "today", and
 | Request looks like | Open | First tools |
 |---|---|---|
 | "Summarize abr6", "summary of abr6's latest/recent run", "what happened on abr6's last protocol" | No skill. Call the tool directly | `summarize(robot="abr6")`, then give the key takeaway (the full summary is attached to the chat) |
-| Status of one robot or the fleet, "what's running", "what happened overnight" | `fleet-status` | `query_runs`, `get_run` |
+| Status of one robot or the fleet, "what's running", "what happened overnight" | `fleet-status` | `fleet_status(robot="abr6")` for named robots, `fleet_status()` only for the whole fleet; then `query_runs`, `get_run` |
 | Start, stop, restart a robot / driver | `run-control` | `list_scripts`, `query_runs(status=running)` |
 | A pasted driver error or traceback (`protocol_runs/`, `utils/`, Date Added `LookupError`, `StepError`), "fix the driver", "resume abr2" | `driver-repair` | `driver_state`, `fix_driver` |
 | Why did a run or robot fail, is it recurring | `failure-investigation` | `get_run`, `find_similar_failures` |

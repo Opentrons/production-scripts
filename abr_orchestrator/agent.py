@@ -33,7 +33,9 @@ STATIC = "\n".join(
         "There is no 4K soak. Scripts are robot drivers (abr1 and the rest).",
         "For what is running or what a robot is doing now, call fleet_status. It reads each robot's own "
         "API. The registry and drivers_running only cover driver processes this runner started, so "
-        "robots can be running protocols while the registry shows nothing.",
+        "robots can be running protocols while the registry shows nothing. When the question names "
+        "specific robots, call fleet_status(robot) once per robot instead of pulling the whole fleet; "
+        "call it with no robot only for fleet-wide questions.",
         "Questions from the run page name a robot and a protocol run id and paste the part of the run "
         "the user is looking at. Answer about that part first. Call get_robot_run(robot, run_id) when "
         "you need more of the run than the message gives you.",

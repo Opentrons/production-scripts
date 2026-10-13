@@ -247,6 +247,8 @@ def main():
         robots_api._active = types.SimpleNamespace(snapshot=lambda: cached)
         try:
             rows = {row["robot"]: row for row in json.loads(_call(tools.fleet_status))}
+            one = json.loads(_call(tools.fleet_status, robot))
+            _raises(lambda: _call(tools.fleet_status, "abr99"), ValueError)
         finally:
             robots_api._active = None
         assert not abr_runner.query_runs(tmp, status="running")["runs"]
@@ -254,6 +256,7 @@ def main():
         assert [run["id"] for run in rows[robot]["live_runs"]] == ["r1"]
         assert rows[robot]["latest_run"]["protocolName"] == "Soak"
         assert "protocol_runs" not in rows[robot]
+        assert one["robot"] == robot and [run["id"] for run in one["live_runs"]] == ["r1"]
 
         _raises(lambda: _call(tools.start_run, manager, "abr1", "again"), PermissionError)
         assert not hasattr(tools, "set_role")

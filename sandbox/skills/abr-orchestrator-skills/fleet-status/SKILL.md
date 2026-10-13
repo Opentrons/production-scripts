@@ -26,9 +26,18 @@ happened in the window they asked about, with run ids as evidence.
   "overnight" means the last 12 hours and "recently" the last 24. Say which
   window you used. `since` must be an ISO timestamp in UTC.
 
-### 2. Current state (one call)
+### 2. Current state (one call per robot, or one fleet-wide)
 
-`query_runs(status="running")` → every live driver. Then
+- **Named robots.** `fleet_status(robot="abr6")` for each robot the user
+  named, all in the same turn. It returns only that robot: reachability, live
+  protocol runs, latest run, active driver, and recent Jira keys. Do not pull
+  the whole fleet to answer about one robot.
+- **Whole fleet** ("what's running", "is the fleet healthy"):
+  `fleet_status()` with no robot.
+
+`fleet_status` reads the robot's own API, so it sees protocols the registry
+does not. For driver processes only, `query_runs(script_id=<id>,
+status="running")` (drop `script_id` for the fleet). Call
 `query_runs(status="queued")` only if the snapshot `queue_depth` is non-zero.
 
 A driver that is `running` is looping. That is not the same as "the robot is
@@ -81,6 +90,8 @@ persona table.
 - Reporting `failed` as "the protocol failed". It means the driver process exited.
 - Reading `logs/latest` to answer a status question. It may belong to another robot.
 - Following every `cursor` page for a simple "what's running".
+- Calling `fleet_status()` with no robot when the user asked about one robot.
+  It returns every robot and buries the answer.
 - Calling `summarize` to answer a plain status question. It starts a new, slow
   summary of the robot's latest protocol run. Call it when the user asks for
   a summary.

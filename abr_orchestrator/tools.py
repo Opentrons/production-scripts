@@ -370,24 +370,29 @@ def list_schedules() -> str:
     return _json(abr_runner.list_schedules(_state()))
 
 
-async def fleet_status() -> str:
-    """What each robot is doing right now: live protocol runs from the robot's own HTTP API,
-    its latest run, and any registry driver process. Use this for "what's running" questions."""
+async def fleet_status(robot: str = "") -> str:
+    """What robots are doing right now: live protocol runs from the robot's own HTTP API,
+    its latest run, and any registry driver process. Use this for "what's running" questions.
+    Pass robot (e.g. "abr6") when the user asks about one robot to get only that robot's
+    status; leave it empty for the whole fleet."""
     from abr_orchestrator import fleet, robots_api
 
+    ip = _robot_ip(robot) if robot.strip() else None
     snap = robots_api.active_snapshot()
     if not snap:
         import httpx2 as httpx
 
         cache = robots_api.RobotCache()
         async with httpx.AsyncClient() as client:
-            await cache.poll_once(list(ROBOTS.values()), client)
+            await cache.poll_once([ip] if ip else list(ROBOTS.values()), client)
         snap = cache.snapshot()
-    robots = fleet.snapshot(_state(), snap)
+    robots = [row for row in fleet.snapshot(_state(), snap) if ip is None or row["ip"] == ip]
     for row in robots:
         runs = row.pop("protocol_runs")
         row["live_runs"] = [run for run in runs if run["status"] == "live"]
         row["latest_run"] = runs[-1] if runs else None
+    if ip:
+        return _json(robots[0]) if robots else json.dumps({"error": f"{robot} is not in the fleet"})
     return _json(robots)
 
 
