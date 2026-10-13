@@ -1,12 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { StackTrace, StackTraceContent, StackTraceError, StackTraceErrorMessage, StackTraceHeader } from "@/components/ai-elements/stack-trace";
 import { Terminal, TerminalContent } from "@/components/ai-elements/terminal";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import { Banner, InfoScreen, ListItem, StyledText, Tabs, Tag } from "@opentrons/components";
+import { Banner, InfoScreen, ListItem, SecondaryButton, StyledText, Tabs, Tag } from "@opentrons/components";
 import { AskAgent, type AskTarget } from "../components/AskAgent";
 import { DriverBadge } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
@@ -18,6 +19,7 @@ import { driverWord, WELL_WORD } from "../lib/status";
 import { localTime } from "../lib/time";
 import { robotName } from "../lib/robot";
 import type { ProtocolRun } from "../lib/types";
+import { useSession } from "../session";
 import { ErrorCard, RobotRunView, Section, Stat } from "./RobotRun";
 
 const LIVE = new Set(["running", "queued"]);
@@ -44,6 +46,9 @@ function params(text: string | null | undefined): Record<string, unknown> {
 
 export function RunDetailPage() {
   const { runId } = useParams({ strict: false }) as { runId: string };
+  const { user } = useSession();
+  const client = useQueryClient();
+  const canStop = user?.role === "operator" || user?.role === "admin";
   const run = useQuery({
     queryKey: ["run", runId],
     queryFn: () => api.run(runId),
@@ -141,7 +146,28 @@ export function RunDetailPage() {
             <span className="font-mono">{row.run_id.slice(0, 8)}</span> · script {row.script_id} · <span className="nums">{localTime(row.started_at || row.created_at)}</span>
           </>
         }
-        actions={<AskAgent subject={subject} target={tabAsk[tab]} />}
+        actions={
+          <>
+            {canStop && live && (
+              <SecondaryButton
+                isDangerous
+                onClick={() =>
+                  void api
+                    .cancel(row.run_id, false)
+                    .then(() => {
+                      toast("Stop requested. An approval is waiting.");
+                      void client.invalidateQueries({ queryKey: ["run", runId] });
+                      void client.invalidateQueries({ queryKey: ["fleet"] });
+                    })
+                    .catch((error: Error) => toast.error(`Could not stop: ${error.message}`))
+                }
+              >
+                Stop driver
+              </SecondaryButton>
+            )}
+            <AskAgent subject={subject} target={tabAsk[tab]} />
+          </>
+        }
       >
         <Breadcrumb className="mb-2">
           <BreadcrumbList>
