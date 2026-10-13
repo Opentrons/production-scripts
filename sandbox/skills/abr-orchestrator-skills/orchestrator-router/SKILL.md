@@ -31,11 +31,12 @@ and, when present, `paths:`. Use `time` to resolve "overnight", "today", and
 | "Summarize abr6", "summary of abr6's latest/recent run", "what happened on abr6's last protocol" | No skill. Call the tool directly | `summarize(robot="abr6")`, then give the key takeaway (the full summary is attached to the chat) |
 | Status of one robot or the fleet, "what's running", "what happened overnight" | `fleet-status` | `query_runs`, `get_run` |
 | Start, stop, restart a robot / driver | `run-control` | `list_scripts`, `query_runs(status=running)` |
+| A pasted driver error or traceback (`protocol_runs/`, `utils/`, Date Added `LookupError`, `StepError`), "fix the driver", "resume abr2" | `driver-repair` | `driver_state`, `fix_driver` |
 | Why did a run or robot fail, is it recurring | `failure-investigation` | `get_run`, `find_similar_failures` |
 | File / check / dedupe a Jira ticket | `ticket-filing` | `find_similar_failures`, `get_run` |
 | Daily/weekly/period report, trends, comparisons across robots | `fleet-report` | `query_runs(since=…)`, `compare_runs`, `metric_trend` |
 | Protocol authoring, deck/labware technique | Not yours. Say the Error/Protocol workflow owns it; do not open Flex skills. | — |
-| Driving the touchscreen, recovery taps, fixit commands | Not yours. Say a person or the General agent does this. Do not open `playwright-cli`, `opentrons-odd`, or `error-recovery-fixit`. | — |
+| Driving the touchscreen, recovery taps, fixit commands | Not yours. Say a person or the General agent does this. Do not open `playwright-cli`, `opentrons-odd`, or `error-recovery-fixit`. The one exception is getting a stopped driver unstuck: `driver-repair` deploys the screen agent. | — |
 
 `summarize(robot)` and `file_ticket(robot)` deploy the Summary and Jira agents
 on that robot. Each agent pulls the robot's latest protocol run logs from the
@@ -89,9 +90,9 @@ was collected last. Always check `robot_name` (device name, not the
 `script_id`), the protocol name, and timestamps in `run_log.json` before you
 attribute it to a robot or a time.
 
-Shell notes: `rg` is not installed; use `grep -E`. Prefer `jq` on JSON; if it
+Shell notes: prefer `rg` (fallback `grep -E`). Prefer `jq` on JSON; if it
 is missing, use `python3 -c`. Never `cat` multi-MB logs. Cap windows at
-`grep -n -C 20`.
+`rg -n -C 20` (or `grep -n -C 20`).
 
 ## 5. Persona quick table (use this for short answers)
 

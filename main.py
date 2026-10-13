@@ -5,6 +5,7 @@ import robots
 import asyncio
 import importlib
 from utils.shift import MODES
+from utils.checkpoint import STARTS
 
 # Under the runner service, use the orchestrator's Bedrock client + model id
 # (e.g. us.openai.gpt-6-luna) instead of the gateway default.
@@ -16,8 +17,9 @@ if os.environ.get("ABR_ORCHESTRATOR_CONFIG"):
 parser = argparse.ArgumentParser("Connect to a robot")
 parser.add_argument("robot", type=str, help="The robot to connect to")
 parser.add_argument("mode", nargs="?", default="24/7", choices=list(MODES), help="24/7 loops forever; 12/7 stops after 12 hours")
+parser.add_argument("start", nargs="?", choices=STARTS, help="forward (default), reverse, or resume from the driver checkpoint")
 args = parser.parse_args()
 
 mod = importlib.import_module(f"protocol_runs.{args.robot}")
 
-asyncio.run(mod.run(hours=MODES[args.mode]))
+asyncio.run(mod.run(hours=MODES[args.mode], start=args.start))

@@ -180,6 +180,8 @@ def main():
             "jira",
             "error",
             "dashboard",
+            "screen",
+            "driver",
             "general",
             "protocol",
         }

@@ -138,7 +138,7 @@ abr-orchestrator-skills/<skill-name>/SKILL.md
 
 ## Efficient discovery commands
 
-Run from the skills root (`.agents/`). Use `grep` — `rg` is not installed.
+Run from the skills root (`.agents/`). Prefer `rg` (fallback `grep`).
 
 ### List all skills (including nested Flex / Jira MCP)
 
@@ -158,27 +158,27 @@ done
 Name + description only:
 
 ```bash
-grep -rnE --include=SKILL.md -A 8 '^(name|description):' .
+rg -n -A 8 -g SKILL.md '^(name|description):' .
 ```
 
 ### Find which skill mentions a topic
 
 ```bash
-grep -rniE --include=SKILL.md 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\.log|error.?recovery|protocol\.py|jira|cloudId|JQL|orchestrator|registry' .
+rg -ni -g SKILL.md 'thermocycler|magnetic.?block|on-device|playwright|log.?triage|api\.log|error.?recovery|protocol\.py|jira|cloudId|JQL|orchestrator|registry' .
 ```
 
 Search references without opening unrelated skills:
 
 ```bash
-grep -rniE 'push_out|air_gap|configure_for_volume' --include='*.md' */references/ */*/references/
+rg -ni -g '*.md' 'push_out|air_gap|configure_for_volume' */references/ */*/references/
 ```
 
 ### Peek before full-read
 
 ```bash
 head -n 80 opentrons-flex-skills/flex-liquid-handling/SKILL.md
-grep -n '^## ' opentrons-flex-skills/flex-tip-management/SKILL.md
-grep -n -C 5 'configure_for_volume' opentrons-flex-skills/flex-tip-management/SKILL.md
+rg -n '^## ' opentrons-flex-skills/flex-tip-management/SKILL.md
+rg -n -C 5 'configure_for_volume' opentrons-flex-skills/flex-tip-management/SKILL.md
 ```
 
 ### Locate supporting files for one skill only

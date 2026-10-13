@@ -39,7 +39,9 @@ If the role lacks the tool, say who can do it. Do not look for a workaround.
 4. **Confirm, then enqueue.** Restate robot, `script_id`, and what will happen:
    "This starts the `abr6` driver; it loops Olink forward and reverse until
    stopped." Then call `start_run(script_id, reason=<user's words, short>)`.
-   `params_json` stays `"{}"`; drivers take no parameters.
+   `params_json` is `"{}"` for a fresh start. To continue a driver that
+   stopped, pass `'{"start": "resume"}'` after `driver_state` (see
+   `driver-repair`); `"forward"` or `"reverse"` picks the first leg.
 5. **Report** the returned `run_id` and that it is queued. It runs when the
    runner claims it (one slot per robot, plus resource guards).
 
@@ -73,8 +75,9 @@ behind the same robot slot.
 ## Anti-patterns
 
 - Telling the user cancel "stopped the robot".
-- Passing parameters other than `mode` in `params_json`; the schema rejects
-  any other key. `mode` is `"24/7"` (default, loops until stopped) or `"12/7"`
-  (stops before a protocol that would end past 12 hours).
+- Passing parameters other than `mode` and `start` in `params_json`; the
+  schema rejects any other key. `mode` is `"24/7"` (default, loops until
+  stopped) or `"12/7"` (stops before a protocol that would end past 12
+  hours). `start` is `"forward"` (default), `"reverse"`, or `"resume"`.
 - Retrying a driver in a loop because it keeps failing.
 - Starting a driver to "check" a robot. Use `fleet-status`.

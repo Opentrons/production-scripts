@@ -3,12 +3,20 @@
 import asyncio
 import builtins
 import importlib
+import os
 import sys
+import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+os.environ["ABR_STATE_DIR"] = tempfile.mkdtemp()
+
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
+from utils import launch as launch_mod
+from utils import checkpoint, soak
 
 DRIVERS = sorted(p.stem for p in (ROOT / "protocol_runs").glob("*.py") if p.stem != "__init__")
 OUTCOMES = ["completed", "error", "error", "completed", "completed", "error"]
@@ -18,34 +26,48 @@ class _Done(Exception):
     pass
 
 
-def _drive(name, hours=None, clock=None):
+class _Boom(Exception):
+    pass
+
+
+def _drive(name, hours=None, clock=None, start=None, outcomes=OUTCOMES, on_run_screen=True, fail_launch=None):
     mod = importlib.import_module(f"protocol_runs.{name}")
     events = []
 
     @asynccontextmanager
-    async def connect(ip):
-        events.append(("connect", ip))
+    async def connect(ip, reset_first=True):
+        events.append(("connect", ip, reset_first))
         yield object()
 
     class Launch:
         def __init__(self, page, protocol_name, *_args, **_kwargs):
             self.protocol_name = protocol_name
+            self.step = None
 
         async def run(self):
-            if sum(e[0] == "launch" for e in events) == len(OUTCOMES):
+            if sum(e[0] == "launch" for e in events) == len(outcomes):
                 raise _Done
+            if fail_launch == self.protocol_name:
+                self.step = "Start run"
+                raise _Boom("no Start run")
             events.append(("launch", self.protocol_name))
             if clock is not None:
                 clock[0] += 5 * 3600
 
     async def wait_for_run_outcome(page, *args, **kwargs):
         assert not args and not kwargs, f"{name} passes a timeout to wait_for_run_outcome"
-        outcome = OUTCOMES[sum(e[0] == "outcome" for e in events)]
+        seen = sum(e[0] == "outcome" for e in events)
+        if seen == len(outcomes):
+            raise _Done
+        outcome = outcomes[seen]
         events.append(("outcome", outcome))
         return outcome
 
     async def reset(page):
         events.append(("reset",))
+
+    async def run_screen(page):
+        return on_run_screen
 
     async def file_jira(ip):
         events.append(("jira", ip))
@@ -56,24 +78,29 @@ def _drive(name, hours=None, clock=None):
     def no_input(*_args):
         raise AssertionError(f"{name} asks for input")
 
-    mod.connect, mod.Launch, mod.wait_for_run_outcome, mod.reset = connect, Launch, wait_for_run_outcome, reset
-    mod.agent_runner.file_jira = file_jira
-    mod.agent_runner.start_summary_agent = start_summary_agent
+    mod.Launch = Launch
+    soak.connect, soak.wait_for_run_outcome, soak.reset, soak.on_run_screen = connect, wait_for_run_outcome, reset, run_screen
+    soak.agent_runner.file_jira = file_jira
+    soak.agent_runner.start_summary_agent = start_summary_agent
     real_input, builtins.input = builtins.input, no_input
     try:
-        asyncio.run(mod.run(hours))
-    except _Done:
+        asyncio.run(mod.run(hours, start))
+    except (_Done, _Boom):
         pass
     finally:
         builtins.input = real_input
     return mod, events
 
 
+def _clear(ip):
+    checkpoint.checkpoint_path(ip).unlink(missing_ok=True)
+
+
 def test_every_driver_runs_the_same_loop():
     for name in DRIVERS:
         mod, events = _drive(name)
         ip = mod.ROBOT_IP
-        expected = [("connect", ip)]
+        expected = [("connect", ip, True)]
         for i, outcome in enumerate(OUTCOMES):
             protocol = mod.START_PROTOCOL if i % 2 == 0 else mod.REVERSE_PROTOCOL
             expected.append(("launch", protocol))
@@ -122,10 +149,108 @@ def test_shift_without_history_runs_while_time_is_left():
         shift.past_durations, shift.monotonic = real_durations, real_monotonic
 
 
+def test_resume_point():
+    cp = lambda leg, phase: {"leg": leg, "phase": phase}
+    assert checkpoint.resume_point(None, None) == (0, "launch")
+    assert checkpoint.resume_point(cp("reverse", "run"), None) == (0, "launch")
+    assert checkpoint.resume_point(None, "resume") == (0, "launch")
+    assert checkpoint.resume_point(None, "reverse") == (1, "launch")
+    assert checkpoint.resume_point(cp("forward", "launch"), "resume") == (0, "launch")
+    assert checkpoint.resume_point(cp("forward", "run"), "resume") == (0, "run")
+    # The forward run ended and was reported; the reverse is next.
+    assert checkpoint.resume_point(cp("forward", "report"), "resume") == (1, "launch")
+    assert checkpoint.resume_point(cp("forward", "reset"), "resume") == (1, "launch")
+    assert checkpoint.resume_point(cp("reverse", "reset"), "resume") == (0, "launch")
+
+
+def test_crash_at_launch_is_checkpointed_and_resumes_the_same_protocol():
+    mod = importlib.import_module("protocol_runs.abr2")
+    _clear(mod.ROBOT_IP)
+    _drive("abr2", fail_launch=mod.START_PROTOCOL)
+    cp = checkpoint.load_checkpoint(mod.ROBOT_IP)
+    assert cp["leg"] == "forward" and cp["phase"] == "launch", cp
+    assert cp["step"] == "Start run" and cp["error"] == "_Boom: no Start run", cp
+    assert "Traceback" in cp["traceback"]
+    _, events = _drive("abr2", start="resume", outcomes=["completed"])
+    assert events[:2] == [("connect", mod.ROBOT_IP, True), ("launch", mod.START_PROTOCOL)], events
+
+
+def test_crash_at_the_end_of_forward_resumes_with_reverse():
+    mod = importlib.import_module("protocol_runs.abr2")
+    _clear(mod.ROBOT_IP)
+    checkpoint.save(mod.ROBOT_IP, leg="forward", protocol=mod.START_PROTOCOL, phase="reset")
+    _, events = _drive("abr2", start="resume", outcomes=["completed"])
+    assert events[:2] == [("connect", mod.ROBOT_IP, True), ("launch", mod.REVERSE_PROTOCOL)], events
+
+
+def test_resume_mid_run_waits_without_resetting():
+    mod = importlib.import_module("protocol_runs.abr2")
+    _clear(mod.ROBOT_IP)
+    checkpoint.save(mod.ROBOT_IP, leg="reverse", protocol=mod.REVERSE_PROTOCOL, phase="run")
+    _, events = _drive("abr2", start="resume", outcomes=["error", "completed"])
+    assert events[:5] == [
+        ("connect", mod.ROBOT_IP, False),
+        ("outcome", "error"),
+        ("jira", mod.ROBOT_IP),
+        ("reset",),
+        ("launch", mod.START_PROTOCOL),
+    ], events
+
+
+def test_resume_mid_run_with_no_run_on_screen_moves_on():
+    mod = importlib.import_module("protocol_runs.abr2")
+    _clear(mod.ROBOT_IP)
+    checkpoint.save(mod.ROBOT_IP, leg="forward", protocol=mod.START_PROTOCOL, phase="run")
+    _, events = _drive("abr2", start="resume", outcomes=["completed"], on_run_screen=False)
+    assert events[:3] == [("connect", mod.ROBOT_IP, False), ("reset",), ("launch", mod.REVERSE_PROTOCOL)], events
+
+
+def test_missing_control_sends_screen_agents_then_retries():
+    taps, goals = [], []
+    visible_after = [2]  # the control appears after this many screen agents
+
+    async def tap(page, target, timeout):
+        if target == "Confirm values" and len(goals) < visible_after[0]:
+            raise PlaywrightTimeoutError("not visible")
+        taps.append(target if isinstance(target, str) else "locator")
+
+    async def send_screen_agent(page, goal):
+        goals.append(goal)
+
+    class Page:
+        def get_by_role(self, *_args, **_kwargs):
+            return type("L", (), {"first": "locator"})()
+
+    async def protocol_row(*_args, **_kwargs):
+        return "row"
+
+    real = launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row
+    launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row = tap, send_screen_agent, protocol_row
+    try:
+        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False)
+        asyncio.run(launch.run())
+        assert len(goals) == 2 and "'P'" in goals[0] and "Confirm values" in goals[0]
+        assert taps.count("Confirm values") == 1 and launch.step is None
+
+        goals.clear()
+        visible_after[0] = 99
+        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False)
+        try:
+            asyncio.run(launch.run())
+        except launch_mod.StepError as exc:
+            assert "Confirm values did not appear" in str(exc)
+        else:
+            raise AssertionError("expected StepError")
+        assert len(goals) == launch_mod.SCREEN_AGENTS_PER_STEP
+        assert launch.step == "Confirm values"
+    finally:
+        launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row = real
+
+
 def main():
-    test_every_driver_runs_the_same_loop()
-    test_twelve_hour_shift_stops_before_a_protocol_that_would_overrun()
-    test_shift_without_history_runs_while_time_is_left()
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
     print("ok", len(DRIVERS), "drivers")
 
 

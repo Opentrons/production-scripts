@@ -52,6 +52,22 @@ _STATIC = (
         "trigger": "after a protocol run, until the screen is the dashboard",
     },
     {
+        "name": "screen",
+        "display": "Screen agent",
+        "purpose": "Makes a launch control the driver waits for visible again",
+        "availability": "enabled",
+        "reason": None,
+        "trigger": "a launch step that does not appear, or the orchestrator",
+    },
+    {
+        "name": "driver",
+        "display": "Driver agent",
+        "purpose": "Explains a driver error and proposes a fix to the Playwright driver code",
+        "availability": "enabled",
+        "reason": None,
+        "trigger": "orchestrator chat; applied only after approval",
+    },
+    {
         "name": "general",
         "display": "General agent",
         "purpose": "Manual touchscreen commands",

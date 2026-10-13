@@ -10,6 +10,7 @@ from agents.sandbox.manifest import Environment
 # from openai.types.responses import ResponseTextDeltaEvent
 from agent import build_prompts
 from ticketing.jira import attach_jira_file_in, create_jira_issue
+from utils.ripgrep import ensure_ripgrep
 # TEMPORARILY DISABLED with protocol agent — re-enable later
 # from analysis import analysis as run_protocol_analysis
 
@@ -37,6 +38,7 @@ EXAMPLE_DIR = Path(__file__).resolve().parent
 
 def sandbox_manifest(host_repo_dir: Path) -> Manifest:
     """Manifest with temp dirs under the workspace (seatbelt blocks /var/folders)."""
+    ensure_ripgrep()
     tmp = host_repo_dir / ".tmp"
     if tmp.exists() and not os.access(tmp, os.W_OK | os.X_OK) or (
         (tmp / "pw-daemon").exists() and not os.access(tmp / "pw-daemon", os.W_OK | os.X_OK)
@@ -55,6 +57,7 @@ def sandbox_manifest(host_repo_dir: Path) -> Manifest:
                 "TMP": str(tmp),
                 "TEMP": str(tmp),
                 "PWTEST_DAEMON_SESSION_DIR": str(daemon),
+                "PATH": os.environ["PATH"],
             }
         ),
         extra_path_grants=(
@@ -224,7 +227,46 @@ def build_dashboard_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path
         ],
     )
 
-    
+def build_screen_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the screen agent: one goal on the display for a driver that is stuck.
+    """
+    return SandboxAgent(
+        name="Screen agent",
+        model=model,
+        instructions=build_prompts.build_screen_system_prompt(),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            Skills(
+                from_=LocalDir(src=HOST_SKILLS_DIR),
+            ),
+        ],
+    )
+
+
+def build_driver_agent(model: str, workspace: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the driver agent. Its root is a copy of protocol_runs/ and utils/, never the repo.
+    """
+    return SandboxAgent(
+        name="Driver agent",
+        model=model,
+        instructions=build_prompts.build_driver_system_prompt(),
+        default_manifest=sandbox_manifest(workspace),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            Skills(
+                from_=LocalDir(src=HOST_SKILLS_DIR),
+            ),
+        ],
+    )
+
+
 def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
     """
     Build the error agent.

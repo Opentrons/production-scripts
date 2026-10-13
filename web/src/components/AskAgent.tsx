@@ -21,10 +21,20 @@ export function askPrompt(subject: string, target: AskTarget, question: string):
   return `${question.trim() || QUESTION}\n\n${subject}\nLooking at: ${target.area}\n\`\`\`\n${contextText(target.context)}\n\`\`\``;
 }
 
-export function AskAgent({ subject, target, compact = false }: { subject: string; target: AskTarget; compact?: boolean }) {
+export function AskAgent({
+  subject,
+  target,
+  compact = false,
+  initialQuestion = QUESTION,
+}: {
+  subject: string;
+  target: AskTarget;
+  compact?: boolean;
+  initialQuestion?: string;
+}) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [question, setQuestion] = useState(QUESTION);
+  const [question, setQuestion] = useState(initialQuestion);
 
   const send = () => {
     setOpen(false);

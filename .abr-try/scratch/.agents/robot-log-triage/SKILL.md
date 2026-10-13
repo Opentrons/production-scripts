@@ -35,9 +35,9 @@ same CWD (prefer `protocol.py`) — the harness does not fetch it yet.
 ## Hard rules (context budget)
 
 1. Prefer `scripts/summarize_logs.py <log-dir>` before any manual grep.
-2. Prefer `grep` / `jq` / `tail` / `sed -n` over reading whole files. `rg` is
-   **not installed** — use `grep` (`-E` for alternation, `-r` to recurse).
-3. Cap expansions: `grep -n -C 20` or `sed -n 'START,ENDp'` — not hundreds of lines.
+2. Prefer `rg` / `jq` / `tail` / `sed -n` over reading whole files. Fall
+   back to `grep` (`-E` for alternation, `-r` to recurse) if needed.
+3. Cap expansions: `rg -n -C 20` or `sed -n 'START,ENDp'` — not hundreds of lines.
 4. Ignore high-volume noise until a real signal is found (see references).
 5. **Open `error.jpg` when present** ([references/error-image.md](references/error-image.md)).
 6. **Read `protocol_intent.json` for intent**, and the local `.py` only as a

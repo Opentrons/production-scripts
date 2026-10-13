@@ -52,7 +52,8 @@ Patterns seen in this codebase (match on the exception, not the exact text):
 | `RuntimeError: run ended on Error screen` | `abr9` stopped by design after a protocol error |
 | `EOFError` at the `Continue [y/n]?` prompt | `abr10`/`abr14` continue prompt with no stdin under the runner |
 | `SystemExit: terminated by user after error` | Someone answered `n` to that prompt |
-| `LookupError: no '…' row with Date Added '…'` | Protocol missing from the robot list, or Date Added changed |
+| `LookupError: no '…' row with Date Added '…'` | Protocol missing from the robot list, or Date Added changed. Fixable: `driver-repair` |
+| `StepError: … did not appear … after 2 screen agents` | A launch control never appeared. `driver-repair` |
 | Playwright `TimeoutError` (300000 ms) on a tap / `wait_for` | Expected screen never appeared: modal, wrong screen, or a stuck run |
 | Playwright `TimeoutError` (600000 ms) in `wait_for_run_outcome` | `abr9` outcome wait expired; Jira was not filed |
 | Connection refused / `connect_over_cdp` / `:9223` | Touchscreen unreachable: robot off, rebooting, or network |

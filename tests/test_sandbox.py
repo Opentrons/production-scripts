@@ -9,9 +9,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agents.sandbox.capabilities import Filesystem, Shell, Skills
+from agents.sandbox.capabilities import Filesystem, Skills
 from agents.sandbox.errors import WorkspaceArchiveWriteError
 
+from agent.agent_setup import _RelativePathShell
 from abr_orchestrator.sandbox import build_manifest, capabilities, client
 
 
@@ -58,7 +59,12 @@ def main():
         assert str(manifest.environment.value["TMPDIR"]).endswith("/.tmp")
 
         caps = capabilities()
-        assert [type(cap) for cap in caps] == [Filesystem, Shell, Skills]
+        assert [type(cap) for cap in caps] == [Filesystem, _RelativePathShell, Skills]
+        assert "PATH" in manifest.environment.value
+        assert any(
+            Path(grant.path).resolve() == (ROOT / "sandbox" / "bin").resolve()
+            for grant in manifest.extra_path_grants
+        )
         asyncio.run(_session(scratch, logs, manifest))
 
     print("docker network test skipped")

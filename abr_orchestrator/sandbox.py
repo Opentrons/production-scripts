@@ -1,12 +1,16 @@
 """Orchestrator sandbox. Writable root is a scratch dir; evidence is read-only."""
 
+import os
 from pathlib import Path
 
 from agents.sandbox import Manifest, SandboxPathGrant
-from agents.sandbox.capabilities import Filesystem, Shell, Skills
+from agents.sandbox.capabilities import Filesystem, Skills
 from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
+
+from agent.agent_setup import _RelativePathShell
+from utils.ripgrep import ensure_ripgrep
 
 _REPO = Path(__file__).resolve().parents[1]
 
@@ -16,6 +20,7 @@ def _ro(path: Path) -> SandboxPathGrant:
 
 
 def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
+    ensure_ripgrep()
     scratch.mkdir(parents=True, exist_ok=True)
     tmp = scratch / ".tmp"
     tmp.mkdir(exist_ok=True)
@@ -24,6 +29,7 @@ def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
         _ro(runs),
         _ro(_REPO / "sandbox" / "summaries"),
         _ro(Path(__file__).resolve().parent / "context"),
+        _ro(_REPO / "sandbox" / "bin"),
     ]
     skills = _REPO / "sandbox" / "skills"
     if skills.is_dir():
@@ -32,12 +38,19 @@ def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
     return Manifest(
         root=scratch.resolve().as_posix(),
         extra_path_grants=tuple(grants),
-        environment=Environment(value={"TMPDIR": tmp_path, "TMP": tmp_path, "TEMP": tmp_path}),
+        environment=Environment(
+            value={
+                "TMPDIR": tmp_path,
+                "TMP": tmp_path,
+                "TEMP": tmp_path,
+                "PATH": os.environ["PATH"],
+            }
+        ),
     )
 
 
 def capabilities():
-    caps = [Filesystem(), Shell()]
+    caps = [Filesystem(), _RelativePathShell()]
     skills = _REPO / "sandbox" / "skills"
     if skills.is_dir():
         caps.append(Skills(from_=LocalDir(src=skills)))

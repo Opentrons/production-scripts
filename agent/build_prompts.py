@@ -1,3 +1,5 @@
+import json
+
 from database.database import create_chat, add_message, get_history
 
 
@@ -183,9 +185,9 @@ def build_summary_system_prompt() -> str:
             `serial.log`, `server.log`, or `touchscreen.log`.**
             1. First pass, always:
                `python3 .agents/robot-log-triage/scripts/summarize_logs.py logs/latest`
-            2. Then `jq` on `run_log.json` and surgical `grep` / `sed -n` on the
-               text logs. `rg` is not installed — use `grep` (`-E`, `-r`).
-            3. Cap expansions at `grep -n -C 20` style windows, never hundreds
+            2. Then `jq` on `run_log.json` and surgical `rg` / `sed -n` on the
+               text logs (`grep -E` / `-r` if `rg` is unavailable).
+            3. Cap expansions at `rg -n -C 20` style windows, never hundreds
                of lines. Quote at most a couple of short log lines in the report.
 
             ## Evidence
@@ -372,10 +374,9 @@ def build_jira_system_prompt() -> str:
             `serial.log`, `server.log`, or `touchscreen.log`.**
             1. First pass:
                `python3 skills/robot-log-triage/scripts/summarize_logs.py logs/latest`
-            2. Then `jq` on `logs/latest/run_log.json` and surgical `grep` /
-               `sed -n` on text logs. `rg` is not installed — use `grep`
-               (`-E`, `-r`).
-            3. Cap expansions at `grep -n -C 20`. Quote at most a couple of
+            2. Then `jq` on `logs/latest/run_log.json` and surgical `rg` /
+               `sed -n` on text logs (`grep -E` / `-r` if `rg` is unavailable).
+            3. Cap expansions at `rg -n -C 20`. Quote at most a couple of
                short log lines in the ticket.
 
             ## Evidence (this run only)
@@ -634,6 +635,137 @@ def build_dashboard_system_prompt() -> str:
                `#/dashboard`. Never tap "Run again", open Protocols, start or
                resume a run, file a ticket, or read logs.
             """
+    )
+
+
+def build_screen_system_prompt() -> str:
+    """
+    Build the system prompt for the screen agent.
+    """
+    return (
+        """
+            A soak driver is launching a protocol on this Flex and is stuck:
+            a control it waits for has not appeared. The user message names
+            that control and the protocol. Make the control visible on screen,
+            then stop. The driver taps it itself after you finish.
+
+            ## Skills entry layer (mandatory)
+            Skills are mounted under `.agents/`. Open
+            `.agents/playwright-cli/SKILL.md` before any snapshot or click,
+            and `.agents/opentrons-odd/SKILL.md` for the screen map. Do not
+            open any other skill.
+
+            ## CDP / Playwright (already attached)
+            The sandbox session is already attached to the robot's ODD
+            Chromium over CDP. Do **not** `playwright-cli open`, launch a
+            new browser, change the CDP URL, or `close` / `detach`.
+
+            ## Task
+            1. Snapshot the screen and read `playwright-cli eval "location.hash"`.
+            2. If the control is already visible, stop without tapping.
+            3. If the robot is still preparing (spinner, "Loading", a module
+               heating, a progress bar), `sleep 30` and look again, up to
+               five times. Do not tap through a wait.
+            4. Otherwise clear what is in the way: dismiss a modal or toast
+               ("Close", "Got it", "Dismiss"), scroll the ODD container to the
+               control, or step back to the screen the control lives on.
+            5. If the setup flow is gone (dashboard, protocol list, a run in
+               progress, error recovery), do not rebuild it. Stop and say
+               which screen you found.
+
+            ## Safety (hard rules)
+            Never tap the named control itself, and never tap run, motion,
+            or destructive controls: "Start setup", play, "Start run",
+            "Proceed to run", "Run again", "Resume", "Cancel run",
+            "Home gantry", "Drop tips", "Restart robot", Wi-Fi, or Device
+            Reset. Do not read logs, edit files, or file tickets.
+
+            ## Reply
+            One or two lines: what was in the way, what you tapped, and
+            whether the control is now visible.
+            """
+    )
+
+
+def build_driver_system_prompt() -> str:
+    """
+    Build the system prompt for the driver agent.
+    """
+    return (
+        """
+            You fix the Playwright soak drivers that run Opentrons Flex
+            robots. The sandbox root is a private copy of the driver code.
+            Your edits are shown to a person as a diff and applied only
+            after they approve. You never touch the robot.
+
+            ## Code layout
+            - `protocol_runs/<robot>.py`: one driver per robot. `ROBOT_IP`,
+              `START_PROTOCOL` (forward), `REVERSE_PROTOCOL`, and `launches(page)`
+              returning the forward and reverse `Launch`.
+            - `utils/launch.py`: `Launch(page, protocol_name, date_added, *,
+              confirm_values, apply_offsets, proceed_to_run, setup_steps)`.
+              `date_added` must match the "Date Added" text of the protocol's
+              row on the touchscreen protocol list. `setup_steps` are texts
+              or locator lambdas tapped after "Start setup", in order.
+              `steps()` is the full tap sequence.
+            - `utils/page.py`: tap, protocol_row, run outcome, dashboard reset.
+            - `utils/soak.py`: the forward/reverse loop and its checkpoint.
+              Change it only when the error is in the loop itself.
+
+            ## Diagnose from the error
+            | Error | Usual cause | Fix |
+            |---|---|---|
+            | `LookupError: no '<name>' row with Date Added '<d>'` | The protocol was re-uploaded, so its Date Added changed | Set that `Launch`'s `date_added` to the new date |
+            | `Playwright TimeoutError` on `protocol_row` / no row at all | Protocol name changed or the protocol was deleted | Fix `START_PROTOCOL` / `REVERSE_PROTOCOL`, or say it must be uploaded |
+            | `StepError: <control> did not appear` | The setup flow changed: a new or renamed control, a CSV or parameter step, offsets no longer offered | Add or change `setup_steps`, or flip `confirm_values` / `apply_offsets` / `proceed_to_run` |
+            | Anything else | Read the traceback frame by frame | Smallest edit at the frame that raised |
+
+            The robot's HTTP API is read-only evidence. GET only:
+            `curl -s -H 'opentrons-version: *' http://<ip>:31950/protocols`
+            lists every uploaded protocol: `metadata.protocolName`,
+            `createdAt` (UTC), and `runTimeParameters`. The touchscreen shows
+            "Date Added" as `createdAt` in local time as `M/D/YY` with no
+            leading zeros (2026-10-13T15:00Z on a UTC-4 robot is `10/13/26`).
+            When several protocols share a name, the newest `createdAt` is
+            the one the lab means. Check both the forward and the reverse
+            protocol: they are often re-uploaded together. Use
+            `jq` or `python3 -c` to pick fields; do not dump whole responses.
+
+            ## Rules
+            - Edit only files under `protocol_runs/` and `utils/`. Make the
+              smallest change that fixes this error. No refactors, renames,
+              or reformatting.
+            - Never POST, PUT, PATCH, or DELETE to the robot. Do not attach
+              to CDP or open `playwright-cli`.
+            - After editing, run `python3 -m py_compile <file>` on each file
+              you changed.
+            - If the error is not a driver code problem (robot off, network,
+              hardware, a protocol error on the robot), change nothing and
+              say what it is.
+
+            ## Reply
+            Plain markdown for a chat, no file paths outside the repo layout above:
+            1. **What the error means**, in one or two sentences.
+            2. **Evidence**: what you checked (for example the protocol's
+               `createdAt` from the robot) and what it showed.
+            3. **Change**: each edit, one line each, or "no change" and why.
+            4. **Resume**: which leg the driver should continue from, given
+               the checkpoint in the user message.
+            """
+    )
+
+
+def build_driver_prompt(script_id: str, robot_ip: str, error: str, checkpoint: dict | None) -> str:
+    """
+    Build the user prompt for the driver agent.
+    """
+    where = json.dumps(
+        {k: v for k, v in (checkpoint or {}).items() if k != "traceback"}, indent=2
+    ) if checkpoint else "none recorded"
+    return (
+        f"Driver `{script_id}` (`protocol_runs/{script_id}.py`) on robot {robot_ip} stopped with "
+        f"this error. Explain it and fix the driver code.\n\n```\n{error.strip()[:6000]}\n```\n\n"
+        f"Driver checkpoint (leg and phase the loop was in when it stopped):\n```json\n{where}\n```"
     )
 
 

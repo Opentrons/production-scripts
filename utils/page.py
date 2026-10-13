@@ -94,12 +94,33 @@ async def ensure_dashboard(page):
             await _disconnect(page)
 
 
+async def send_screen_agent(page, goal: str) -> None:
+    """Hand the display to a screen agent for one goal, then attach again. A failed agent is logged."""
+    route = await _route(page)
+    print(f"{page.robot_ip} is on {route}; screen agent: {goal}", flush=True)
+    await _disconnect(page)
+    try:
+        await agent_runner.screen_agent(page.robot_ip, f"{goal}\nThe route was {route} when you were sent.")
+    except Exception:
+        print("screen agent failed; the driver tries the step again", flush=True)
+        traceback.print_exc()
+    await _route(page)
+
+
+async def on_run_screen(page) -> bool:
+    return "#/runs/" in str(await _route(page))
+
+
 @asynccontextmanager
-async def connect(robot_ip):
+async def connect(robot_ip, reset_first=True):
+    """reset_first=False attaches without touching the screen, for a driver resuming mid-run."""
     async with async_playwright() as playwright:
         screen = _Screen(playwright, robot_ip)
         try:
-            await reset(screen)
+            if reset_first:
+                await reset(screen)
+            else:
+                await _route(screen)
             yield screen
         finally:
             if screen._page is not None:
@@ -124,11 +145,14 @@ async def tap(page, target, exact=True, timeout=300_000):
 async def protocol_row(page, name, date_added, timeout=300_000):
     cells = page.get_by_text(name, exact=True)
     await cells.first.wait_for(state="visible", timeout=timeout)
+    seen = []
     for i in range(await cells.count()):
         row = cells.nth(i).locator("xpath=ancestor::div[2]")
-        if date_added in await row.inner_text():
+        text = await row.inner_text()
+        if date_added in text:
             return row
-    raise LookupError(f"no {name!r} row with Date Added {date_added!r}")
+        seen.append(" ".join(text.split())[:160])
+    raise LookupError(f"no {name!r} row with Date Added {date_added!r}; rows with that name: {seen}")
 
 
 async def errored(page):

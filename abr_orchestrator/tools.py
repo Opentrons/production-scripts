@@ -258,6 +258,113 @@ async def _ticket(actor: OrchestratorContext, robot: str, ip: str, notes: str) -
     return _clip({"robot": robot, "ip": ip, "ticket": text})
 
 
+def _driver(robot: str) -> tuple[str, str]:
+    """(script_id, ip) of the driver for a robot name, driver id, or IP."""
+    ip = _robot_ip(robot)
+    for script_id, script_ip in CATALOG:
+        if script_ip == ip:
+            return script_id, ip
+    raise ValueError(f"{robot} has no driver; drivers: {', '.join(name for name, _ in CATALOG)}")
+
+
+def _runs(script_id: str, *statuses: str) -> list[dict]:
+    rows = [row for status in statuses for row in abr_runner.query_runs(_state(), script_id, status, limit=3)["runs"]]
+    return sorted(rows, key=lambda row: row["created_at"], reverse=True)
+
+
+def driver_state(robot: str) -> str:
+    """Where a robot's driver loop is, or where it stopped: leg (forward or reverse), phase
+    (launch, run, report, reset), launch step, the error it recorded, what a resume would do,
+    and whether a driver process is running now. Call it before fix_driver or a resume."""
+    from utils.checkpoint import describe_resume, load_checkpoint
+
+    script_id, ip = _driver(robot)
+    checkpoint = load_checkpoint(ip)
+    running = _runs(script_id, "running", "queued")
+    return _json({
+        "script_id": script_id,
+        "checkpoint": {k: v for k, v in (checkpoint or {}).items() if k != "traceback"} or None,
+        "resume_would": describe_resume(checkpoint) if checkpoint else "no checkpoint; resume launches the forward protocol",
+        "driver_running": running[0]["run_id"] if running else None,
+    })
+
+
+async def fix_driver(ctx: RunContextWrapper[OrchestratorContext], robot: str, error: str = "", run_id: str = "") -> str:
+    """Deploy the driver agent on a robot's Playwright driver code (e.g. "abr2"). It explains
+    the error and edits a private copy of the code; nothing changes until apply_driver_fix.
+    Pass the error text the user pasted, or a registry run_id; with neither it uses the
+    driver's latest failure. Takes a few minutes."""
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
+    script_id, ip = _driver(robot)
+    if not error.strip():
+        rows = [abr_runner.get_run(_state(), run_id)] if run_id else _runs(script_id, "failed", "crashed", "timed_out")
+        error = (rows[0].get("error_excerpt") or "") if rows else ""
+    if not error.strip():
+        from utils.checkpoint import load_checkpoint
+
+        error = (load_checkpoint(ip) or {}).get("traceback") or ""
+    if not error.strip():
+        return json.dumps({"error": f"no error text for {robot}; ask the user to paste it"})
+    return await _deploy(actor, "driver", robot, _driver_fix(actor, robot, script_id, ip, error))
+
+
+async def _driver_fix(actor: OrchestratorContext, robot: str, script_id: str, ip: str, error: str) -> dict:
+    try:
+        fix = await adapters.run_driver_fix(script_id, ip, error, trigger=f"orchestrator:{actor.user_id}")
+    except Exception as exc:
+        return {"robot": robot, "error": _failure(exc)}
+    body = fix["explanation"]
+    if fix["diff"]:
+        body += f"\n\n## Proposed change\n\n```diff\n{fix['diff']}```\n"
+    out = {"robot": robot, **fix}
+    artifact = _attach(actor, f"{robot} driver fix", body)
+    out["artifact" if artifact else "artifact_error"] = artifact or "the fix could not be attached to the chat"
+    return _clip(out)
+
+
+async def apply_driver_fix(ctx: RunContextWrapper[OrchestratorContext], fix_id: str) -> str:
+    """Write a fix proposed by fix_driver into the driver code. It takes effect the next time
+    that driver starts; a running driver keeps its old code until restarted."""
+    from abr_orchestrator import driver_fixes
+
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
+    try:
+        done = driver_fixes.apply(fix_id, _who(ctx))
+    except ValueError as exc:
+        return json.dumps({"error": str(exc)})
+    _audit(actor, "apply_driver_fix", fix_id, ", ".join(done["files"]))
+    running = _runs(done["script_id"], "running")
+    done["takes_effect"] = (
+        "after the running driver is restarted" if running else "the next time the driver starts"
+    )
+    return _json(done)
+
+
+async def fix_screen(ctx: RunContextWrapper[OrchestratorContext], robot: str, goal: str) -> str:
+    """Deploy the screen agent on a robot's touchscreen with one goal, for example "make the
+    Start run button visible". It dismisses modals, scrolls, and steps back. It never starts,
+    resumes, or cancels a run. Refused while a driver runs on that robot: a running driver
+    sends its own screen agents."""
+    actor = _actor(ctx)
+    _allow(actor.role, "operator", "admin")
+    ip = _robot_ip(robot)
+    busy = [script_id for script_id, script_ip in CATALOG if script_ip == ip and _runs(script_id, "running")]
+    if busy:
+        return json.dumps({"error": f"the {busy[0]} driver is running on {robot}; stop it first"})
+    return await _deploy(actor, "screen", robot, _screen(actor, robot, ip, goal))
+
+
+async def _screen(actor: OrchestratorContext, robot: str, ip: str, goal: str) -> dict:
+    try:
+        text = await adapters.run_screen(ip, goal, trigger=f"orchestrator:{actor.user_id}")
+    except Exception as exc:
+        return {"robot": robot, "error": _failure(exc)}
+    _audit(actor, "fix_screen", robot, text)
+    return _clip({"robot": robot, "result": text})
+
+
 def list_schedules() -> str:
     """List schedules."""
     return _json(abr_runner.list_schedules(_state()))
@@ -313,8 +420,8 @@ async def get_robot_run(robot: str, run_id: str) -> str:
 
 
 _HIDDEN = {
-    "manager": {"start_run", "cancel_run", "file_ticket"},
-    "developer": {"cancel_run"},
+    "manager": {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"},
+    "developer": {"cancel_run", "fix_screen"},
 }
 _ALL = [
     function_tool(list_scripts),
@@ -333,6 +440,10 @@ _ALL = [
     function_tool(list_schedules),
     function_tool(fleet_status),
     function_tool(get_robot_run),
+    function_tool(driver_state),
+    function_tool(fix_driver),
+    function_tool(apply_driver_fix, needs_approval=True),
+    function_tool(fix_screen, needs_approval=True),
 ]
 
 

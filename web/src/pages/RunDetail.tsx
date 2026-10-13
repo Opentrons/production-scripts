@@ -203,7 +203,17 @@ export function RunDetailPage() {
           <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div className="grid content-start gap-4">
               {live && robot && driven.data?.ip && <RobotLive robot={robot} ip={driven.data.ip} />}
-              <Section title={failed || failedRobotRun ? "What went wrong" : "Outcome"} ask={<AskAgent compact subject={subject} target={tabAsk.overview} />}>
+              <Section
+                title={failed || failedRobotRun ? "What went wrong" : "Outcome"}
+                ask={
+                  <AskAgent
+                    compact
+                    subject={subject}
+                    target={tabAsk.overview}
+                    initialQuestion={failed ? "Explain this driver error and propose a fix, then tell me where it will resume." : undefined}
+                  />
+                }
+              >
                 {!failed && !failedRobotRun ? (
                   <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">
                     {live ? "Running with no errors so far." : `${driverWord(row.status)}. No errors reported.`}

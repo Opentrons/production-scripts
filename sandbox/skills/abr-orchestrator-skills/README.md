@@ -22,8 +22,9 @@ skills.
    protocol outcome.
 2. **Read-only evidence, gated writes.** Logs, runs, context, and skills are
    mounted read-only. The only writable place is the sandbox root (scratch).
-   `start_run`, `cancel_run`, and `file_ticket` are the only state-changing
-   actions. `cancel_run` and `file_ticket` need human approval.
+   `start_run`, `cancel_run`, `file_ticket`, `apply_driver_fix`, and
+   `fix_screen` are the only state-changing actions. All but `start_run` need
+   human approval. `fix_driver` only proposes a diff.
 
 ## Routing index
 
@@ -36,6 +37,7 @@ persona skill only for long-form output.
 | 2 | `fleet-status` | "What's running?", "status of abr6", "what happened overnight?" |
 | 2 | `run-control` | Start, stop, or restart a robot driver |
 | 2 | `failure-investigation` | "Why did X fail?", "is this the same as last week?" |
+| 2 | `driver-repair` | A pasted driver traceback, "fix the abr2 driver", "resume abr2" |
 | 2 | `ticket-filing` | "File a ticket", "was this ticketed?", duplicates |
 | 2 | `fleet-report` | Daily/weekly rollups across robots, trends, uptime |
 | 3 | `manager-brief` / `developer-deep-dive` / `operator-handoff` | Long-form answer shaping by role |

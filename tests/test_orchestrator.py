@@ -11,7 +11,9 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agents.sandbox.capabilities import Filesystem, Shell, Skills
+from agents.sandbox.capabilities import Filesystem, Skills
+
+from agent.agent_setup import _RelativePathShell
 
 import abr_runner
 from abr_orchestrator.agent import orchestrator
@@ -63,10 +65,10 @@ def main():
         assert op.model == cfg.model_id and mgr.model == cfg.model_id
         assert op.model_settings.reasoning.effort == cfg.reasoning_effort
         assert [tool.name for tool in op.tools] == [tool.name for tool in tools_for("operator")]
-        assert {tool.name for tool in op.tools if tool.needs_approval} == {"cancel_run", "file_ticket"}
-        hidden = {"start_run", "cancel_run", "file_ticket"}
+        assert {tool.name for tool in op.tools if tool.needs_approval} == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen"}
+        hidden = {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"}
         assert hidden.isdisjoint({tool.name for tool in mgr.tools})
-        assert [type(cap) for cap in op.capabilities] == [Filesystem, Shell, Skills]
+        assert [type(cap) for cap in op.capabilities] == [Filesystem, _RelativePathShell, Skills]
         assert op.default_manifest.root == (tmp / "scratch").resolve().as_posix()
         grants = {grant.path for grant in op.default_manifest.extra_path_grants}
         assert (tmp / "runs").resolve().as_posix() in grants

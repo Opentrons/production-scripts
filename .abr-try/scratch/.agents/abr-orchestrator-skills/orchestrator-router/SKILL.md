@@ -76,9 +76,9 @@ was collected last. Always check `robot_name` (device name, not the
 `script_id`), the protocol name, and timestamps in `run_log.json` before you
 attribute it to a robot or a time.
 
-Shell notes: `rg` is not installed; use `grep -E`. Prefer `jq` on JSON; if it
+Shell notes: prefer `rg` (fallback `grep -E`). Prefer `jq` on JSON; if it
 is missing, use `python3 -c`. Never `cat` multi-MB logs. Cap windows at
-`grep -n -C 20`.
+`rg -n -C 20` (or `grep -n -C 20`).
 
 ## 5. Persona quick table (use this for short answers)
 

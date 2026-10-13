@@ -88,6 +88,18 @@ async def run_jira(robot_ip: str, notes: str = "", *, trigger: str | None = None
     return _short(await _once("jira", robot_ip, call))
 
 
+async def run_driver_fix(script_id: str, robot_ip: str, error: str, *, trigger: str | None = None) -> dict:
+    from abr_orchestrator import driver_fixes
+
+    return await _once("driver", robot_ip, lambda: driver_fixes.propose(script_id, robot_ip, error, trigger=trigger))
+
+
+async def run_screen(robot_ip: str, goal: str, *, trigger: str | None = None) -> str:
+    from agent import agent_runner
+
+    return _short(await _once("screen", robot_ip, lambda: agent_runner.screen_agent(robot_ip, goal, trigger=trigger)))
+
+
 def run_summary_sync(
     robot_ip: str,
     protocol_name: str | None = None,

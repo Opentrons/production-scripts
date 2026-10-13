@@ -32,6 +32,7 @@ MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
 SUMMARY_AGENT_MAX_TURNS = 100
 DASHBOARD_AGENT_MAX_TURNS = 30
+DRIVER_AGENT_MAX_TURNS = 40
 SUMMARIES_DIR = HOST_REPO_DIR / "summaries"
 
 
@@ -424,8 +425,27 @@ async def dashboard_agent(robot_ip: str, *, trigger: str | None = None):
 
 
 async def _dashboard_agent(robot_ip: str, rec):
+    agent = agent_setup.build_dashboard_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR)
     prompt = build_prompts.build_dashboard_prompt()
-    chat_id = database.create_chat(title="Return to dashboard")
+    return await _odd_agent(robot_ip, rec, "Return to dashboard", agent, prompt, watch=_stop_when_dashboard)
+
+
+async def screen_agent(robot_ip: str, goal: str, *, trigger: str | None = None):
+    """
+    Tap the display until ``goal`` holds (usually: a control the driver waits for is visible).
+    Caller must not be attached to the ODD. ``utils.launch`` retries its step afterwards.
+    """
+    async with recorded("screen", robot_ip, trigger=trigger) as rec:
+        agent = agent_setup.build_screen_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR)
+        result = await _odd_agent(robot_ip, rec, "Fix the screen", agent, goal)
+        if rec is not None:
+            rec["output_ref"] = str(result.final_output or "")[:500]
+        return result
+
+
+async def _odd_agent(robot_ip: str, rec, title: str, agent, prompt: str, *, watch=None):
+    """Run a touchscreen agent attached to the robot's display. ``watch(robot_ip, result)`` may cancel it."""
+    chat_id = database.create_chat(title=title)
     database.add_message(chat_id, "user", prompt)
     if rec is not None:
         rec["chat_id"] = chat_id
@@ -434,18 +454,19 @@ async def _dashboard_agent(robot_ip: str, rec):
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
     await _attach_odd(session, f"http://{robot_ip}:9223")
-    watch = None
+    watcher = None
     try:
         result = Runner.run_streamed(
-            agent_setup.build_dashboard_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR),
+            agent,
             prompt,
             run_config=RunConfig(
                 sandbox=SandboxRunConfig(session=session),
-                workflow_name="Return to dashboard",
+                workflow_name=title,
             ),
             max_turns=DASHBOARD_AGENT_MAX_TURNS,
         )
-        watch = asyncio.create_task(_stop_when_dashboard(robot_ip, result))
+        if watch is not None:
+            watcher = asyncio.create_task(watch(robot_ip, result))
         async for event in result.stream_events():
             if event.type == "raw_response_event" and isinstance(
                 event.data, ResponseTextDeltaEvent
@@ -455,16 +476,54 @@ async def _dashboard_agent(robot_ip: str, rec):
         print(flush=True)
         return result
     finally:
-        if watch is not None:
-            watch.cancel()
+        if watcher is not None:
+            watcher.cancel()
             try:
-                await watch
+                await watcher
             except asyncio.CancelledError:
                 pass
         try:
             await session.exec("playwright-cli", "detach")
         except Exception:
             traceback.print_exc()
+
+
+async def driver_agent(robot_ip: str, root: Path, prompt: str, *, trigger: str | None = None) -> str:
+    """
+    Edit the copy of the driver code in ``root`` to fix one error. Returns the agent's explanation.
+
+    ``abr_orchestrator.driver_fixes`` prepares ``root``, diffs it, and applies it after approval.
+    """
+    async with recorded("driver", robot_ip, trigger=trigger) as rec:
+        chat_id = database.create_chat(title="Driver fix")
+        database.add_message(chat_id, "user", prompt)
+        if rec is not None:
+            rec["chat_id"] = chat_id
+        session = await _open_session(root)
+        parts: list[str] = []
+        try:
+            result = Runner.run_streamed(
+                agent_setup.build_driver_agent(agent_model.get(), root, HOST_SKILLS_DIR),
+                prompt,
+                run_config=RunConfig(
+                    sandbox=SandboxRunConfig(session=session),
+                    workflow_name="Driver fix",
+                ),
+                max_turns=DRIVER_AGENT_MAX_TURNS,
+            )
+            async for event in result.stream_events():
+                if event.type == "raw_response_event" and isinstance(
+                    event.data, ResponseTextDeltaEvent
+                ):
+                    print(event.data.delta, end="", flush=True)
+                    parts.append(event.data.delta)
+                    _note(rec, event.data.delta)
+            print(flush=True)
+        finally:
+            await _close_session(session)
+        text = str(result.final_output or "".join(parts)).strip()
+        database.add_message(chat_id, "assistant", text)
+        return text
 
 
 async def general_agent(robot_ip: str, prompt: str | None = None, *, trigger: str | None = None) -> str:

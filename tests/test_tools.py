@@ -31,6 +31,10 @@ _ALL = {
     "list_schedules",
     "fleet_status",
     "get_robot_run",
+    "driver_state",
+    "fix_driver",
+    "apply_driver_fix",
+    "fix_screen",
 }
 _IP = "10.14.19.116"
 _USER = "ada"
@@ -54,6 +58,66 @@ def _ctx(role, user=_USER):
 
 def _call(fn, *args, **kwargs):
     return asyncio.run(fn(*args, **kwargs))
+
+
+def _driver_repair(tmp, tools, adapters, developer, operator, manager):
+    from abr_orchestrator import driver_fixes
+    from utils import checkpoint
+
+    assert json.loads(tools.driver_state("abr1"))["checkpoint"] is None
+    checkpoint.save(_IP, leg="forward", protocol="P", phase="reset", traceback="Traceback ... LookupError: x")
+    state = json.loads(tools.driver_state("abr1"))
+    assert state["checkpoint"]["phase"] == "reset" and "traceback" not in state["checkpoint"]
+    assert state["resume_would"] == "return to the dashboard, then launch the reverse protocol"
+    _raises(lambda: tools.driver_state("Ultima"), ValueError)
+
+    repo = tmp / "repo"
+    (repo / "protocol_runs").mkdir(parents=True)
+    (repo / "utils").mkdir()
+    driver = repo / "protocol_runs" / "abr1.py"
+    driver.write_text('DATE = "9/21/26"\n')
+    os.environ["ABR_REPO"] = str(repo)
+    calls = []
+
+    async def fake_fix(script_id, ip, error, *, trigger=None):
+        calls.append((script_id, ip, error))
+        before = driver_fixes._code(repo)
+        after = {**before, "protocol_runs/abr1.py": 'DATE = "10/13/26"\n'}
+        fix_id = "abcdef123456"
+        (driver_fixes._dir()).mkdir(parents=True, exist_ok=True)
+        (driver_fixes._dir() / f"{fix_id}.json").write_text(json.dumps({
+            "script_id": script_id, "applied_at": None,
+            "files": {"protocol_runs/abr1.py": {"before": before["protocol_runs/abr1.py"], "after": after["protocol_runs/abr1.py"]}},
+        }))
+        return {"fix_id": fix_id, "script_id": script_id, "explanation": "Date Added moved.",
+                "diff": driver_fixes._diff(before, after), "compile_errors": []}
+
+    adapters.run_driver_fix = fake_fix
+    try:
+        _raises(lambda: _call(tools.fix_driver, manager, "abr1", "boom"), PermissionError)
+        fix = json.loads(_call(tools.fix_driver, developer, "abr1", "LookupError: no row"))
+        assert calls[-1] == ("abr1", _IP, "LookupError: no row")
+        assert fix["fix_id"] == "abcdef123456" and '+DATE = "10/13/26"' in fix["diff"] and fix["artifact"]
+        _call(tools.fix_driver, developer, "abr1")
+        assert "LookupError: x" in calls[-1][2], "falls back to the checkpoint traceback"
+
+        driver.write_text('DATE = "1/1/26"\n')
+        assert "changed since" in json.loads(_call(tools.apply_driver_fix, developer, "abcdef123456"))["error"]
+        driver.write_text('DATE = "9/21/26"\n')
+        done = json.loads(_call(tools.apply_driver_fix, developer, "abcdef123456"))
+        assert done["files"] == ["protocol_runs/abr1.py"] and driver.read_text() == 'DATE = "10/13/26"\n'
+        assert done["takes_effect"] == "the next time the driver starts"
+        assert "already applied" in json.loads(_call(tools.apply_driver_fix, developer, "abcdef123456"))["error"]
+        assert "unknown fix" in json.loads(_call(tools.apply_driver_fix, developer, "../../etc"))["error"]
+        assert not driver_fixes._broken({"a.py": "x = 1\n"}) and driver_fixes._broken({"a.py": "x = (\n"})
+
+        _raises(lambda: _call(tools.fix_screen, developer, "abr1", "close the modal"), PermissionError)
+        run_id = abr_runner.enqueue(tmp, "abr1")
+        abr_runner.claim(tmp)
+        assert "stop it first" in json.loads(_call(tools.fix_screen, operator, "abr1", "close the modal"))["error"]
+        abr_runner.request_cancel(tmp, run_id)
+    finally:
+        del os.environ["ABR_REPO"]
 
 
 def main():
@@ -199,11 +263,13 @@ def main():
         developer_tools = {tool.name for tool in tools.tools_for("developer")}
         operator_tools = {tool.name for tool in tools.tools_for("operator")}
         admin = {tool.name for tool in tools.tools_for("admin")}
-        assert manager_tools == _ALL - {"start_run", "cancel_run", "file_ticket"}
-        assert developer_tools == _ALL - {"cancel_run"}
+        assert manager_tools == _ALL - {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"}
+        assert developer_tools == _ALL - {"cancel_run", "fix_screen"}
         assert operator_tools == _ALL and admin == _ALL
         approved = {tool.name for tool in tools.tools_for("operator") if tool.needs_approval}
-        assert approved == {"cancel_run", "file_ticket"}
+        assert approved == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen"}
+
+        _driver_repair(tmp, tools, adapters, developer, operator, manager)
         start = next(tool for tool in tools.tools_for("operator") if tool.name == "start_run")
         assert "ctx" not in start.params_json_schema.get("properties", {})
 

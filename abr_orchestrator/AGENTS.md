@@ -14,6 +14,8 @@ Robots: `abr1`, `abr2`, `abr4`, `abr5`, `abr6`, `abr7`, `abr9`, `abr10`, `abr14`
 
 Each driver drives its own robot. The runner supervises the local process (`stdout`/`stderr`, heartbeat, timeout). Cancel stops that local process group only. It does not talk to the robot.
 
+Every driver runs the same loop (`utils/soak.py`): forward leg, then reverse, each through launch, run, report, reset. A checkpoint per robot records the leg, phase, launch step, and the error that stopped it (`driver_state`). `python main.py <robot> [mode] resume` continues from it. A launch control that does not appear within `ABR_STEP_TIMEOUT_S` (default 600) gets up to two screen agents before the driver stops with `StepError`.
+
 ## Logs
 
 Collected logs live in `sandbox/logs/latest/`:

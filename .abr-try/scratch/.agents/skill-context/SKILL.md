@@ -138,7 +138,7 @@ abr-orchestrator-skills/<skill-name>/SKILL.md
 
 ## Efficient discovery commands
 
-Run from the skills root (`.agents/`). Use `grep` — `rg` is not installed.
+Run from the skills root (`.agents/`). Prefer `rg` (fallback `grep`).
 
 ### List all skills (including nested Flex / Jira MCP)
 

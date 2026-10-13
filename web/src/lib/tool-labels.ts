@@ -56,6 +56,14 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
       return done ? `Queued ${script || "a driver"}` : `Starting ${script || "a driver"}`;
     case "cancel_run":
       return done ? `Stop requested` : `Stopping the ${script || short(run) || "driver"} driver`;
+    case "driver_state":
+      return done ? `Checked where the ${robot || "robot"} driver stopped` : `Checking where the ${robot || "robot"} driver stopped`;
+    case "fix_driver":
+      return done ? `Started the driver agent for ${robot || "the robot"}` : `Starting the driver agent for ${robot || "a robot"}`;
+    case "apply_driver_fix":
+      return done ? "Applied the driver fix" : "Applying the driver fix";
+    case "fix_screen":
+      return done ? `Started the screen agent for ${robot || "the robot"}` : `Starting the screen agent for ${robot || "a robot"}`;
     case "list_schedules":
       return done ? "Checked schedules" : "Checking schedules";
     default:
@@ -64,5 +72,5 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
 }
 
 export function isSubAgent(name: string): boolean {
-  return name === "summarize" || name === "file_ticket";
+  return name === "summarize" || name === "file_ticket" || name === "fix_driver" || name === "fix_screen";
 }

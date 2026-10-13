@@ -10,6 +10,7 @@ EXPECTED = {
     "fleet-status",
     "run-control",
     "failure-investigation",
+    "driver-repair",
     "ticket-filing",
     "fleet-report",
     "manager-brief",
@@ -65,7 +66,8 @@ def test_task_skills_only_name_existing_tools():
     tools = {
         "list_scripts", "start_run", "cancel_run", "get_run", "query_runs",
         "compare_runs", "metric_trend", "find_similar_failures", "read_summary",
-        "summarize", "file_ticket", "list_schedules",
+        "summarize", "file_ticket", "list_schedules", "attach_summary", "create_artifact",
+        "driver_state", "fix_driver", "apply_driver_fix", "fix_screen",
     }
     called = re.compile(r"`([a-z_]+)\(")
     for skill in GROUP.glob("*/SKILL.md"):
