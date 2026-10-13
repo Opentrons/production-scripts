@@ -41,7 +41,6 @@ Use these, matched to what the evidence shows:
 | Driver crashed on a Playwright timeout or `LookupError` | "Check the robot screen for a modal or missing protocol; once it is on the protocols list, ask me to restart." |
 | CDP / connection errors | "Check that <robot> is powered and on the network." |
 | Missing-tip or other user-error outcome | "Reload tips/consumables, then restart." No ticket. |
-| Driver `queued` behind the same robot (`abr7`/`abr14`) | "Waiting for the other driver on this robot; nothing to do unless you want to switch." |
 | Driver `running`, no recent errors | "None." |
 
 Restarts go through `run-control` (developer/operator/admin can start; only

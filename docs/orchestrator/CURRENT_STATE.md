@@ -98,22 +98,22 @@ python3 main.py <robot>
 
 There is no `metrics.json`.
 
-`robots.py` does not match the drivers. Use the driver table.
+`robots.py` matches the drivers except for abr9. Each driver drives its own robot.
 
 | Driver | IP in the driver | IP in `robots.py` | Forward protocol | Reverse protocol | Date added (fwd / rev) | Setup | After error | Summary |
 |---|---|---|---|---|---|---|---|---|
 | `protocol_runs/abr1.py` | 10.14.19.116 | same | Simple Normalize Long with LPD and Single Tip | Reverse Simple Normalize Long with LPD and Single Tip | 9/8/26 / 9/8/26 | Forward picks CSV `1_samplevols.csv` | Jira, continue | On success, background |
-| `protocol_runs/abr2.py` | 10.14.19.65 | same | PCR Protocol with TC Auto Sealing Lid | Reverse BMS PCR Protocol | 9/21/26 / 9/21/26 | Forward picks CSV `2_samplevols.csv` | Jira, continue | On success, background |
-| `protocol_runs/abr4.py` | 10.14.19.66 | **10.14.19.119** | Illumina DNA Enrichment v4 with TC Auto Sealing Lid | Reverse Illumina DNA Enrichment | 9/21/26 / 9/21/26 | Defaults | Jira, continue | On success, background |
-| `protocol_runs/abr5.py` | 10.14.19.67 | **10.14.19.120** | MiSeq Library Preparation Protocol | Reverse MiSeq Library Preparation | **10/6/26 / 10/6/26** | `confirm_values=True` (same as default) | Jira, continue | On success, background |
-| `protocol_runs/abr6.py` | 10.14.19.114 | **10.14.19.121** | Olink Target 96/ 48 v3 Deck Safe | Reverse Olink Target 96/48 v3 Deck | 9/17/26 / 8/25/26 | `proceed_to_run=False` | Jira, continue | On success, background |
+| `protocol_runs/abr2.py` | 10.14.19.173 | same | PCR Protocol with TC Auto Sealing Lid | Reverse BMS PCR Protocol | 9/21/26 / 9/21/26 | Forward picks CSV `2_samplevols.csv` | Jira, continue | On success, background |
+| `protocol_runs/abr4.py` | 10.14.19.66 | same | Illumina DNA Enrichment v4 with TC Auto Sealing Lid | Reverse Illumina DNA Enrichment | 9/21/26 / 9/21/26 | Defaults | Jira, continue | On success, background |
+| `protocol_runs/abr5.py` | 10.14.19.67 | same | MiSeq Library Preparation Protocol | Reverse MiSeq Library Preparation | **10/6/26 / 10/6/26** | `confirm_values=True` (same as default) | Jira, continue | On success, background |
+| `protocol_runs/abr6.py` | 10.14.19.114 | same | Olink Target 96/ 48 v3 Deck Safe | Reverse Olink Target 96/48 v3 Deck | 9/17/26 / 8/25/26 | `proceed_to_run=False` | Jira, continue | On success, background |
 | `protocol_runs/abr7.py` | 10.14.19.71 | same | Omega HDQ DNA Extraction: Bacteria | Reverse Omega HDQ DNA Extraction Reset | **9/23/26 / 9/23/26** | Defaults | Jira, continue | On success, background |
 | `protocol_runs/abr9.py` | 10.14.19.68 | **10.14.19.124** | Thermo MagMax RNA Extraction: Cells Multi-Channel + Plate Reader NOABRFOLDER | Reverse Thermo MagMax RNA Extraction: Cells Multi-Channel | 6/17/26 / 8/24/26 | Reverse skips confirm and offsets. Outcome wait is 10 min. | Jira, then **stop** | On success only |
 | `protocol_runs/abr10.py` | 10.14.19.73 | same | Flex ZymoBIOMICS Magbead DNA Extraction: Cells | Reverse Flex ZymoBIOMICS Magbead DNA Extraction: Cells | 8/26/26 / 8/26/26 | Defaults | Jira, then **ask** | On success, background |
-| `protocol_runs/abr14.py` | **10.14.19.71** (same IP as abr7) | not listed | Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | Reverse of the same name | 8/31/26 / 8/31/26 | Starts by waiting for a run already on screen, then reverse, then forward | Jira, then **ask** | **After every outcome** |
+| `protocol_runs/abr14.py` | 10.14.19.111 | same | Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | Reverse of the same name | 8/31/26 / 8/31/26 | Starts by waiting for a run already on screen, then reverse, then forward | Jira, then **ask** | **After every outcome** |
 | `protocol_runs/dvt10.py` | 10.14.19.113 | not listed | ABR14 fill column A1 | ABR14 empty column A1 | 8/7/26 / 8/7/26 | Skips confirm, offsets, and proceed | Jira, continue | On success, background |
 
-`robots.py` also lists `abr3` (10.14.19.118) and `abr8` (10.14.19.123). Those have no driver.
+`robots.py` also lists `Ultima` (10.14.19.159), `abr8` (10.14.19.70), `abr11` (10.14.19.74), `abr12` (10.14.19.69), and `abr13` (10.14.19.72). Those are in the fleet but have no driver.
 
 `README.md`, `PROJECT_OVERVIEW.md`, and `ENGINEERING_HANDOFF.md` disagree with this table in places (abr5 date, abr7 date, abr7 agent calls, which drivers start the summary agent). The driver files are the source of truth.
 
@@ -160,7 +160,7 @@ Network from the host process to each robot:
 
 The only other outbound calls in code are the model gateway (OpenAI-compatible, optional `OPENAI_BASE_URL`) and `https://opentrons.atlassian.net`.
 
-**Concurrency today.** One driver process drives one robot, one protocol at a time, because it holds one Playwright connection and loops. Nothing stops an operator from starting a second `main.py` for another robot. `abr7` and `abr14` share 10.14.19.71, so those two must not run together.
+**Concurrency today.** One driver process drives one robot, one protocol at a time, because it holds one Playwright connection and loops. Nothing stops an operator from starting a second `main.py` for another robot. Every driver has its own robot, so any two drivers can run together.
 
 ---
 
@@ -386,8 +386,8 @@ Strategy letters match the build spec. **A** means import the existing `SandboxA
 1. Summary runs in a daemon thread against a directory the next iteration deletes.
 2. `get_logs` uses `run_list[-1]` while the cache uses `data[0]` of a one-item page. A bundle can describe a different run than the cache key.
 3. `error_agent` cannot complete: missing `build_agent` and missing `add_message` import.
-4. `abr7` and `abr14` share one IP. Two loops would fight over one touchscreen.
-5. `robots.py` IPs for abr4, abr5, abr6, and abr9 do not match the drivers. `test.py` defaults to abr1’s IP. The human will update the IP file; do not block on it.
+4. Two `main.py` processes for the same driver would fight over one touchscreen. The runner allows one run per robot IP.
+5. `robots.py` has abr9 at 10.14.19.124; `protocol_runs/abr9.py` uses 10.14.19.68. `test.py` defaults to abr1’s IP. The human will update the IP file; do not block on it.
 6. The current Jira prompt always creates a new Bug. The approved behavior is a ticket-worthiness check first (missing tip is not ticket-worthy). Until the prompt changes, a re-fired hook still files again.
 7. Traces are not pinned to a local processor.
 8. Docs (`README.md`, `PROJECT_OVERVIEW.md`, `ENGINEERING_HANDOFF.md`) lag the drivers. Handoff still says abr7’s agent calls are commented out; in `abr7.py` they are live.
@@ -406,7 +406,7 @@ Strategy letters match the build spec. **A** means import the existing `SandboxA
 ### Open questions still open
 
 1. Pi hardware: `uname -m`, RAM, disk free, SoC temperature, Docker installed or not, Python, systemd, cron, and whether a driver is already running. Phase 4 cannot choose a sandbox size until this exists.
-2. Which robots are in the 24/7 rotation, and whether abr7 and abr14 are ever started as two processes. They share one IP.
+2. Which robots are in the 24/7 rotation and which run 12/7.
 3. Jira: is RQA-6052 still the right epic, and is there a sandbox project or a dry-run switch? The code has neither.
 4. When a failure is ticket-worthy, should a repeat of the same engineering error open a new Bug or comment on the existing one? Worthiness is decided. Repeat-ticket dedupe is not.
 5. Per-protocol typical duration, and whether abr9’s 10-minute wait is intentional.

@@ -183,12 +183,12 @@ Session rows store the sha256 hex of the cookie value, not the raw token. `user_
 
 `openapi.json` was not fetched. No robot was reachable from this environment. `tests/fixtures/robot_runs/runs.json` uses the field names from product.md §8.2 and `logs/artifact_cache.py`: `data[].id`, `status`, `protocolId`, `createdAt`, `startedAt`, `completedAt`, `errors`, `hasEverEnteredErrorRecovery`, plus `warnings` for the recovered well. Protocol names are read from `GET /protocols/{id}` `data.metadata.protocolName` when a poll succeeds. Names are cached for the life of the process.
 
-Stdout markers are scanned in 64KB chunks, 8MB cap, 1KB overlap so a ticket or summary line is not split. Fleet `tickets_7d` looks at the newest 100 runs per driver. Log tails read at most 1MB. `abr7` and `abr14` are one robot because they share `ip:10.14.19.71`.
+Stdout markers are scanned in 64KB chunks, 8MB cap, 1KB overlap so a ticket or summary line is not split. Fleet `tickets_7d` looks at the newest 100 runs per driver. Log tails read at most 1MB. A driver belongs to the robot with its name, or else the robot with its IP.
 
 ## Frontend
 
 The lab UI lives in `web/` and talks to the API above. It follows `product.md` and `design.md` with these adaptations:
 
-- The fleet count is the number of physical robots the API returns (9), because `abr7` and `abr14` share one row. The ticket column stays "Tickets, 7 days" because `GET /api/fleet` only sends `tickets_7d`.
+- The fleet count is the number of physical robots the API returns (14, one row per robot in `ROBOTS`). The ticket column stays "Tickets, 7 days" because `GET /api/fleet` only sends `tickets_7d`.
 - shadcn 4.21.4 (`radix-nova`), AI Elements 1.9.0, and Dice UI `status` are copied into `web/src/components`. The well plate is the only custom piece. Copied sources are restyled to the design tokens (Instrument Sans, liquid status colors, 6px controls, 12px chat and approval surfaces). Syntax highlighting loads only when a message contains a code fence.
 - The UI does not ask for a token. With no session cookie, `GET /api/me` is the OS user and `ABR_ROLE` (default `operator`).

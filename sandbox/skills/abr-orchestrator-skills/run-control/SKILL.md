@@ -2,7 +2,7 @@
 name: run-control
 description: >
   Start, stop, or restart a robot driver through the runner for the ABR
-  Orchestrator: pre-start checks, the shared-robot rule (abr7/abr14), what
+  Orchestrator: pre-start checks, the one-driver-per-robot rule, what
   cancel really stops, retry limits, and role permissions. OPEN after
   orchestrator-router whenever the user asks to start, run, stop, cancel,
   restart, or pause a robot or driver.
@@ -31,11 +31,8 @@ If the role lacks the tool, say who can do it. Do not look for a workaround.
    `orchestrator-router/references/fleet-catalog.md`.
 2. **Check for a live or queued driver** on that robot:
    `query_runs(script_id=<id>, status="running")` and `status="queued"`.
-   For `abr7` or `abr14`, check **both** ids: they share one robot.
    - Already running → say so with the `run_id`; do not enqueue a second one.
    - Already queued → say so; do not enqueue again.
-   - The other driver of a shared robot is running → the new one will wait in
-     `queued`. Ask whether to cancel the other first.
 3. **Retry limit.** If the last run of this driver ended `failed` or `crashed`,
    and the user is asking to start it again, you may enqueue **once**. If it
    already failed again after an earlier retry, stop and ask before enqueueing.
@@ -75,8 +72,9 @@ behind the same robot slot.
 
 ## Anti-patterns
 
-- Enqueueing `abr7` while `abr14` runs (or the reverse) without saying it will wait.
 - Telling the user cancel "stopped the robot".
-- Passing parameters in `params_json`; the schema rejects any key.
+- Passing parameters other than `mode` in `params_json`; the schema rejects
+  any other key. `mode` is `"24/7"` (default, loops until stopped) or `"12/7"`
+  (stops before a protocol that would end past 12 hours).
 - Retrying a driver in a loop because it keeps failing.
 - Starting a driver to "check" a robot. Use `fleet-status`.

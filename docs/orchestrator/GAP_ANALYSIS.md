@@ -46,7 +46,7 @@ The spec describes a video adaptive-bitrate lab: Playwright launches Chromium, e
 
 ## Spec sections to change before they are implemented
 
-1. **Phase 1 concurrency.** Default `max_concurrent_runs: 1` is per robot, not global. `abr7` and `abr14` are one robot (shared IP) and need a single slot.
+1. **Phase 1 concurrency.** Default `max_concurrent_runs: 1` is per robot, not global. Each driver has its own robot, so each gets its own slot.
 2. **Phase 1 metrics and `error_signature`.** Hash a normalized protocol-engine error (error type, error code, `commandType`, slot), not a video-player line. Identical `stop_requested` teardown lines must not become the signature.
 3. **Phase 1 kill test.** “No Chromium processes left behind” is the wrong assertion. **Decided:** cancel and timeout stop the local driver only. The robot protocol keeps running. The assertion is: no orphaned driver process.
 4. **Phase 4 sandbox.** Ask before installing Docker on the Pi. If Docker is refused, the Unix client remains the sandbox, with the weaker isolation the code already has.

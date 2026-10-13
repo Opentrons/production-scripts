@@ -16,7 +16,7 @@ async def run(hours=None):
         start = Launch(
             page,
             START_PROTOCOL,
-            "9/21/26",
+            "10/13/26",
             setup_steps=[
                 "CSV File",
                 "2_samplevols.csv",
@@ -24,7 +24,7 @@ async def run(hours=None):
             ],
             proceed_to_run=True,
         )
-        reverse = Launch(page, REVERSE_PROTOCOL, "9/21/26", proceed_to_run=True)
+        reverse = Launch(page, REVERSE_PROTOCOL, "10/13/26", proceed_to_run=True)
         while True:
             for launch in (start, reverse):
                 if not await shift.fits(launch.protocol_name):

@@ -1,7 +1,7 @@
 from playwright.sync_api import sync_playwright
 import time
 
-CDP_URL = "http://10.14.19.65:9223"
+CDP_URL = "http://10.14.19.173:9223"
 PROTOCOL = "PCR Protocol with TC Auto Sealing Lid ABR OFF"
 
 

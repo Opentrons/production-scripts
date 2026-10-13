@@ -231,14 +231,14 @@ touchscreen, the Date Added value for each, and any setup differences.
 | Driver | Robot IP | Forward protocol | Reverse protocol | Date Added (fwd / rev) | Setup differences | After an error |
 |---|---|---|---|---|---|---|
 | `abr1` | 10.14.19.116 | Simple Normalize Long with LPD and Single Tip | Reverse Simple Normalize Long with LPD and Single Tip | 9/8/26 / 9/8/26 | Forward picks CSV `1_samplevols.csv` | Jira ticket, continue |
-| `abr2` | 10.14.19.65 | PCR Protocol with TC Auto Sealing Lid | Reverse BMS PCR Protocol | 9/21/26 / 9/21/26 | Forward picks CSV `2_samplevols.csv` | Jira ticket, continue |
+| `abr2` | 10.14.19.173 | PCR Protocol with TC Auto Sealing Lid | Reverse BMS PCR Protocol | 9/21/26 / 9/21/26 | Forward picks CSV `2_samplevols.csv` | Jira ticket, continue |
 | `abr4` | 10.14.19.66 | Illumina DNA Enrichment v4 with TC Auto Sealing Lid | Reverse Illumina DNA Enrichment | 9/21/26 / 9/21/26 | None | Jira ticket, continue |
 | `abr5` | 10.14.19.67 | MiSeq Library Preparation Protocol | Reverse MiSeq Library Preparation | 9/21/26 / 9/21/26 | Skips "Confirm values" | Jira ticket, continue |
 | `abr6` | 10.14.19.114 | Olink Target 96/ 48 v3 Deck Safe | Reverse Olink Target 96/48 v3 Deck | 9/17/26 / 8/25/26 | Skips "Proceed to run" | Jira ticket, continue |
 | `abr7` | 10.14.19.71 | Omega HDQ DNA Extraction: Bacteria | Reverse Omega HDQ DNA Extraction Reset | 9/22/26 / 8/28/26 | None | Jira ticket, continue |
 | `abr9` | 10.14.19.68 | Thermo MagMax RNA Extraction: Cells Multi-Channel + Plate Reader NOABRFOLDER | Reverse Thermo MagMax RNA Extraction: Cells Multi-Channel | 6/17/26 / 8/24/26 | Reverse skips "Confirm values" and offsets | Jira ticket, then **stops the program** |
 | `abr10` | 10.14.19.73 | Flex ZymoBIOMICS Magbead DNA Extraction: Cells | Reverse Flex ZymoBIOMICS Magbead DNA Extraction: Cells | 8/26/26 / 8/26/26 | None | Jira ticket, then **asks the operator** "Continue [y/n]?" |
-| `abr14` | 10.14.19.71 | Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | Reverse Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | 8/31/26 / 8/31/26 | Starts by **waiting for a run already in progress**, then alternates | Jira ticket, asks "Continue [y/n]?"; also runs the **Summary agent after every run** and prints its token cost |
+| `abr14` | 10.14.19.111 | Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | Reverse Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | 8/31/26 / 8/31/26 | Starts by **waiting for a run already in progress**, then alternates | Jira ticket, asks "Continue [y/n]?"; also runs the **Summary agent after every run** and prints its token cost |
 | `dvt10` | 10.14.19.113 | ABR14 fill column A1 | ABR14 empty column A1 | 8/7/26 / 8/7/26 | Skips confirm, offsets, and proceed | Jira ticket, continue |
 
 A file called `robots.py` keeps a quick-reference list of robot names and

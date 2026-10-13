@@ -11,7 +11,7 @@ exits. Timeout is 7 days. One registry run therefore covers many protocol runs.
 Scheduling:
 
 - A queued run starts only when no other run holds the same `script_id` **or
-  the same robot IP**. `abr7` and `abr14` share an IP, so one waits for the other.
+  the same robot IP**. Every current driver has its own IP.
 - A global cap (`ABR_MAX_CONCURRENT`) and resource guards (disk, memory,
   temperature) can also hold a run in `queued`. Those show up as
   `resource_wait` events.
@@ -36,7 +36,7 @@ Scheduling:
 | Field | Meaning | Caveat |
 |---|---|---|
 | `run_id` | uuid7, sortable | Cite it |
-| `script_id` | Robot driver | `abr7` and `abr14` are one robot |
+| `script_id` | Robot driver | One driver per robot |
 | `requested_by`, `request_reason` | Who enqueued and why | `scheduler` for schedule restarts |
 | `schedule_id` | Set if a schedule enqueued it | Interval restarts, not cron |
 | `created_at`, `started_at`, `finished_at` | UTC ISO strings | `query_runs(since=…)` filters on `created_at` |

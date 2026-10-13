@@ -21,7 +21,7 @@ happened in the window they asked about, with run ids as evidence.
 
 - **Robot(s).** Map names to `script_id`s. "The Olink robot" → `abr6`; check
   `orchestrator-router/references/fleet-catalog.md` only if the name is not a
-  `script_id`. `abr7` and `abr14` are the same robot; report both.
+  `script_id`. Each driver is its own robot.
 - **Window.** Use the snapshot `time` (UTC). If the user gives no window,
   "overnight" means the last 12 hours and "recently" the last 24. Say which
   window you used. `since` must be an ISO timestamp in UTC.

@@ -12,7 +12,7 @@ python main.py <robot>
 
 Robots: `abr1`, `abr2`, `abr4`, `abr5`, `abr6`, `abr7`, `abr9`, `abr10`, `abr14`, `dvt10`.
 
-`abr7` and `abr14` are two drivers on one robot. The runner supervises the local process (`stdout`/`stderr`, heartbeat, timeout). Cancel stops that local process group only. It does not talk to the robot.
+Each driver drives its own robot. The runner supervises the local process (`stdout`/`stderr`, heartbeat, timeout). Cancel stops that local process group only. It does not talk to the robot.
 
 ## Logs
 

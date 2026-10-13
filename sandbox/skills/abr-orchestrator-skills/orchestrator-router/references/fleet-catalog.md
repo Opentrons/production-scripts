@@ -1,27 +1,27 @@
 # Fleet catalog
 
 Source of truth: the driver files in `protocol_runs/` (summarized in
-`docs/orchestrator/CURRENT_STATE.md`). `robots.py` is stale; do not use it. If
+`docs/orchestrator/CURRENT_STATE.md`). The robot IPs match `robots.py`. If
 `list_scripts` or a driver file disagrees with this table, the live data wins.
 Say so.
 
 | script_id | Robot IP | Forward protocol | Reverse protocol | After an error | Summary written |
 |---|---|---|---|---|---|
 | `abr1` | 10.14.19.116 | Simple Normalize Long with LPD and Single Tip | Reverse Simple Normalize Long with LPD and Single Tip | Jira, continue | On success |
-| `abr2` | 10.14.19.65 | PCR Protocol with TC Auto Sealing Lid | Reverse BMS PCR Protocol | Jira, continue | On success |
+| `abr2` | 10.14.19.173 | PCR Protocol with TC Auto Sealing Lid | Reverse BMS PCR Protocol | Jira, continue | On success |
 | `abr4` | 10.14.19.66 | Illumina DNA Enrichment v4 with TC Auto Sealing Lid | Reverse Illumina DNA Enrichment | Jira, continue | On success |
 | `abr5` | 10.14.19.67 | MiSeq Library Preparation Protocol | Reverse MiSeq Library Preparation | Jira, continue | On success |
 | `abr6` | 10.14.19.114 | Olink Target 96/ 48 v3 Deck Safe | Reverse Olink Target 96/48 v3 Deck | Jira, continue | On success |
 | `abr7` | 10.14.19.71 | Omega HDQ DNA Extraction: Bacteria | Reverse Omega HDQ DNA Extraction Reset | Jira, continue | On success |
 | `abr9` | 10.14.19.68 | Thermo MagMax RNA Extraction: Cells Multi-Channel + Plate Reader NOABRFOLDER | Reverse Thermo MagMax RNA Extraction: Cells Multi-Channel | Jira, then **driver stops** | On success |
 | `abr10` | 10.14.19.73 | Flex ZymoBIOMICS Magbead DNA Extraction: Cells | Reverse Flex ZymoBIOMICS Magbead DNA Extraction: Cells | Jira, then **asks on stdin** | On success |
-| `abr14` | 10.14.19.71 | Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | Reverse of the same name | Jira, then **asks on stdin** | After every outcome |
+| `abr14` | 10.14.19.111 | Minipreps with 96-Channel Pipette (Return Tips) - Short Collar | Reverse of the same name | Jira, then **asks on stdin** | After every outcome |
 | `dvt10` | 10.14.19.113 | ABR14 fill column A1 | ABR14 empty column A1 | Jira, continue | On success |
 
 ## Behaviors that change answers
 
-- **`abr7` and `abr14` share one robot (10.14.19.71).** The runner will not
-  start one while the other runs. Never ask it to.
+- Every driver has its own robot. `abr11`, `abr12`, `abr13` (10.14.19.74,
+  .69, .72), `abr8`, and `Ultima` are in the fleet with no driver script.
 - **`abr9`** files Jira and then stops the driver on purpose. A `failed`
   registry run for `abr9` usually means "a protocol errored and the driver
   stopped by design". Its outcome wait is 10 minutes; that timeout raises
