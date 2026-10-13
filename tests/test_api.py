@@ -144,10 +144,9 @@ def main():
 
                 fleet = client.get("/api/fleet").json()
                 ips = {row["ip"] for row in fleet}
-                assert len(fleet) == 10
-                assert len(ips) == 10
-                shared = next(row for row in fleet if row["ip"] == "10.14.19.71")
-                assert set(shared["drivers"]) == {"abr7", "abr14"}
+                assert len(fleet) == 14
+                assert len(ips) == 14
+                assert next(row for row in fleet if row["ip"] == "10.14.19.111")["drivers"] == ["abr14"]
 
                 chat = client.post(
                     "/api/chat",

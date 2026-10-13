@@ -36,7 +36,7 @@ _DRIVER_SCHEMA = {
 # The lab's robots, matching robots.py.
 ROBOTS = {
     "abr1": "10.14.19.116",
-    "abr2": "10.14.19.65",
+    "abr2": "10.14.19.173",
     "Ultima": "10.14.19.159",
     "abr4": "10.14.19.66",
     "abr5": "10.14.19.67",
@@ -45,18 +45,22 @@ ROBOTS = {
     "abr8": "10.14.19.70",
     "abr9": "10.14.19.124",
     "abr10": "10.14.19.73",
+    "abr11": "10.14.19.74",
+    "abr12": "10.14.19.69",
+    "abr13": "10.14.19.72",
+    "abr14": "10.14.19.111",
 }
-# Driver scripts and the IP each targets (ROBOT_IP in protocol_runs/<id>.py). abr7 and abr14 share a robot.
+# Driver scripts and the IP each targets (ROBOT_IP in protocol_runs/<id>.py).
 CATALOG = [
     ("abr1", "10.14.19.116"),
-    ("abr2", "10.14.19.65"),
+    ("abr2", "10.14.19.173"),
     ("abr4", "10.14.19.66"),
     ("abr5", "10.14.19.67"),
     ("abr6", "10.14.19.114"),
     ("abr7", "10.14.19.71"),
     ("abr9", "10.14.19.68"),
     ("abr10", "10.14.19.73"),
-    ("abr14", "10.14.19.71"),
+    ("abr14", "10.14.19.111"),
     ("dvt10", "10.14.19.113"),
 ]
 _UUID = re.compile(r"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")

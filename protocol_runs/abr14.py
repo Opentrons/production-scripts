@@ -5,7 +5,7 @@ from utils.launch import Launch
 from utils.shift import Shift
 from utils.page import connect, reset, wait_for_run_outcome
 
-ROBOT_IP = "10.14.19.71"
+ROBOT_IP = "10.14.19.111"
 START_PROTOCOL = "Minipreps with 96-Channel Pipette (Return Tips) - Short Collar"
 REVERSE_PROTOCOL = "Reverse Minipreps with 96-Channel Pipette (Return Tips) - Short Collar"
 

@@ -5,7 +5,7 @@ from utils.launch import Launch
 from utils.shift import Shift
 from utils.page import connect, reset, wait_for_run_outcome
 
-ROBOT_IP = "10.14.19.65"
+ROBOT_IP = "10.14.19.173"
 START_PROTOCOL = "PCR Protocol with TC Auto Sealing Lid"
 REVERSE_PROTOCOL = "Reverse BMS PCR Protocol"
 

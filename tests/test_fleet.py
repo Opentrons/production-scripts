@@ -83,10 +83,11 @@ def main():
         assert next(robot for robot in snap if robot["robot"] == "abr9")["drivers"] == ["abr9"]
         assert next(robot for robot in snap if robot["robot"] == "Ultima")["drivers"] == []
         assert not any("dvt10" in robot["drivers"] for robot in snap)
+        assert next(robot for robot in snap if robot["robot"] == "abr14")["drivers"] == ["abr14"]
         shared = [robot for robot in snap if robot["ip"] == "10.14.19.71"]
         assert len(shared) == 1
         assert shared[0]["robot"] == "abr7"
-        assert shared[0]["drivers"] == ["abr7", "abr14"]
+        assert shared[0]["drivers"] == ["abr7"]
         assert shared[0]["active_driver"]["run_id"] == running
         assert shared[0]["active_driver"]["status"] == "running"
         assert shared[0]["last_finished"]["run_id"] == finished

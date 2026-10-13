@@ -200,10 +200,11 @@ def test_cancel_kills_group(tmp: Path):
 
 def test_one_robot_at_a_time(tmp: Path):
     abr_runner.init(tmp)
-    abr_runner.enqueue(tmp, "abr7", requested_by="test")
-    abr_runner.enqueue(tmp, "abr14", requested_by="test")
+    for script_id in ("left", "right"):
+        abr_runner.upsert_script(tmp, script_id, [sys.executable, "-c", "pass"], tags=["ip:10.0.0.1"], workdir=str(tmp))
+        abr_runner.enqueue(tmp, script_id, requested_by="test")
     first = abr_runner.claim(tmp)
-    assert first["script_id"] in ("abr7", "abr14")
+    assert first["script_id"] in ("left", "right")
     assert abr_runner.claim(tmp) is None
 
 
