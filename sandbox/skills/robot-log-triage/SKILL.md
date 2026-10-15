@@ -1,21 +1,6 @@
 ---
 name: robot-log-triage
-description: >
-  Triage Opentrons robot failures from logs, the onboard error-camera still
-  (error.jpg), protocol_intent.json, and the local protocol source (may be stale):
-  locate the failing command, error kind/code, timestamp, physical deck
-  evidence, and whether the protocol's intended deck/tips/liquids match reality
-  — without loading multi-MB logs into context. Use for any robot run failure
-  when analyzing logs/latest, error.jpg, and/or a provided protocol .py.
-  MUST OPEN for diagnosis. Diagnose first: fill the intended/claimed/observed
-  per-load map before opening Flex authoring. Then hand off: open
-  error-recovery-fixit for in-run HTTP fixit recovery (`awaiting-recovery*`);
-  open playwright-cli for on-device UI recovery; evaluate API legality with
-  opentrons-flex-skills via skill-context only after that map (do not invent
-  API rules). TEMPORARILY DISABLED: do not open protocol-agent or call
-  protocol_agent — if a protocol edit would recover the run, describe it in
-  Recommended fix only; do not rewrite the protocol yourself.
-  SKIP pure protocol authoring with no failure evidence.
+description: Triage Opentrons robot failures from logs, the onboard error-camera still (error.jpg), protocol_intent.json, and the local protocol source (may be stale): locate the failing command, error kind/code, timestamp, physical deck evidence, and whether the protocol's intended deck/tips/liquids match reality — without loading multi-MB logs into context. Use for any robot run failure when analyzing logs/latest, error.jpg, and/or a provided protocol .py. MUST OPEN for diagnosis. Diagnose first: fill the intended/claimed/observed per-load map before opening Flex authoring. Then hand off: open error-recovery-fixit for in-run HTTP fixit recovery (`awaiting-recovery*`); open playwright-cli for on-device UI recovery; evaluate API legality with opentrons-flex-skills via skill-context only after that map (do not invent API rules). TEMPORARILY DISABLED: do not open protocol-agent or call protocol_agent — if a protocol edit would recover the run, describe it in Recommended fix only; do not rewrite the protocol yourself. SKIP pure protocol authoring with no failure evidence.
 ---
 
 # Robot Log Triage

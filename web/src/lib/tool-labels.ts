@@ -19,7 +19,6 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
   const script = field(input, "script_id");
   const run = field(input, "run_id");
   const robot = field(input, "robot");
-  const metric = field(input, "metric");
   const path = field(input, "path") || field(input, "file") || field(input, "filename");
   const command = field(input, "command") || field(input, "cmd");
   if (path.includes("SKILL.md")) {
@@ -38,14 +37,12 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
       return done ? `Looked up runs for ${script || "the fleet"}` : `Looking up runs for ${script || "the fleet"}`;
     case "get_run":
       return done ? `Opened run ${short(run)}` : `Opening run ${short(run)}`;
-    case "compare_runs":
-      return done ? "Compared runs" : "Comparing runs";
-    case "metric_trend":
-      return done ? `Charted ${metric || "a metric"}` : `Charting ${metric || "a metric"}`;
     case "find_similar_failures":
       return done ? "Found similar failures" : "Checking for similar failures";
     case "read_summary":
-      return done ? `Read the summary for run ${short(run)}` : `Reading the summary for run ${short(run)}`;
+      return run
+        ? done ? `Read the summary for run ${short(run)}` : `Reading the summary for run ${short(run)}`
+        : done ? "Read a summary" : "Reading a summary";
     case "summarize":
       return done ? `Started the summary agent for ${robot || "the robot"}` : `Starting the summary agent for ${robot || "a robot"}`;
     case "create_artifact":

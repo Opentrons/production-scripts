@@ -1,16 +1,6 @@
 ---
 name: opentrons-flex-protocol-authoring
-description: >
-  Full Flex protocol scaffold and technique router: runtime parameters, define_liquid,
-  dry-run, safety interlocks, step groups (API 2.29+), and which skills to open next.
-  MUST OPEN first for every Flex protocol write — including trivial single transfers
-  (step groups, scaffold patterns, dry-run, params). Skipping authoring is incorrect.
-  SKIP never when writing a Flex protocol. During robot-log-triage, open only after
-  the intended/claimed/observed per-load map is filled; this skill checks API
-  legality and must not replace that map.
-  Prefer lookup_api_method / the injected API cheatsheet for signatures
-  alongside this skill; howto docs live under
-  /workspace/knowledge/python-api/docs/.
+description: Full Flex protocol scaffold and technique router: runtime parameters, define_liquid, dry-run, safety interlocks, step groups (API 2.29+), and which skills to open next. MUST OPEN first for every Flex protocol write — including trivial single transfers (step groups, scaffold patterns, dry-run, params). Skipping authoring is incorrect. SKIP never when writing a Flex protocol. During robot-log-triage, open only after the intended/claimed/observed per-load map is filled; this skill checks API legality and must not replace that map. Prefer lookup_api_method / the injected API cheatsheet for signatures alongside this skill; howto docs live under /workspace/knowledge/python-api/docs/.
 ---
 
 # Opentrons Flex Protocol Authoring

@@ -1,10 +1,6 @@
 ---
 name: flex-heater-shaker
-description: >
-  Heater-Shaker Module V1: latch open/close around gripper moves, RPM/duration conventions,
-  on-deck lysis, bead-binding shakes, heated bead drying, adapter drop_offset.
-  OPEN when the protocol shakes or heats a plate on a heater-shaker.
-  SKIP when no heater-shaker module is in the protocol.
+description: Heater-Shaker Module V1: latch open/close around gripper moves, RPM/duration conventions, on-deck lysis, bead-binding shakes, heated bead drying, adapter drop_offset. OPEN when the protocol shakes or heats a plate on a heater-shaker. SKIP when no heater-shaker module is in the protocol.
 ---
 
 # Flex Heater-Shaker

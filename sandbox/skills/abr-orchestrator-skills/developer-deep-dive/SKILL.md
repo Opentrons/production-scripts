@@ -1,13 +1,6 @@
 ---
 name: developer-deep-dive
-description: >
-  Answer shape for users with role developer or admin: the specific failure
-  first (layer, exception or error kind/code, command, robot, time), then
-  evidence with short run ids and short log excerpts, recurrence, and open
-  questions. OPEN after a task skill when role is developer/admin and the
-  answer explains a failure, compares runs, or the user asks for detail.
-  SKIP for one-line status answers (the router's persona table is enough).
-  ABR Orchestrator only.
+description: Answer shape for users with role developer or admin: the specific failure first (layer, exception or error kind/code, command, robot, time), then evidence with short run ids and short log excerpts, recurrence, and open questions. OPEN after a task skill when role is developer/admin and the answer explains a failure, compares runs, or the user asks for detail. SKIP for one-line status answers (the persona table in your instructions is enough). ABR Orchestrator only.
 ---
 
 # Developer Deep Dive
@@ -49,7 +42,7 @@ precise, cite everything, and separate what you saw from what you infer.
 - Lead with layer + exception or error code. Do not bury it after context.
 - Every row names its source (short run id, robot, log, or an attached
   summary). Never write file paths: the reader sees a chat UI, not this
-  machine. Attach a summary file with `attach_summary`. If you did not check
+  machine. Share a summary file with `read_summary`, which attaches it. If you did not check
   something, write `not checked`, not a guess.
 - Quote at most 8 lines of logs, and only lines you actually read. Strip
   `stop_requested` and other noise first.

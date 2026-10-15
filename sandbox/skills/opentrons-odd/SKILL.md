@@ -1,16 +1,6 @@
 ---
 name: opentrons-odd
-description: >-
-  Navigate and operate the Opentrons On-Device Display (ODD) — the touchscreen
-  UI running on Opentrons Flex / OT robots — over a Chrome DevTools (CDP)
-  connection. Use whenever asked to drive a robot's on-device touchscreen: tap
-  buttons, read the current screen, move between Protocols / Instruments /
-  Settings, inspect a protocol or instrument, change a setting, or type into a
-  field. Robot-agnostic — covers the navigation model, screen map, the
-  tap-by-accessibility-coordinate interaction loop, scrolling inside the ODD
-  container, the on-screen keyboard (synthetic typing does NOT work), and which
-  actions move hardware or drop the connection. Pairs with the `browser-use`
-  skill, which provides the CDP session.
+description: Navigate and operate the Opentrons On-Device Display (ODD) — the touchscreen UI running on Opentrons Flex / OT robots — over a Chrome DevTools (CDP) connection. Use whenever asked to drive a robot's on-device touchscreen: tap buttons, read the current screen, move between Protocols / Instruments / Settings, inspect a protocol or instrument, change a setting, or type into a field. Robot-agnostic — covers the navigation model, screen map, the tap-by-accessibility-coordinate interaction loop, scrolling inside the ODD container, the on-screen keyboard (synthetic typing does NOT work), and which actions move hardware or drop the connection. Pairs with the `browser-use` skill, which provides the CDP session.
 ---
 
 # Operating the Opentrons ODD (On-Device Display)

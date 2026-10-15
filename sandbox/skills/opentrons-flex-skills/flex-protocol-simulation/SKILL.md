@@ -1,9 +1,6 @@
 ---
 name: flex-protocol-simulation
-description: >
-  Call the `analysis` tool after every create/modify. If it returns ok, stop.
-  If not-ok, query opentrons_analysis.json efficiently, repair, re-call.
-  OPEN LAST after a draft exists. SKIP during early technique research.
+description: Call the `analysis` tool after every create/modify. If it returns ok, stop. If not-ok, query opentrons_analysis.json efficiently, repair, re-call. OPEN LAST after a draft exists. SKIP during early technique research.
 ---
 
 # Flex Protocol Analysis — Required for Every Script

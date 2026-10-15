@@ -1,12 +1,6 @@
 ---
 name: flex-magnetic-block-cleanup
-description: >
-  Passive Magnetic Block V1 bead cleanup / size selection / extraction: plate on/off
-  magnet with gripper, drop_offset seating, plate-location tracking, cleanup sequence.
-  OPEN when a magnetic block is used for bead binding, washes, elution, or size selection
-  (AMPure, SPRI, SMRTbell, Zymo MagBinding, etc.).
-  SKIP when beads/EtOH are only pipetted with no magnetic block — use flex-liquid-handling
-  instead. Do not open for the word "extraction" alone.
+description: Passive Magnetic Block V1 bead cleanup / size selection / extraction: plate on/off magnet with gripper, drop_offset seating, plate-location tracking, cleanup sequence. OPEN when a magnetic block is used for bead binding, washes, elution, or size selection (AMPure, SPRI, SMRTbell, Zymo MagBinding, etc.). SKIP when beads/EtOH are only pipetted with no magnetic block — use flex-liquid-handling instead. Do not open for the word "extraction" alone.
 ---
 
 # Flex Magnetic Block & Bead Cleanup

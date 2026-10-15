@@ -1,13 +1,6 @@
 ---
 name: flex-deck-conventions
-description: >
-  Flex deck placement and vessel layout: A1–D4 grid, thermocycler A1+B1 span, D3 waste-chute
-  conflict, column-4 staging, D4 adapter caveat, module loading, 8-ch vs 96-ch profiles,
-  and keeping named vessels separate (primer plate vs bulk reaction-mix tube).
-  OPEN when loading modules/fixtures, resolving slot conflicts, choosing pipette profile,
-  or the user names distinct reagent vessels.
-  SKIP when the deck is already obvious (one plate + tips + trash, no modules, no
-  separate named vessels).
+description: Flex deck placement and vessel layout: A1–D4 grid, thermocycler A1+B1 span, D3 waste-chute conflict, column-4 staging, D4 adapter caveat, module loading, 8-ch vs 96-ch profiles, and keeping named vessels separate (primer plate vs bulk reaction-mix tube). OPEN when loading modules/fixtures, resolving slot conflicts, choosing pipette profile, or the user names distinct reagent vessels. SKIP when the deck is already obvious (one plate + tips + trash, no modules, no separate named vessels).
 ---
 
 # Flex Deck Conventions

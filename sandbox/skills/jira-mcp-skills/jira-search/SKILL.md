@@ -1,10 +1,6 @@
 ---
 name: jira-search
-description: >
-  Find Jira issues (and Confluence hits) through the Atlassian MCP. Use for
-  search tickets, JQL, Rovo search, list open bugs, find duplicates, sprint
-  queries, or "what is in project X". OPEN after jira-mcp-usage. SKIP when
-  the issue key is already known (use getJiraIssue) or the task is a write.
+description: Find Jira issues (and Confluence hits) through the Atlassian MCP. Use for search tickets, JQL, Rovo search, list open bugs, find duplicates, sprint queries, or "what is in project X". OPEN after jira-mcp-usage. SKIP when the issue key is already known (use getJiraIssue) or the task is a write.
 ---
 
 # Jira Search

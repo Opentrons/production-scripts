@@ -1,13 +1,6 @@
 ---
 name: run-control
-description: >
-  Start, stop, or restart a robot driver through the runner for the ABR
-  Orchestrator: pre-start checks, the one-driver-per-robot rule, what
-  cancel really stops, retry limits, and role permissions. OPEN after
-  orchestrator-router whenever the user asks to start, run, stop, cancel,
-  restart, or pause a robot or driver.
-  SKIP for status-only questions (fleet-status) and for touchscreen actions
-  (not an orchestrator job). ABR Orchestrator only.
+description: Start, stop, or restart a robot driver through the runner for the ABR Orchestrator: pre-start checks, the one-driver-per-robot rule, what cancel really stops, retry limits, and role permissions. OPEN whenever the user asks to start, run, stop, cancel, restart, or pause a robot or driver. SKIP for status-only questions (fleet-status) and for touchscreen actions (not an orchestrator job). ABR Orchestrator only.
 ---
 
 # Run Control
@@ -28,7 +21,7 @@ If the role lacks the tool, say who can do it. Do not look for a workaround.
 
 1. **Resolve the robot** to one `script_id` (`list_scripts` if unsure). If the
    user named a protocol, map it with
-   `orchestrator-router/references/fleet-catalog.md`.
+   `.agents/references/fleet-catalog.md`.
 2. **Check for a live or queued driver** on that robot:
    `query_runs(script_id=<id>, status="running")` and `status="queued"`.
    - Already running → say so with the `run_id`; do not enqueue a second one.

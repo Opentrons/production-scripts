@@ -1,14 +1,6 @@
 ---
 name: flex-tip-management
-description: >
-  Non-trivial tip strategy: tip sizes, 96-ch/8-ch/SINGLE/COLUMN modes, SINGLE-nozzle
-  collision rules, tip-rack count by sample columns, gripper rack swaps, tip reuse,
-  and p50 configure_for_volume.
-  MUST OPEN for any p50 transfer ≤5 µL (indexing primers, adaptor ligation, USER) —
-  configure_for_volume then reset before a larger mix; also when sample count drives
-  tip-rack math, nozzle layout changes, or tip reuse/swaps.
-  SKIP when one fixed tip rack, always-new tips, all volumes >5 µL, and no nozzle
-  layout changes — do not open just because the protocol calls pick_up_tip.
+description: Non-trivial tip strategy: tip sizes, 96-ch/8-ch/SINGLE/COLUMN modes, SINGLE-nozzle collision rules, tip-rack count by sample columns, gripper rack swaps, tip reuse, and p50 configure_for_volume. MUST OPEN for any p50 transfer ≤5 µL (indexing primers, adaptor ligation, USER) — configure_for_volume then reset before a larger mix; also when sample count drives tip-rack math, nozzle layout changes, or tip reuse/swaps. SKIP when one fixed tip rack, always-new tips, all volumes >5 µL, and no nozzle layout changes — do not open just because the protocol calls pick_up_tip.
 ---
 
 # Flex Tip Management

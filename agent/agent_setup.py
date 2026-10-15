@@ -1,4 +1,5 @@
 import os
+import shutil
 import time
 from pathlib import Path
 # from typing import Any
@@ -6,7 +7,7 @@ from pathlib import Path
 # from agents import function_tool
 from agents.sandbox import Manifest, SandboxAgent, SandboxPathGrant
 from agents.sandbox.capabilities import Filesystem, Shell, Skills
-from agents.sandbox.entries import LocalDir
+from agents.sandbox.entries import Dir, LocalDir
 from agents.sandbox.manifest import Environment
 # from openai.types.responses import ResponseTextDeltaEvent
 from agent import build_prompts
@@ -17,6 +18,49 @@ from utils.ripgrep import ensure_ripgrep
 
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
+
+# Replaces the SDK default, a ~3.5k-token coding-agent prompt (personality, AGENTS.md, preambles,
+# apply_patch and test-running advice) that every model call paid for and that fought our prompts.
+BASE_INSTRUCTIONS = """You work through tools in a sandboxed workspace on a robot test fleet.
+Get facts from tools and files instead of guessing, and say so when you could not verify something.
+Keep shell reads targeted: `rg` or `rg --files` to search, `jq`, `sed -n` or `head` to read part of \
+a large file. Never print whole logs or large JSON files.
+Do not narrate routine steps. When you finish, give exactly the result your instructions ask for."""
+
+# Error, dashboard, screen and general agents share one sandbox root and so one `.agents` folder.
+# They must ask for the same skills, or one agent's copy step would leave the other's skills listed.
+_SHARED_SKILLS = (
+    "skill-context",
+    "robot-log-triage",
+    "error-recovery-fixit",
+    "playwright-cli",
+    "opentrons-odd",
+    "opentrons-flex-skills",
+    "jira-mcp-skills",
+)
+
+
+def _skills(src: Path, *names: str) -> Skills:
+    return Skills(from_=Dir(children={name: LocalDir(src=src / name) for name in names if (src / name).is_dir()}))
+
+
+def prune_skills(root: Path, keep) -> None:
+    """Drop `<root>/.agents` entries not in keep. The SDK merges into `.agents` and lists what it finds."""
+    agents = root / ".agents"
+    if not agents.is_dir():
+        return
+    for entry in agents.iterdir():
+        if entry.name in keep:
+            continue
+        if entry.is_dir():
+            shutil.rmtree(entry, ignore_errors=True)
+        else:
+            entry.unlink(missing_ok=True)
+
+
+def _shared_skills(root: Path, src: Path) -> Skills:
+    prune_skills(root, _SHARED_SKILLS)
+    return _skills(src, *_SHARED_SKILLS)
 # TEMPORARILY DISABLED — re-enable protocol agent later
 # PROTOCOL_AGENT_TOOL = "protocol_agent"
 # PROTOCOL_AGENT_MAX_TURNS = 30
@@ -180,6 +224,7 @@ def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
     return SandboxAgent(
         name="Summary agent",
         model=model,
+        base_instructions=BASE_INSTRUCTIONS,
         instructions=(
             build_prompts.build_summary_system_prompt()
         ),
@@ -188,9 +233,7 @@ def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
         capabilities=[
             Filesystem(),
             _RelativePathShell(),
-            Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
-            ),
+            _skills(HOST_SKILLS_DIR, "skill-context", "robot-log-triage"),
         ],
     )
 
@@ -201,6 +244,7 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
     return SandboxAgent(
         name="Jira agent",
         model=model,
+        base_instructions=BASE_INSTRUCTIONS,
         instructions=(
             build_prompts.build_jira_system_prompt()
         ),
@@ -209,9 +253,7 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
         capabilities=[
             _JiraFilesystem(),
             _RelativePathShell(),
-            Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
-            ),
+            _skills(HOST_SKILLS_DIR, "robot-log-triage"),
         ],
     )
 
@@ -222,6 +264,7 @@ def build_general_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
     return SandboxAgent(
         name="General agent",
         model=model,
+        base_instructions=BASE_INSTRUCTIONS,
         instructions=(
             build_prompts.build_general_system_prompt()
         ),
@@ -230,9 +273,7 @@ def build_general_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
         capabilities=[
             Filesystem(),
             _RelativePathShell(),
-            Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
-            ),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
         ],
     )
 
@@ -244,6 +285,7 @@ def build_dashboard_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path
     return SandboxAgent(
         name="Dashboard agent",
         model=model,
+        base_instructions=BASE_INSTRUCTIONS,
         instructions=(
             build_prompts.build_dashboard_system_prompt()
         ),
@@ -252,9 +294,7 @@ def build_dashboard_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path
         capabilities=[
             Filesystem(),
             _RelativePathShell(),
-            Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
-            ),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
         ],
     )
 
@@ -265,15 +305,14 @@ def build_screen_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -
     return SandboxAgent(
         name="Screen agent",
         model=model,
+        base_instructions=BASE_INSTRUCTIONS,
         instructions=build_prompts.build_screen_system_prompt(),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
         tools=[],
         capabilities=[
             Filesystem(),
             _RelativePathShell(),
-            Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
-            ),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
         ],
     )
 
@@ -285,15 +324,14 @@ def build_driver_agent(model: str, workspace: Path, HOST_SKILLS_DIR: Path) -> Sa
     return SandboxAgent(
         name="Driver agent",
         model=model,
+        base_instructions=BASE_INSTRUCTIONS,
         instructions=build_prompts.build_driver_system_prompt(),
         default_manifest=sandbox_manifest(workspace),
         tools=[],
+        # No skills: its prompt forbids the UI and recovery skills and needs none of the others.
         capabilities=[
             Filesystem(),
             _RelativePathShell(),
-            Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
-            ),
         ],
     )
 
@@ -305,6 +343,7 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
     return SandboxAgent(
         name="Error agent",
         model=model,
+        base_instructions=BASE_INSTRUCTIONS,
         instructions=(
             build_prompts.build_error_system_prompt()
         ),
@@ -327,9 +366,7 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
         capabilities=[
             Filesystem(),
             _RelativePathShell(),
-            Skills(
-                from_=LocalDir(src=HOST_SKILLS_DIR),
-            ),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
         ],
     )
 

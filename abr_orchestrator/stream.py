@@ -378,7 +378,7 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
     from agents.sandbox import SandboxRunConfig
 
     from abr_orchestrator import store
-    from abr_orchestrator.agent import orchestrator
+    from abr_orchestrator.agent import orchestrator, with_snapshot
     from abr_orchestrator.sandbox import client as sandbox_client
 
     state_dir = _state_dir()
@@ -419,7 +419,7 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
             state.invocation = _start_invocation(user)
             state.result = result = Runner.run_streamed(
                 agent,
-                run_input,
+                with_snapshot(run_input, user.id, user.role),
                 context=ctx,
                 session=session,
                 max_turns=max_turns,

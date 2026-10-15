@@ -1,14 +1,6 @@
 ---
 name: ticket-filing
-description: >
-  Decide whether and how to file a Jira Bug for an ABR failure through the
-  approval-gated file_ticket tool: duplicate checks before filing, what the
-  existing Jira agent actually files (the robot's latest protocol run, project
-  RQA, epic RQA-6052), ticket-worthiness, and how to report the result.
-  OPEN after orchestrator-router for "file a ticket", "was this ticketed",
-  "is there already a bug for this", or after failure-investigation when the
-  user wants a ticket. SKIP for read-only failure explanations.
-  ABR Orchestrator only. Do not open jira-mcp-skills; you have no MCP tools.
+description: Decide whether and how to file a Jira Bug for an ABR failure through the approval-gated file_ticket tool: duplicate checks before filing, what the existing Jira agent actually files (the robot's latest protocol run, project RQA, epic RQA-6052), ticket-worthiness, and how to report the result. OPEN for "file a ticket", "was this ticketed", "is there already a bug for this", or after failure-investigation when the user wants a ticket. SKIP for read-only failure explanations. ABR Orchestrator only. Do not open jira-mcp-skills; you have no MCP tools.
 ---
 
 # Ticket Filing

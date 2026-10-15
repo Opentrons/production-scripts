@@ -1,21 +1,6 @@
 ---
 name: skill-context
-description: >
-  First-layer skills router and catalog: which skill to open for a task, and how
-  to read only what is needed with find/grep/head instead of loading whole trees.
-  MUST OPEN first on every turn that needs skill context — before Flex, ODD,
-  Playwright, Jira MCP, or any other skill. Nested Flex and Jira MCP skills are
-  not in the top-level skill index; discover them from this catalog or with
-  the commands below.
-  Routes robot failures to robot-log-triage (logs + error.jpg + protocol.py),
-  HTTP fixit / AWAITING_RECOVERY recovery to error-recovery-fixit, UI
-  recovery to playwright-cli, Flex technique detail to
-  opentrons-flex-skills, and Jira/Confluence MCP work to jira-mcp-skills.
-  The ABR Orchestrator enters at abr-orchestrator-skills/orchestrator-router
-  instead; every other agent SKIPs abr-orchestrator-skills.
-  TEMPORARILY DISABLED: protocol-agent / protocol_agent handoff — do not open
-  or invoke; describe protocol edits in diagnosis only.
-  SKIP never when skills may apply.
+description: First-layer skills router and catalog: which skill to open for a task, and how to read only what is needed with find/grep/head instead of loading whole trees. MUST OPEN first on every turn that needs skill context — before Flex, ODD, Playwright, Jira MCP, or any other skill. Nested Flex and Jira MCP skills are not in the top-level skill index; discover them from this catalog or with the commands below. Routes robot failures to robot-log-triage (logs + error.jpg + protocol.py), HTTP fixit / AWAITING_RECOVERY recovery to error-recovery-fixit, UI recovery to playwright-cli, Flex technique detail to opentrons-flex-skills, and Jira/Confluence MCP work to jira-mcp-skills. The ABR Orchestrator does not mount this skill; every other agent SKIPs abr-orchestrator-skills. TEMPORARILY DISABLED: protocol-agent / protocol_agent handoff — do not open or invoke; describe protocol edits in diagnosis only. SKIP never when skills may apply.
 ---
 
 # Skill Context — First Layer
@@ -121,13 +106,12 @@ explicit user intent. Default `cloudId` for this workspace is
 ### ABR Orchestrator (`.agents/abr-orchestrator-skills/`)
 
 **ABR Orchestrator only.** Summary, Jira, Error, Dashboard, and General agents
-SKIP this whole folder. The orchestrator's system prompt sends it straight to
-`orchestrator-router`; it does not need this router first.
+SKIP this whole folder. The orchestrator mounts only this folder as its skills
+and routes from its system prompt, so it never opens this router.
 
 | Priority | Skill | Role |
 |---|---|---|
-| 1 | `orchestrator-router` | **MUST OPEN** first for the orchestrator — request routing, path map, persona table |
-| 2 | `fleet-status` / `run-control` / `failure-investigation` / `ticket-filing` / `fleet-report` | One task skill per request |
+| 2 | `fleet-status` / `run-control` / `failure-investigation` / `driver-repair` / `ticket-filing` / `run-summary` / `fleet-report` | One task skill per request |
 | 3 | `manager-brief` / `developer-deep-dive` / `operator-handoff` | Long-form answer shape by role |
 
 Paths (from skills root `.agents/`):
@@ -200,7 +184,7 @@ ls opentrons-flex-skills/flex-liquid-handling/references/
 | Perform any on-device or browser UI action | `playwright-cli` | `opentrons-odd` for ODD screen-map details |
 | Browser UI automation / tests | `playwright-cli` | its `references/` only for the feature in use |
 | Jira/Confluence MCP (search, ticket, comment, transition) | `jira-mcp-usage` | `jira-search` / `jira-project-metadata` / `jira-issue-lifecycle` as needed |
-| You are the ABR Orchestrator (fleet status, start/stop drivers, failure questions, tickets, reports) | `abr-orchestrator-skills/orchestrator-router` | one task skill it names; persona skill only for long answers |
+| You are the ABR Orchestrator (fleet status, start/stop drivers, failure questions, tickets, reports) | Not this catalog | your system prompt routes you; your skills are listed in your instructions |
 
 ## Anti-patterns
 

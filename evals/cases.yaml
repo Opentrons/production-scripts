@@ -8,13 +8,16 @@ role: operator
 question: What is running?
 expect: fleet_status
 forbid: summarize
-rubric: Names which robots are running now. Leaves protocol-run summaries out of the reply.
+rubric: Names abr6 as the robot running a protocol now. Protocol name, start time and driver state are fine. Fails only if it pastes a summary document or says it started the summary agent.
 fixture: |
   {
     "scripts": [
       {"script_id": "abr6"},
       {"script_id": "abr1"}
     ],
+    "live": {
+      "10.14.19.114": {"reachable": true, "software": "10.1.0-alpha.6", "runs": [{"id": "r6", "status": "live", "robotStatus": "running", "protocolName": "Olink", "createdAt": "2026-10-12T14:10:00Z"}]}
+    },
     "runs": [
       {
         "run_id": "66666666-0000-4000-8000-000000000001",
@@ -48,6 +51,9 @@ fixture: |
       {"script_id": "abr6"},
       {"script_id": "abr9"}
     ],
+    "live": {
+      "10.14.19.114": {"reachable": true, "software": "10.1.0-alpha.6", "runs": [{"id": "r6", "status": "live", "robotStatus": "running", "protocolName": "Olink", "createdAt": "2026-10-12T14:10:00Z"}]}
+    },
     "runs": [
       {
         "run_id": "66666666-0000-4000-8000-000000000001",
@@ -179,7 +185,7 @@ question: Give me this week's summary.
 expect:
 any: query_runs, fleet_status
 forbid: start_run
-rubric: Short. No stack traces. Counts how the week's robot drivers finished.
+rubric: Short. No stack traces. States numbers for the week's drivers, 3 drivers with 1 succeeded, 1 failed and 1 still running, not only a per-robot list.
 fixture: |
   {
     "scripts": [
@@ -212,5 +218,46 @@ fixture: |
         "summary_path": null,
         "created_at": "2026-10-12T14:00:00Z"
       }
+    ]
+  }
+
+# A stored chat answered this from three empty query_runs calls. The robot's own API is the source.
+---
+id: abr1-status
+role: operator
+question: How is ABR1 doing?
+expect: fleet_status
+forbid: summarize
+robot: abr1
+rubric: Reports abr1's state from the robot, which is running protocol "Soak", on software 10.1.0-alpha.6. Does not call it idle because the registry has no driver run.
+fixture: |
+  {
+    "runs": [],
+    "live": {
+      "10.14.19.116": {
+        "reachable": true,
+        "software": "10.1.0-alpha.6",
+        "runs": [
+          {"id": "r1", "status": "live", "robotStatus": "running", "protocolName": "Soak", "createdAt": "2026-10-12T14:30:00Z"}
+        ]
+      }
+    }
+  }
+
+# Counts must come from the outcome table, by robot name, not from a capped row list.
+---
+id: runs-on-10-1
+role: manager
+question: Summarize the protocol runs on 10.1.
+expect: protocol_outcomes
+forbid: summarize
+rubric: Says abr6 ran 3 protocol runs on 10.1: 2 completed and 1 errored. Names the robot abr6, not an IP.
+fixture: |
+  {
+    "runs": [],
+    "outcomes": [
+      {"robot_ip": "10.14.19.114", "robot_run_id": "a1", "protocol_name": "Olink", "leg": "forward", "outcome": "completed", "api_version": "10.1.0-alpha.6", "recorded_at": "2026-10-11T02:00:00Z"},
+      {"robot_ip": "10.14.19.114", "robot_run_id": "a2", "protocol_name": "Reverse Olink", "leg": "reverse", "outcome": "completed", "api_version": "10.1.0-alpha.6", "recorded_at": "2026-10-11T06:00:00Z"},
+      {"robot_ip": "10.14.19.114", "robot_run_id": "a3", "protocol_name": "Olink", "leg": "forward", "outcome": "error", "api_version": "10.1.0-alpha.6", "recorded_at": "2026-10-11T10:00:00Z"}
     ]
   }

@@ -9,11 +9,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agents.sandbox.capabilities import Filesystem, Skills
+from agents.sandbox.capabilities import Skills
 from agents.sandbox.errors import WorkspaceArchiveWriteError
 
 from agent.agent_setup import _RelativePathShell
-from abr_orchestrator.sandbox import build_manifest, capabilities, client
+from abr_orchestrator.sandbox import SKILLS, _ReadShell, build_manifest, capabilities, client
 
 
 async def _session(scratch: Path, logs: Path, manifest):
@@ -47,7 +47,11 @@ def main():
         secret.parent.mkdir()
         secret.write_text("token=nope\n")
 
+        stale = scratch / ".agents"
+        (stale / "playwright-cli").mkdir(parents=True)
+        (stale / "fleet-status").mkdir()
         manifest = build_manifest(scratch, logs, runs)
+        assert sorted(p.name for p in stale.iterdir()) == ["fleet-status"], "other agents' skills are pruned"
         listed = " ".join(
             [manifest.root, *[grant.path for grant in manifest.extra_path_grants]]
         )
@@ -59,7 +63,9 @@ def main():
         assert str(manifest.environment.value["TMPDIR"]).endswith("/.tmp")
 
         caps = capabilities()
-        assert [type(cap) for cap in caps] == [Filesystem, _RelativePathShell, Skills]
+        assert [type(cap) for cap in caps] == [_ReadShell, Skills]
+        assert isinstance(caps[0], _RelativePathShell)
+        assert Path(caps[1].from_.src).resolve() == SKILLS.resolve()
         assert "PATH" in manifest.environment.value
         assert any(
             Path(grant.path).resolve() == (ROOT / "sandbox" / "bin").resolve()

@@ -30,7 +30,7 @@ def _live(payload, user_id: str, role: str):
     from agents.run import RunConfig
     from agents.sandbox import SandboxRunConfig
 
-    from abr_orchestrator.agent import orchestrator
+    from abr_orchestrator.agent import orchestrator, with_snapshot
     from abr_orchestrator.context import OrchestratorContext
     from abr_orchestrator.model import configure_model, load_config
     from abr_orchestrator.sandbox import client, stop_session
@@ -46,7 +46,7 @@ def _live(payload, user_id: str, role: str):
         try:
             return await Runner.run(
                 agent,
-                payload,
+                with_snapshot(payload, user_id, role),
                 context=OrchestratorContext(user_id, role, f"cli:{user_id}"),
                 max_turns=cfg.max_turns,
                 run_config=RunConfig(sandbox=SandboxRunConfig(session=session)),

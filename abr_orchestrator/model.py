@@ -25,7 +25,7 @@ class Config:
     provider: str
     base_url: str
     model_id: str
-    reasoning_effort: str = "medium"
+    reasoning_effort: str = "high"
     api: str = "responses"
     export_to_openai: bool = False
     local_dir: str = "/var/lib/abr/traces"

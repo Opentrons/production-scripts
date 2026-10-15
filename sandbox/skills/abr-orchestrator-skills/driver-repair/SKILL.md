@@ -1,15 +1,6 @@
 ---
 name: driver-repair
-description: >
-  Explain and fix errors in the Playwright robot drivers (protocol_runs/,
-  utils/) for the ABR Orchestrator, then resume the driver from the phase it
-  stopped in: read the driver checkpoint, deploy the driver agent for a code
-  fix, apply it after approval, send the screen agent for a stuck screen, and
-  restart with start=resume. OPEN after orchestrator-router when the user
-  pastes a driver traceback or error (LookupError about Date Added, StepError,
-  Playwright TimeoutError) or asks to fix or resume a driver.
-  SKIP for protocol errors on the robot (failure-investigation) and plain
-  start/stop (run-control). ABR Orchestrator only.
+description: Explain and fix errors in the Playwright robot drivers (protocol_runs/, utils/) for the ABR Orchestrator, then resume the driver from the phase it stopped in: read the driver checkpoint, deploy the driver agent for a code fix, apply it after approval, send the screen agent for a stuck screen, and restart with start=resume. OPEN when the user pastes a driver traceback or error (LookupError about Date Added, StepError, Playwright TimeoutError) or asks to fix or resume a driver. SKIP for protocol errors on the robot (failure-investigation) and plain start/stop (run-control). ABR Orchestrator only.
 ---
 
 # Driver Repair

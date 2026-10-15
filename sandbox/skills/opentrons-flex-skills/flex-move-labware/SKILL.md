@@ -1,10 +1,6 @@
 ---
 name: flex-move-labware
-description: >
-  Gripper labware moves: protocol.move_labware(use_gripper=...), drop_offset seating on
-  modules, latch/lid preconditions, waste-chute disposal, OFF_DECK swaps, move_lid.
-  OPEN when the protocol relocates plates/racks onto modules, the chute, or OFF_DECK.
-  SKIP for pipetting-only protocols with no labware moves.
+description: Gripper labware moves: protocol.move_labware(use_gripper=...), drop_offset seating on modules, latch/lid preconditions, waste-chute disposal, OFF_DECK swaps, move_lid. OPEN when the protocol relocates plates/racks onto modules, the chute, or OFF_DECK. SKIP for pipetting-only protocols with no labware moves.
 ---
 
 # Flex Move Labware & Gripper

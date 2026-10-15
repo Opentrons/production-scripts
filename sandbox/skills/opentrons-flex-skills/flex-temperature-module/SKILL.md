@@ -1,11 +1,6 @@
 ---
 name: flex-temperature-module
-description: >
-  Temperature Module Gen2 for chilling/heating reagents (typically 4 C enzymes and
-  master mixes). Critical adapter rule when aspirating: use opentrons_96_pcr_adapter,
-  not opentrons_96_well_aluminum_block (wrong Z floats tips above liquid).
-  OPEN when the protocol uses a temperature module or keeps reagents at 4 C on-deck.
-  SKIP when no temperature module is in the protocol.
+description: Temperature Module Gen2 for chilling/heating reagents (typically 4 C enzymes and master mixes). Critical adapter rule when aspirating: use opentrons_96_pcr_adapter, not opentrons_96_well_aluminum_block (wrong Z floats tips above liquid). OPEN when the protocol uses a temperature module or keeps reagents at 4 C on-deck. SKIP when no temperature module is in the protocol.
 ---
 
 # Flex Temperature Module

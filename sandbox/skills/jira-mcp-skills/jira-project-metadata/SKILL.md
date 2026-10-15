@@ -1,11 +1,6 @@
 ---
 name: jira-project-metadata
-description: >
-  Resolve Jira project keys, issue types, required create-fields, assignees,
-  and link types via the Atlassian MCP. OPEN after jira-mcp-usage when the
-  project is unknown, create would fail on required fields, or a name must
-  become an accountId. SKIP when project key, type name, and assignee id are
-  already known.
+description: Resolve Jira project keys, issue types, required create-fields, assignees, and link types via the Atlassian MCP. OPEN after jira-mcp-usage when the project is unknown, create would fail on required fields, or a name must become an accountId. SKIP when project key, type name, and assignee id are already known.
 ---
 
 # Jira Project Metadata

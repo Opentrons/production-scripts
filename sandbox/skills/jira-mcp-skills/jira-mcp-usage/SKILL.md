@@ -1,11 +1,6 @@
 ---
 name: jira-mcp-usage
-description: >
-  Atlassian Rovo MCP connection, authentication, cloudId, tool invocation, and
-  the live Jira tool map. MUST OPEN first for every Jira or Confluence MCP call
-  — search, create ticket, comment, transition, lookup project, or "use the
-  Jira MCP". SKIP never when talking to Atlassian. Do not invent tool names.
-  Sibling skills: jira-search, jira-project-metadata, jira-issue-lifecycle.
+description: Atlassian Rovo MCP connection, authentication, cloudId, tool invocation, and the live Jira tool map. MUST OPEN first for every Jira or Confluence MCP call — search, create ticket, comment, transition, lookup project, or "use the Jira MCP". SKIP never when talking to Atlassian. Do not invent tool names. Sibling skills: jira-search, jira-project-metadata, jira-issue-lifecycle.
 ---
 
 # Jira MCP Usage

@@ -53,6 +53,28 @@ def test_tmp_owned_by_someone_else():
             tmp.chmod(0o755)
 
 
+def _skill_names(agent) -> set[str] | None:
+    skills = [cap for cap in agent.capabilities if type(cap).__name__ == "Skills"]
+    return set(skills[0].from_.children) if skills else None
+
+
+def test_skills_and_base_prompt_per_agent():
+    src = ROOT / "sandbox" / "skills"
+    with tempfile.TemporaryDirectory() as raw:
+        root = Path(raw)
+        (root / ".agents" / "protocol-agent").mkdir(parents=True)
+        (root / ".agents" / "playwright-cli").mkdir()
+        shared = {name: getattr(agent_setup, f"build_{name}_agent")("m", root, src) for name in ("error", "general", "dashboard", "screen")}
+        assert sorted(p.name for p in (root / ".agents").iterdir()) == ["playwright-cli"], "shared root keeps only the shared set"
+        assert all(_skill_names(agent) == set(agent_setup._SHARED_SKILLS) for agent in shared.values())
+        assert _skill_names(agent_setup.build_summary_agent("m", root, src)) == {"skill-context", "robot-log-triage"}
+        assert _skill_names(agent_setup.build_jira_agent("m", root, src)) == {"robot-log-triage"}
+        driver = agent_setup.build_driver_agent("m", root, src)
+        assert _skill_names(driver) is None
+        assert driver.base_instructions == agent_setup.BASE_INSTRUCTIONS
+        assert all(agent.base_instructions == agent_setup.BASE_INSTRUCTIONS for agent in shared.values())
+
+
 def main():
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

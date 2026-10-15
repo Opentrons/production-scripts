@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections import Counter
 from pathlib import Path
 
 from agents import RunContextWrapper, function_tool
@@ -18,6 +19,8 @@ logger = logging.getLogger("abr_orchestrator.tools")
 
 _ROLES = ("manager", "developer", "operator", "admin")
 _MORE = "\n\u2026 more available"
+# Script config the runner joins onto a run; it never answers a question about the run.
+_RUNNER_ONLY = ("command", "workdir", "params_schema", "timeout_s", "tags", "pid")
 
 
 def _actor(ctx: RunContextWrapper[OrchestratorContext]) -> OrchestratorContext:
@@ -49,18 +52,28 @@ def _audit(context: OrchestratorContext, action: str, target: str, result: str |
         return
 
 
-def _clip(value):
+def _clip(value, rows: int = 20):
     if isinstance(value, str):
         return value[:1500] + _MORE if len(value) > 1500 else value
     if isinstance(value, list):
-        return [_clip(item) for item in value[:20]]
+        out = [_clip(item, rows) for item in value[:rows]]
+        if len(value) > rows:
+            out.append(f"\u2026 {len(value) - rows} more not shown; narrow the filters")
+        return out
     if isinstance(value, dict):
-        return {key: _clip(item) for key, item in value.items()}
+        return {key: _clip(item, rows) for key, item in value.items()}
     return value
 
 
-def _json(value) -> str:
-    return json.dumps(_clip(value), separators=(",", ":"))
+def _json(value, rows: int = 20) -> str:
+    return json.dumps(_clip(value, rows), separators=(",", ":"))
+
+
+def _robot_name(ip: str | None) -> str:
+    for name, known in [*CATALOG, *ROBOTS.items()]:
+        if known == ip:
+            return name
+    return f"unknown robot at {ip}"
 
 
 def _robot_ip(robot: str) -> str:
@@ -78,8 +91,19 @@ def _who(ctx: RunContextWrapper[OrchestratorContext]) -> str:
 
 
 def list_scripts() -> str:
-    """List registered scripts."""
-    return _json(abr_runner.list_scripts(_state()))
+    """Registered driver scripts. Each script_id is the driver for one robot (abr6 drives abr6).
+    params lists the keys start_run accepts in params_json, with allowed values and defaults."""
+    out = []
+    for row in abr_runner.list_scripts(_state()):
+        tags = json.loads(row["tags"] or "[]")
+        props = json.loads(row["params_schema"] or "{}").get("properties", {})
+        out.append({
+            "script_id": row["script_id"],
+            "ip": next((tag[3:] for tag in tags if tag.startswith("ip:")), None),
+            "enabled": bool(row["enabled"]),
+            "params": {key: {k: spec[k] for k in ("enum", "default") if k in spec} for key, spec in props.items()},
+        })
+    return _json(out)
 
 
 async def start_run(
@@ -88,7 +112,9 @@ async def start_run(
     reason: str,
     params_json: str = "{}",
 ) -> str:
-    """Enqueue a script. Does not execute it."""
+    """Queue a robot driver (script_id, e.g. "abr6") for the runner to start. reason goes to the
+    audit log. params_json is a JSON object; '{"start": "resume"}' continues from the driver's
+    checkpoint. Returns the registry run_id. It does not talk to the robot itself."""
     actor = _actor(ctx)
     _allow(actor.role, "developer", "operator", "admin")
     run_id = abr_runner.enqueue(
@@ -103,7 +129,8 @@ async def start_run(
 
 
 async def cancel_run(ctx: RunContextWrapper[OrchestratorContext], run_id: str, reason: str) -> str:
-    """Cancel a queued or running run."""
+    """Cancel a queued or running registry driver run. It stops the local driver process only;
+    a protocol already running on the robot keeps running."""
     actor = _actor(ctx)
     _allow(actor.role, "operator", "admin")
     abr_runner.request_cancel(_state(), run_id, requested_by=f"{_who(ctx)}: {reason}")
@@ -112,53 +139,66 @@ async def cancel_run(ctx: RunContextWrapper[OrchestratorContext], run_id: str, r
 
 
 def get_run(run_id: str) -> str:
-    """Fetch one run."""
-    return _json(abr_runner.get_run(_state(), run_id))
+    """One registry driver run by run_id: script_id, status, started_at, finished_at, run_dir,
+    error_excerpt (the last 2 KB of the driver's stderr), error_signature, summary_path. This is the
+    driver process, not a protocol run; for one protocol run on a robot use get_robot_run."""
+    run = abr_runner.get_run(_state(), run_id)
+    for key in _RUNNER_ONLY:
+        run.pop(key, None)
+    return _json(run)
 
 
-def query_runs(script_id: str = "", status: str = "", since: str = "") -> str:
-    """Query runs."""
-    return _json(abr_runner.query_runs(_state(), script_id, status, since))
+def query_runs(script_id: str = "", status: str = "", since: str = "", cursor: str = "", limit: int = 20) -> str:
+    """Registry driver runs, newest first. Each row is one supervised driver process
+    (python main.py <robot>) that loops protocols for days, not one protocol run. script_id is the
+    driver id (abr6). status is one of queued, running, succeeded, failed, timed_out, crashed,
+    cancelled; it says how the driver process ended. since is an ISO UTC timestamp on created_at.
+    Returns at most limit rows (up to 50); when next_cursor is set there are more, so pass it back as
+    cursor. total and counts (by status and by script_id) cover every matching run, not just this
+    page: quote them for any number. The registry does not see protocols on robots it did not
+    start: use fleet_status for what a robot is doing now."""
+    state = _state()
+    page = abr_runner.query_runs(state, script_id, status, since, limit=max(1, min(limit, 50)), cursor=cursor or None)
+    every, more = [], None
+    while True:
+        chunk = abr_runner.query_runs(state, script_id, status, since, limit=500, cursor=more)
+        every += chunk["runs"]
+        if not (more := chunk["cursor"]):
+            break
+    counts = {key: dict(Counter(row[key] for row in every)) for key in ("status", "script_id")}
+    return _json({"total": len(every), "counts": counts, "runs": page["runs"], "next_cursor": page["cursor"]}, rows=50)
 
 
 def protocol_outcomes(robot: str = "", software: str = "", since: str = "") -> str:
-    """Finished protocols recorded by the drivers, newest first, each with outcome and the robot's
-    software (api_version). Filter by robot, software (loose: "10.1 alpha 6" matches
-    10.1.0-alpha.6), or ISO since. versions lists every software version recorded per robot with
-    counts; an empty list means no outcomes are recorded yet, not that no robot runs that version.
-    For the software a robot runs right now, use fleet_status."""
+    """Finished protocol runs recorded by the drivers. counts covers every matching run, grouped by
+    robot, software (api_version), protocol, leg and outcome: quote counts and total for any
+    number, never the length of outcomes, which holds only the newest 20 rows. Filter by robot
+    (abr6), software (loose: "10.1" matches every 10.1 build, "10.1 alpha 6" matches
+    10.1.0-alpha.6), or ISO UTC since. versions lists every software version recorded per robot; an
+    empty list means no outcomes are recorded yet, not that no robot runs that version. For the
+    software a robot runs right now, use fleet_status."""
     ip = _robot_ip(robot) if robot.strip() else None
-    return _json({
-        "outcomes": abr_runner.query_outcomes(_state(), ip, software or None, since or None),
-        "versions": abr_runner.outcome_versions(_state(), ip),
-    })
-
-
-def compare_runs(run_ids: str) -> str:
-    """Compare metrics for comma-separated run ids."""
-    ids = [part.strip() for part in run_ids.split(",") if part.strip()]
-    return _json(abr_runner.get_metrics(_state(), ids[:20]))
-
-
-def metric_trend(script_id: str, metric: str, since: str) -> str:
-    """Daily average of one metric."""
-    return _json(abr_runner.metric_trend(_state(), script_id, metric, since))
+    rows = abr_runner.query_outcomes(_state(), ip, software or None, since or None, limit=1_000_000)
+    for row in rows:
+        row["robot"] = _robot_name(row["robot_ip"])
+    groups = Counter((row["robot"], row["api_version"], row["protocol_name"], row["leg"], row["outcome"]) for row in rows)
+    fields = ("robot", "software", "protocol", "leg", "outcome")
+    counts = [{**dict(zip(fields, key)), "runs": n} for key, n in groups.items()]
+    versions = abr_runner.outcome_versions(_state(), ip)
+    for row in versions:
+        row["robot"] = _robot_name(row["robot_ip"])
+    return _json({"total": len(rows), "counts": counts, "outcomes": rows[:20], "versions": versions}, rows=500)
 
 
 def find_similar_failures(run_id: str = "", error_signature: str = "") -> str:
-    """Find runs with the same error signature."""
+    """Registry driver runs whose stderr normalized to the same error_signature, given a run_id or
+    a signature. A match means the driver failed the same way; it does not prove the same
+    protocol-engine error on the robot."""
     sig = error_signature
     if not sig and run_id:
         sig = abr_runner.get_run(_state(), run_id).get("error_signature") or ""
     rows = abr_runner.find_by_error_signature(_state(), sig) if sig else []
     return _json(rows)
-
-
-def read_summary(run_id: str) -> str:
-    """Read summary_path when that file exists."""
-    path = abr_runner.get_run(_state(), run_id).get("summary_path")
-    text = Path(path).read_text() if path and Path(path).is_file() else None
-    return _json({"summary": text})
 
 
 def _failure(exc: Exception) -> str:
@@ -210,10 +250,10 @@ def _attach(actor: OrchestratorContext, title: str, markdown: str) -> dict | Non
         return None
 
 
-async def attach_summary(ctx: RunContextWrapper[OrchestratorContext], run_id: str = "", file_name: str = "") -> str:
-    """Attach an existing summary file to the chat as a document the user can open and download.
-    Pass a registry run_id (its summary file) or the summary file's name. Call it whenever your
-    answer relies on a summary file, instead of quoting its path."""
+async def read_summary(ctx: RunContextWrapper[OrchestratorContext], run_id: str = "", file_name: str = "") -> str:
+    """Read a summary file and attach it to the chat as a document the user can open and download.
+    Pass a registry run_id (its summary file) or a summary file's name from the summaries
+    directory. Returns the text (long files are cut at 8000 characters) and the artifact."""
     from abr_orchestrator import fleet
 
     try:
@@ -223,15 +263,17 @@ async def attach_summary(ctx: RunContextWrapper[OrchestratorContext], run_id: st
                 raise ValueError("that run has no summary file")
             path = Path(found)
             text = path.read_text(errors="replace")
-        else:
+        elif file_name:
             path = Path(file_name)
             text = fleet.read_summary_file(path.name)
+        else:
+            raise ValueError("pass run_id or file_name")
     except Exception as exc:
         return json.dumps({"error": _failure(exc)})
+    out = {"summary": text[:8000] + _MORE if len(text) > 8000 else text}
     artifact = _attach(_actor(ctx), path.stem, text)
-    if artifact is None:
-        return json.dumps({"error": "could not attach the summary"})
-    return json.dumps({"artifact": artifact})
+    out["artifact" if artifact else "artifact_error"] = artifact or "the summary could not be attached to the chat"
+    return json.dumps(out)
 
 
 async def create_artifact(ctx: RunContextWrapper[OrchestratorContext], title: str, markdown: str) -> str:
@@ -379,7 +421,7 @@ async def _screen(actor: OrchestratorContext, robot: str, ip: str, goal: str) ->
 
 
 def list_schedules() -> str:
-    """List schedules."""
+    """Recurring driver schedules: script_id, interval_s, and whether each is enabled."""
     return _json(abr_runner.list_schedules(_state()))
 
 
@@ -448,12 +490,9 @@ _ALL = [
     function_tool(get_run),
     function_tool(query_runs),
     function_tool(protocol_outcomes),
-    function_tool(compare_runs),
-    function_tool(metric_trend),
     function_tool(find_similar_failures),
     function_tool(read_summary),
     function_tool(summarize),
-    function_tool(attach_summary),
     function_tool(create_artifact),
     function_tool(file_ticket, needs_approval=True),
     function_tool(list_schedules),

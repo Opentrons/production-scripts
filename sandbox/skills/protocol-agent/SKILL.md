@@ -1,18 +1,6 @@
 ---
 name: protocol-agent
-description: >
-  TEMPORARILY DISABLED — SKIP always until re-enabled. Do not open this skill
-  or invoke the protocol_agent tool.
-  Was: Handoff to the protocol_agent tool to build or modify a Flex protocol when
-  root-cause diagnosis shows an automated protocol fix can recover the run —
-  including deck/layout mismatches vs error.jpg, wrong slots, tip strategy,
-  liquid handling, module sequence, gripper rearrange moves, etc. Prefer
-  protocol repair over asking a human to reseat the deck. SKIP only when the
-  fix is UI recovery only, diagnosis is incomplete, or no Protocol API change
-  could help (e.g. truly missing/broken consumables with no alternate on deck).
-  Error agent must not rewrite protocol.py itself — call protocol_agent.
-  Protocol agent (when invoked): open opentrons-flex-skills via skill-context
-  and write/patch the protocol; do not drive the ODD.
+description: TEMPORARILY DISABLED — SKIP always until re-enabled. Do not open this skill or invoke the protocol_agent tool. Was: Handoff to the protocol_agent tool to build or modify a Flex protocol when root-cause diagnosis shows an automated protocol fix can recover the run — including deck/layout mismatches vs error.jpg, wrong slots, tip strategy, liquid handling, module sequence, gripper rearrange moves, etc. Prefer protocol repair over asking a human to reseat the deck. SKIP only when the fix is UI recovery only, diagnosis is incomplete, or no Protocol API change could help (e.g. truly missing/broken consumables with no alternate on deck). Error agent must not rewrite protocol.py itself — call protocol_agent. Protocol agent (when invoked): open opentrons-flex-skills via skill-context and write/patch the protocol; do not drive the ODD.
 ---
 
 # Protocol Agent — TEMPORARILY DISABLED

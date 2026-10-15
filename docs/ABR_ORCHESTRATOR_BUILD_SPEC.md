@@ -421,7 +421,7 @@ model:
   provider: bedrock
   base_url: https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1   # region from AWS_REGION
   model_id: us.openai.gpt-6-luna          # swap to 6.1 Luna / Sol here only
-  reasoning_effort: medium                # none|low|medium|high|xhigh|max
+  reasoning_effort: high                  # none|low|medium|high|xhigh|max
   api: responses
 tracing:
   export_to_openai: false

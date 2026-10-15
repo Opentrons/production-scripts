@@ -1,16 +1,6 @@
 ---
 name: flex-liquid-handling
-description: >
-  Accuracy-sensitive pipetting for library prep and extraction: NGS indexing PCR setup,
-  reaction/master mix, primer/adaptor addition, beads, EtOH, supernatant, and any ≤50 µL
-  reagent-into-sample work. Covers p50-vs-p1000 selection, flow rates, blow-out/air-gap,
-  push_out, conditioning vs master-mix transfer, mix reps, Z-offsets.
-  MUST OPEN before module skills for NGS / library prep / indexing PCR / reaction-mix /
-  primer addition / ≤50 µL with a p50 — then MUST
-  read_skill_resource("flex-liquid-handling", "references/handling-patterns.md")
-  before writing (master-mix push_out/air_gap and bead code live there).
-  SKIP only plain bulk aqueous transfer/distribute with factory defaults
-  (prefer liquid classes via RAG then).
+description: Accuracy-sensitive pipetting for library prep and extraction: NGS indexing PCR setup, reaction/master mix, primer/adaptor addition, beads, EtOH, supernatant, and any ≤50 µL reagent-into-sample work. Covers p50-vs-p1000 selection, flow rates, blow-out/air-gap, push_out, conditioning vs master-mix transfer, mix reps, Z-offsets. MUST OPEN before module skills for NGS / library prep / indexing PCR / reaction-mix / primer addition / ≤50 µL with a p50 — then MUST read_skill_resource("flex-liquid-handling", "references/handling-patterns.md") before writing (master-mix push_out/air_gap and bead code live there). SKIP only plain bulk aqueous transfer/distribute with factory defaults (prefer liquid classes via RAG then).
 ---
 
 # Flex Liquid Handling Best Practices

@@ -1,13 +1,6 @@
 ---
 name: operator-handoff
-description: >
-  Answer shape for users with role operator: per-robot state right now, which
-  robots need hands-on attention at the bench, what the touchscreen likely
-  shows, and the exact next action (restart driver, clear screen, reload
-  consumables), without root-cause speculation. OPEN after a task skill when
-  role is operator and the answer covers more than one robot, is a shift
-  handoff, or lists actions. SKIP for one-line status answers.
-  ABR Orchestrator only.
+description: Answer shape for users with role operator: per-robot state right now, which robots need hands-on attention at the bench, what the touchscreen likely shows, and the exact next action (restart driver, clear screen, reload consumables), without root-cause speculation. OPEN after a task skill when role is operator and the answer covers more than one robot, is a shift handoff, or lists actions. SKIP for one-line status answers. ABR Orchestrator only.
 ---
 
 # Operator Handoff

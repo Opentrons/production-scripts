@@ -51,7 +51,7 @@ def main():
     config.write_text(
         "model:\n  provider: gateway\n"
         f"  base_url: {os.environ['OPENAI_BASE_URL']}\n"
-        "  model_id: openai.gpt-5.6-luna\n  reasoning_effort: medium\n  max_turns: 40\n"
+        "  model_id: openai.gpt-5.6-luna\n  reasoning_effort: high\n  max_turns: 40\n"
     )
     os.environ.update(ABR_REPO=str(repo), ABR_STATE_DIR=str(tmp / "state"), ABR_ORCHESTRATOR_CONFIG=str(config))
 

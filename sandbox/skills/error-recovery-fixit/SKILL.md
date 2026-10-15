@@ -1,12 +1,6 @@
 ---
 name: error-recovery-fixit
-description: >-
-  Issue Opentrons protocol-engine fixit commands during error recovery via the
-  HTTP API (or a Jupyter/Python REPL). Use when the user asks about error
-  recovery, AWAITING_RECOVERY, fixit commands, recovering a stuck run, gripper
-  recovery, stacker recovery, or driving the robot while a protocol is paused
-  on an error — not for normal protocol authoring or Jupyter exclusive-hardware
-  execute mode.
+description: Issue Opentrons protocol-engine fixit commands during error recovery via the HTTP API (or a Jupyter/Python REPL). Use when the user asks about error recovery, AWAITING_RECOVERY, fixit commands, recovering a stuck run, gripper recovery, stacker recovery, or driving the robot while a protocol is paused on an error — not for normal protocol authoring or Jupyter exclusive-hardware execute mode.
 ---
 
 # Error Recovery Fixit Commands

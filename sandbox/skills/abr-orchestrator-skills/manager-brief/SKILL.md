@@ -1,11 +1,6 @@
 ---
 name: manager-brief
-description: >
-  Answer shape for users with role manager: outcome-first, short, counts and
-  Jira keys instead of logs, explicit risks and asks. OPEN after a task skill
-  when role is manager and the answer is a report, covers several robots, or
-  the user asks for a summary to forward. SKIP for one-line status answers
-  (the router's persona table is enough). ABR Orchestrator only.
+description: Answer shape for users with role manager: outcome-first, short, counts and Jira keys instead of logs, explicit risks and asks. OPEN after a task skill when role is manager and the answer is a report, covers several robots, or the user asks for a summary to forward. SKIP for one-line status answers (the persona table in your instructions is enough). ABR Orchestrator only.
 ---
 
 # Manager Brief

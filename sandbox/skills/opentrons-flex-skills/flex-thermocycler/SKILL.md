@@ -1,12 +1,6 @@
 ---
 name: flex-thermocycler
-description: >
-  Thermocycler Module V2: open/close lid, block/lid temperatures, execute_profile,
-  multi-step lid-temp management (frag / ligation / USER / PCR), dry-run profile skip.
-  OPEN when writing the thermal program or lid/block control.
-  SKIP for PCR reagent-setup alone — open flex-liquid-handling and flex-tip-management
-  first for indexing-PCR / library-prep transfers; open this only for cycling/holds.
-  Confirm a thermocycler is available before targeting it.
+description: Thermocycler Module V2: open/close lid, block/lid temperatures, execute_profile, multi-step lid-temp management (frag / ligation / USER / PCR), dry-run profile skip. OPEN when writing the thermal program or lid/block control. SKIP for PCR reagent-setup alone — open flex-liquid-handling and flex-tip-management first for indexing-PCR / library-prep transfers; open this only for cycling/holds. Confirm a thermocycler is available before targeting it.
 ---
 
 # Flex Thermocycler

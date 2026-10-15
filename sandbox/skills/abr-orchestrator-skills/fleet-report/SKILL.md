@@ -1,14 +1,6 @@
 ---
 name: fleet-report
-description: >
-  Build daily, weekly, or custom-period ABR fleet reports for the ABR
-  Orchestrator: per-robot driver uptime, protocol runs completed, protocol
-  errors ticketed, driver stops, and recurring failures, from registry rows and
-  driver stdout markers, with honest coverage caveats. OPEN after
-  orchestrator-router for "weekly report", "how did the fleet do", "compare
-  robots", "trend", or "uptime". SKIP for a single robot's current status
-  (fleet-status) or one failure's cause (failure-investigation).
-  ABR Orchestrator only.
+description: Build daily, weekly, or custom-period ABR fleet reports for the ABR Orchestrator: per-robot driver uptime, protocol runs completed, protocol errors ticketed, driver stops, and recurring failures, from registry rows and driver stdout markers, with honest coverage caveats. OPEN for "weekly report", "how did the fleet do", "compare robots", "trend", or "uptime". SKIP for a single robot's current status (fleet-status), one failure's cause (failure-investigation), or a summary of runs on a software version or set of runs (run-summary). ABR Orchestrator only.
 ---
 
 # Fleet Report
@@ -26,10 +18,14 @@ State both windows in the answer.
 
 ## 2. Pull registry rows
 
-`query_runs(since=<window start>)`. Follow `cursor` until it is empty or you
-have every row in the window. Also include runs that started before the window
+`query_runs(since=<window start>, limit=50)`. Pass `next_cursor` back as
+`cursor` until it is null, so you have every row in the window. Also include runs that started before the window
 and are still `running` (`query_runs(status="running")`), because a soak
 driver can span the whole week.
+
+How many drivers ran and how they ended: quote `total` and `counts` from
+`query_runs`; they cover the whole window, not one page. The opening sentence
+of the report gives these numbers.
 
 Per `script_id`, compute:
 
@@ -43,10 +39,9 @@ Per `script_id`, compute:
 
 Registry runs do not count protocol runs. Start with
 `protocol_outcomes(since=<window start>)`: one row per finished protocol with
-`outcome` and the robot's software version (`api_version`). Count completed
-and errored protocols per robot and per `api_version` from it. Each call
-returns at most 20 rows, so narrow by `robot` or `software` until every group
-fits.
+`outcome` and the robot's software version (`api_version`). Take completed
+and errored counts per robot and per software from its `counts`, which cover
+every matching run. Never count the `outcomes` rows; they stop at 20.
 
 For the part of the window before this table existed, or a robot with no rows,
 fall back to the stdout markers below and say those counts have no software
@@ -67,10 +62,9 @@ done
 | Protocol errors ticketed | Unique `RQA-` keys | stdout lines carry no timestamp; attribute a key to the window only if the whole registry run is inside it, otherwise list it as "in a run overlapping the window" |
 | Forward vs reverse | Protocol name prefix `Reverse` in the summary filename | Names are sanitized; match on the leading word |
 
-Metrics (`compare_runs`, `metric_trend`) are usually empty today because the
-drivers do not write `run_log.json` into run dirs. Call `compare_runs` once on
-the window's run ids; if it returns empty maps, say "no per-run metrics are
-recorded" and move on. Never estimate duration or error rates from memory.
+Driver runs almost never record per-run metrics (duration, command counts),
+so a report has none. Say so if asked, and never estimate duration or error
+rates from memory.
 
 ## 4. Recurring failures
 

@@ -6,13 +6,13 @@ import re
 ROOT = Path(__file__).resolve().parents[1] / "sandbox" / "skills"
 GROUP = ROOT / "abr-orchestrator-skills"
 EXPECTED = {
-    "orchestrator-router",
     "fleet-status",
     "run-control",
     "failure-investigation",
     "driver-repair",
     "ticket-filing",
     "fleet-report",
+    "run-summary",
     "manager-brief",
     "developer-deep-dive",
     "operator-handoff",
@@ -50,10 +50,23 @@ def test_names_match_dirs_and_descriptions_are_scoped():
         assert "ABR Orchestrator" in desc
 
 
-def test_router_references_exist():
-    refs = GROUP / "orchestrator-router" / "references"
+def test_references_exist_and_skills_point_at_them():
     for name in ("fleet-catalog.md", "registry-semantics.md"):
-        assert (refs / name).is_file()
+        assert (GROUP / "references" / name).is_file()
+    for skill in GROUP.glob("*/SKILL.md"):
+        text = skill.read_text()
+        assert "orchestrator-router" not in text, f"{skill.parent.name} still names the removed router"
+        for ref in re.findall(r"\.agents/references/([\w.-]+)", text):
+            assert (GROUP / "references" / ref).is_file(), f"{skill.parent.name} names missing {ref}"
+
+
+def test_sdk_reads_every_description():
+    """The SDK parses one `key: value` per line; a folded `description: >` reaches the model as ">"."""
+    from agents.sandbox.capabilities.skills import _parse_frontmatter
+
+    for skill in ROOT.rglob("SKILL.md"):
+        desc = _parse_frontmatter(skill.read_text()).get("description", "")
+        assert len(desc) > 40, f"{skill} description is {desc!r} to the SDK"
 
 
 def test_skill_context_routes_other_agents_away():

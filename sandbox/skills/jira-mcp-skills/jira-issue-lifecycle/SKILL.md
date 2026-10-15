@@ -1,11 +1,6 @@
 ---
 name: jira-issue-lifecycle
-description: >
-  Get, create, edit, comment, transition, worklog, and link Jira issues through
-  the Atlassian MCP. OPEN after jira-mcp-usage when filing a ticket, updating
-  fields, changing status, adding a comment, logging time, or linking issues.
-  SKIP for search-only tasks. Confirm writes with the user before calling
-  create/edit/transition unless they already ordered that exact write.
+description: Get, create, edit, comment, transition, worklog, and link Jira issues through the Atlassian MCP. OPEN after jira-mcp-usage when filing a ticket, updating fields, changing status, adding a comment, logging time, or linking issues. SKIP for search-only tasks. Confirm writes with the user before calling create/edit/transition unless they already ordered that exact write.
 ---
 
 # Jira Issue Lifecycle

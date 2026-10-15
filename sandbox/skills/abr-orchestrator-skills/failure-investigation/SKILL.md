@@ -1,14 +1,6 @@
 ---
 name: failure-investigation
-description: >
-  Explain why an ABR driver or protocol run failed, and whether it is recurring,
-  for the ABR Orchestrator: separate driver-process failures (registry stderr)
-  from protocol failures on the robot (stdout markers, summaries, logs/latest),
-  check run identity before using shared logs, and use only the summarizer and
-  noise filters from robot-log-triage. OPEN after orchestrator-router for "why
-  did X fail", "what went wrong on abr6", "is this the same as before".
-  SKIP for status-only questions (fleet-status) and for recovery or protocol
-  fixes (not an orchestrator job). ABR Orchestrator only.
+description: Explain why an ABR driver or protocol run failed, and whether it is recurring, for the ABR Orchestrator: separate driver-process failures (registry stderr) from protocol failures on the robot (stdout markers, summaries, logs/latest), check run identity before using shared logs, and use only the summarizer and noise filters from robot-log-triage. OPEN for "why did X fail", "what went wrong on abr6", "is this the same as before". SKIP for status-only questions (fleet-status) and for recovery or protocol fixes (not an orchestrator job). ABR Orchestrator only.
 ---
 
 # Failure Investigation
@@ -70,7 +62,7 @@ protocol-engine error.
 ## Step 4. Protocol failures (robot side)
 
 1. **Timeline from stdout.** One grep (markers explained in
-   `orchestrator-router/references/registry-semantics.md`):
+   `.agents/references/registry-semantics.md`):
 
    ```bash
    grep -nE 'summary file: |browse/RQA-[0-9]+|Successfully collected|Traceback' "<run_dir>/stdout.log" | tail -30
@@ -79,13 +71,10 @@ protocol-engine error.
    A `browse/RQA-<n>` line means the loop already filed a Bug. Report the key.
 2. **Summary file**, when readable and the driver writes one after errors
    (`abr14` does; others summarize only successes). Read `Errors`, `Error
-   recovery`, and `Verdict`:
-
-   ```bash
-   grep -nE '^(#|##|###) |Verdict|Error recovery' "<workdir>/sandbox/summaries/<file>.md" | head -30
-   ```
+   recovery`, and `Verdict` with `read_summary(file_name=…)`, which also
+   attaches it to the chat.
 3. **Shared robot logs**, only if steps 1–2 do not answer the question.
-   `<workdir>/sandbox/logs/latest/` belongs to whichever robot was collected
+   `paths.logs_dir` belongs to whichever robot was collected
    last. **Check identity first:**
 
    ```bash
@@ -106,7 +95,7 @@ protocol-engine error.
    If it matches, run the summarizer (read-only, small output):
 
    ```bash
-   python3 .agents/robot-log-triage/scripts/summarize_logs.py "<logs>"
+   python3 "<triage_dir>/scripts/summarize_logs.py" "<logs>"
    ```
 
    Then failed commands only:
@@ -115,7 +104,7 @@ protocol-engine error.
    jq '[(.commands // [])[] | select(.status=="failed" or .error!=null) | {commandType, startedAt, errorType: .error.errorType, errorCode: .error.errorCode, detail: .error.detail}] | .[:5]' "<logs>/run_log.json"
    ```
 
-   Apply `.agents/robot-log-triage/references/noise-and-signals.md` before
+   Apply `<triage_dir>/references/noise-and-signals.md` (`paths.triage_dir`) before
    treating any text-log line as a finding: `stop_requested`, HTTP 403/404,
    motion-planner chatter, and feature-flag spam are noise.
 
@@ -124,12 +113,12 @@ You do not have `error.jpg` or the protocol source in your sandbox. Do not fill
 
 ## Step 5. Answer
 
-Include, in this order, shaped by the router's persona table:
+Include, in this order, shaped by the persona table in your instructions:
 
 1. **What failed**: layer (driver / protocol / both), robot, time window.
 2. **Evidence**: short run id, the exception or error kind/code, failing
-   command if known. No file paths; if you used a summary file, call
-   `attach_summary` so the user can open it.
+   command if known. No file paths; a summary file you read with
+   `read_summary` is already attached.
 3. **Recurring?** Signature matches (driver) and prior Jira keys in stdout.
 4. **Ticket status**: filed (key), not filed, or not ticket-worthy (a missing
    tip is user error).

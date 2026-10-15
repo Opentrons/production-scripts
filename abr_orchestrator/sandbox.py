@@ -4,25 +4,37 @@ import os
 from pathlib import Path
 
 from agents.sandbox import Manifest, SandboxPathGrant
-from agents.sandbox.capabilities import Filesystem, Skills
+from agents.sandbox.capabilities import Skills
 from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 
-from agent.agent_setup import _RelativePathShell, claim_skills_dir
+from agent.agent_setup import _RelativePathShell, claim_skills_dir, prune_skills
 from utils.ripgrep import ensure_ripgrep
 
 _REPO = Path(__file__).resolve().parents[1]
+# The SDK lists only the top-level folders of the skills source, so the orchestrator gets its own
+# group as the source. The other agents' skills would otherwise be listed with "MUST OPEN".
+SKILLS = _REPO / "sandbox" / "skills" / "abr-orchestrator-skills"
+TRIAGE = _REPO / "sandbox" / "skills" / "robot-log-triage"
 
 
 def _ro(path: Path) -> SandboxPathGrant:
     return SandboxPathGrant(path=path.resolve().as_posix(), read_only=True)
 
 
+class _ReadShell(_RelativePathShell):
+    """exec_command only. write_stdin feeds interactive sessions, and every read here finishes on its own."""
+
+    def tools(self):
+        return [tool for tool in super().tools() if getattr(tool, "name", None) != "write_stdin"]
+
+
 def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
     ensure_ripgrep()
     scratch.mkdir(parents=True, exist_ok=True)
     claim_skills_dir(scratch)
+    prune_skills(scratch, {entry.name for entry in SKILLS.iterdir()} if SKILLS.is_dir() else set())
     tmp = scratch / ".tmp"
     tmp.mkdir(exist_ok=True)
     grants = [
@@ -32,9 +44,8 @@ def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
         _ro(Path(__file__).resolve().parent / "context"),
         _ro(_REPO / "sandbox" / "bin"),
     ]
-    skills = _REPO / "sandbox" / "skills"
-    if skills.is_dir():
-        grants.append(_ro(skills))
+    if TRIAGE.is_dir():
+        grants.append(_ro(TRIAGE))
     tmp_path = tmp.resolve().as_posix()
     return Manifest(
         root=scratch.resolve().as_posix(),
@@ -51,10 +62,10 @@ def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
 
 
 def capabilities():
-    caps = [Filesystem(), _RelativePathShell()]
-    skills = _REPO / "sandbox" / "skills"
-    if skills.is_dir():
-        caps.append(Skills(from_=LocalDir(src=skills)))
+    # No Filesystem: its apply_patch and view_image have nothing to act on in a read-only scratch sandbox.
+    caps = [_ReadShell()]
+    if SKILLS.is_dir():
+        caps.append(Skills(from_=LocalDir(src=SKILLS)))
     return caps
 
 

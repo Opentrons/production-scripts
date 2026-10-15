@@ -21,12 +21,9 @@ _ALL = {
     "get_run",
     "query_runs",
     "protocol_outcomes",
-    "compare_runs",
-    "metric_trend",
     "find_similar_failures",
     "read_summary",
     "summarize",
-    "attach_summary",
     "create_artifact",
     "file_ticket",
     "list_schedules",
@@ -158,9 +155,20 @@ def main():
         assert _USER in json.loads(tools.get_run(a))["requested_by"]
         assert json.loads(tools.get_run(a))["requested_by"] == f"{_USER} (developer)"
         assert json.loads(tools.get_run(a))["status"] == "queued"
-        assert {row["script_id"] for row in json.loads(tools.list_scripts())} >= {"abr1"}
+        scripts = json.loads(tools.list_scripts())
+        assert {row["script_id"] for row in scripts} >= {"abr1"}
+        abr1 = next(row for row in scripts if row["script_id"] == "abr1")
+        assert set(abr1) == {"script_id", "ip", "enabled", "params"} and abr1["ip"]
+        assert abr1["params"]["mode"]["default"] == "24/7"
+        assert not set(tools._RUNNER_ONLY) & set(json.loads(tools.get_run(a)))
         found = json.loads(tools.query_runs("abr1", "queued", ""))
-        assert {row["run_id"] for row in found["runs"]} >= {a, b}
+        assert {row["run_id"] for row in found["runs"]} >= {a, b} and found["next_cursor"] is None
+        first = json.loads(tools.query_runs("abr1", limit=1))
+        assert len(first["runs"]) == 1 and first["next_cursor"]
+        assert first["total"] == 2 and first["counts"] == {"status": {"queued": 2}, "script_id": {"abr1": 2}}, "counts cover every page"
+        rest = json.loads(tools.query_runs("abr1", cursor=first["next_cursor"]))
+        assert {row["run_id"] for row in first["runs"] + rest["runs"]} == {a, b}
+        assert tools._clip(list(range(22)))[-1] == "\u2026 2 more not shown; narrow the filters"
 
         summary = tmp / "summary.md"
         summary.write_text("x" * 1600)
@@ -170,22 +178,27 @@ def main():
             ("2026-10-06T00:00:00+00:00", "sig", a, b),
         )
         con.execute("UPDATE runs SET summary_path=? WHERE run_id=?", (str(summary), a))
-        con.executemany(
-            "INSERT INTO run_metrics (run_id, name, value) VALUES (?,?,?)",
-            [(a, "command_count", 2), (b, "command_count", 4)],
-        )
         con.commit()
         con.close()
 
-        metrics = json.loads(tools.compare_runs(f"{a},{b}"))
-        assert metrics[a]["command_count"] == 2 and metrics[b]["command_count"] == 4
-        trend = json.loads(tools.metric_trend("abr1", "command_count", "2020-01-01"))
-        assert trend[-1]["value"] == 3
         assert {row["run_id"] for row in json.loads(tools.find_similar_failures(a))} == {a, b}
         assert {row["run_id"] for row in json.loads(tools.find_similar_failures("", "sig"))} == {a, b}
-        body = json.loads(tools.read_summary(a))["summary"]
-        assert body.endswith("\n\u2026 more available") and body.startswith("x" * 1500)
-        assert json.loads(tools.read_summary(b)) == {"summary": None}
+
+        con = sqlite3.connect(tmp / "registry.db")
+        con.executemany(
+            "INSERT INTO protocol_outcomes (robot_ip, robot_run_id, protocol_name, leg, outcome, api_version, recorded_at)"
+            " VALUES (?,?,?,?,?,?,?)",
+            [(_IP, f"r{i}", "P", "forward", "completed" if i % 5 else "error", "10.1.0-alpha.6", f"2026-10-06T00:{i:02d}:00Z")
+             for i in range(25)] + [("10.9.9.9", "x", "Q", "reverse", "completed", None, "2026-10-06T01:00:00Z")],
+        )
+        con.commit()
+        con.close()
+        outcomes = json.loads(tools.protocol_outcomes(software="10.1"))
+        assert outcomes["total"] == 25 and len(outcomes["outcomes"]) == 20
+        by = {(c["robot"], c["outcome"]): c["runs"] for c in outcomes["counts"]}
+        assert by == {("abr1", "completed"): 20, ("abr1", "error"): 5}
+        assert all(row["robot"] == "abr1" for row in outcomes["outcomes"])
+        assert {v["robot"] for v in outcomes["versions"]} == {"abr1", "unknown robot at 10.9.9.9"}
 
         made = json.loads(_call(tools.summarize, developer, "ABR1"))
         artifact = made.pop("artifact")
@@ -195,11 +208,15 @@ def main():
         saved = store.get_artifact(tmp, artifact["id"])
         assert saved["content"] == "ok" and saved["title"] == "ABR1 protocol run summary"
         assert saved["conversation_id"] == "conv" and saved["created_by"] == f"{_USER} (developer)"
-        attached = json.loads(_call(tools.attach_summary, manager, a))
+        attached = json.loads(_call(tools.read_summary, manager, a))
         assert store.get_artifact(tmp, attached["artifact"]["id"])["content"] == "x" * 1600
-        assert attached["artifact"]["title"] == "summary"
-        assert "no summary file" in json.loads(_call(tools.attach_summary, manager, b))["error"]
-        assert "error" in json.loads(_call(tools.attach_summary, manager, "", "../etc/passwd"))
+        assert attached["artifact"]["title"] == "summary" and attached["summary"] == "x" * 1600
+        summary.write_text("y" * 8100)
+        long = json.loads(_call(tools.read_summary, manager, a))["summary"]
+        assert long.startswith("y" * 8000) and long.endswith("\n\u2026 more available")
+        assert "no summary file" in json.loads(_call(tools.read_summary, manager, b))["error"]
+        assert "error" in json.loads(_call(tools.read_summary, manager, "", "../etc/passwd"))
+        assert "pass run_id or file_name" in json.loads(_call(tools.read_summary, manager))["error"]
         real_save = store.save_artifact
 
         def broken(*args, **kwargs):

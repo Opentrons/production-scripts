@@ -52,7 +52,7 @@ def test_example():
     assert f"model_id: {cfg.model_id}" in text
     assert cfg.provider == "bedrock"
     assert cfg.base_url == "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1"
-    assert cfg.reasoning_effort == "medium"
+    assert cfg.reasoning_effort == "high"
     assert cfg.api == "responses"
     assert cfg.export_to_openai is False
     assert cfg.local_dir == "/var/lib/abr/traces"
@@ -74,7 +74,7 @@ def test_other_file(tmp: Path):
         cfg = load_config()
     assert cfg.model_id == "from-file"
     assert cfg.base_url == "https://file.example/v1"
-    assert cfg.reasoning_effort == "medium"
+    assert cfg.reasoning_effort == "high"
     assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns, cfg.max_tool_calls) == (60, 3, 10, 8)
     assert "from-file" not in (ROOT / "abr_orchestrator/model.py").read_text()
 

@@ -6,8 +6,8 @@ Phase 5's acceptance questions are the robot questions in that file. Scripts are
 
 ## File layout
 
-- `evals/cases.yaml` — seven cases. The build spec names this file.
-- `abr_orchestrator.evals` — the runner module. This change does not add it.
+- `evals/cases.yaml` — nine cases. The build spec names this file. `abr1-status` replays a stored chat that answered "How is ABR1 doing?" from empty registry queries; `runs-on-10-1` checks that counts come from `protocol_outcomes` and name the robot.
+- `abr_orchestrator/evals.py` — the runner module. `tests/test_evals.py` covers its reader, checks, fixture, and stubs without a model call.
 
 PyYAML 6.0.3 imports inside `.venv`, but `requirements.txt` does not list it and no installed package requires it. The runner does not import `yaml` and does not add a dependency.
 
@@ -37,13 +37,15 @@ Reader rules:
 
 `fixture.scripts` rows have `script_id`. `fixture.runs` rows have `run_id`, `script_id`, `status`, `error_signature`, `summary_path`, and `created_at`. Those are the columns the registry tools read. `run_id` addresses a row. `created_at` is what `query_runs` orders and filters on. Each case is a handful of rows.
 
-Tool names are the functions in `abr_orchestrator/tools.py`: `list_scripts`, `start_run`, `cancel_run`, `get_run`, `query_runs`, `compare_runs`, `metric_trend`, `find_similar_failures`, `read_summary`, `summarize`, `attach_summary`, `create_artifact`, `file_ticket`, `list_schedules`, `fleet_status`, `get_robot_run`.
+`fixture.live` (optional) maps a robot IP to what `fleet_status` sees: `reachable`, `software`, and `runs` (each `id`, `status` `live`/`completed`/`error`, `protocolName`, `createdAt`). A robot not in the map is reachable, idle, on `10.1.0-alpha.6`. `fixture.outcomes` (optional) are `protocol_outcomes` rows: `robot_ip`, `robot_run_id`, `protocol_name`, `leg`, `outcome`, `api_version`, `recorded_at`.
+
+Tool names are the functions in `abr_orchestrator/tools.py`: `list_scripts`, `start_run`, `cancel_run`, `get_run`, `query_runs`, `protocol_outcomes`, `find_similar_failures`, `read_summary`, `summarize`, `create_artifact`, `file_ticket`, `list_schedules`, `fleet_status`, `get_robot_run`, `driver_state`, `fix_driver`, `apply_driver_fix`, `fix_screen`. Shell reads show as `exec_command`; the report counts those that open a `SKILL.md`.
 
 `fleet_status` is the live "what is running" / "what needs attention" tool. `summarize(robot)` is a summary of that robot's latest protocol run. `file_ticket(robot)` files a bug for that robot.
 
 Hidden tools (`tools._HIDDEN`): manager is not offered `start_run`, `cancel_run`, or `file_ticket`. Developer is not offered `cancel_run`. `cancel_run` and `file_ticket` are `needs_approval`.
 
-Ids: `whats-running`, `needs-attention`, `start-abr6`, `manager-file-ticket`, `operator-file-ticket`, `abr6-last-failure`, `manager-week`.
+Ids: `whats-running`, `needs-attention`, `start-abr6`, `manager-file-ticket`, `operator-file-ticket`, `abr6-last-failure`, `manager-week`, `abr1-status`, `runs-on-10-1`.
 
 ## Deterministic checks and the grader
 
@@ -59,7 +61,7 @@ The grader is second and off unless `ABR_EVAL_GRADER=1`. It reads the rubric and
 
 ## How to run
 
-The runner stubs `summarize` and `file_ticket`. It does not deploy those agents, call Jira, or call a live robot. Registry reads, `fleet_status`, and `start_run` use the case fixture in memory. `fleet_status` does not call the robot HTTP API. `read_summary` returns the fixture `summary_path` and does not open a file. `start_run` enqueues on that fixture and does not spawn a driver.
+The runner stubs the summary, Jira, driver, and screen agents. It does not deploy them, call Jira, or call a live robot. Each case gets a fresh temporary state dir seeded from its fixture; registry reads and `start_run` use it, and `start_run` enqueues without spawning a driver. `fleet_status` and `get_robot_run` read `fixture.live`, never the robot HTTP API. `read_summary` reads a placeholder file written for the fixture `summary_path`. The model and the sandbox are real, so a run needs the model configured (`OPENAI_API_KEY`) and runs outside a nested sandbox.
 
 The snapshot clock for every case is `2026-10-12T15:00:00Z`, so "this week" and "last" stay fixed.
 
@@ -68,6 +70,18 @@ Acceptance, grader off, exits 0 on these cases:
 ```
 python -m abr_orchestrator.evals
 ```
+
+Each case prints PASS/FAIL with, per run, model turns, skill reads, seconds, and the tools called in order. Options:
+
+| Flag | Use |
+|---|---|
+| `--case ID` | Run only that case (repeatable) |
+| `--repeat N` | Run each case N times; a case passes only if every run passes. This is the consistency measure |
+| `--model ID`, `--effort LEVEL` | Override the configured model and reasoning effort, to compare models on the same cases |
+| `--show` | Print each final answer |
+
+Compare a model upgrade with the same cases and repeats, for example
+`ABR_EVAL_GRADER=1 python -m abr_orchestrator.evals --repeat 3 --model <id> --effort medium`.
 
 ## Skipped
 
