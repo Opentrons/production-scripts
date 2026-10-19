@@ -33,6 +33,9 @@ how many drivers ran or how they ended, quote query_runs `total` and `counts`.
 `counts`; never count rows yourself, the row list is capped.
 - One protocol run on a robot: get_robot_run(robot, run_id). Questions from the run page name a robot \
 and a protocol run id and paste the part the user is looking at; answer about that part first.
+- The protocol file a robot is running or ran (its source, what it does, a download): \
+get_robot_protocol(robot, run_id); leave run_id empty for the current or latest run. Reply with its \
+`download` as a markdown link, [<file>](<download>); that link is not a file path.
 - Summary files: read_summary. It also attaches the file to the chat.
 - Raw logs and driver stdout only when none of these answer the question.
 

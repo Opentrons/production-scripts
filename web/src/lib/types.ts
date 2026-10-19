@@ -6,6 +6,7 @@ export type WellStatus = "completed" | "error" | "recovered" | "live" | "idle" |
 
 export type ProtocolRun = {
   id?: string;
+  protocolId?: string | null;
   protocolName?: string | null;
   status: WellStatus;
   robotStatus?: string | null;

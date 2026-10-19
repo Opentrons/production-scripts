@@ -11,6 +11,7 @@ import { Banner, Chip, InfoScreen, StyledText, Tabs, Tag } from "@opentrons/comp
 import { AskAgent, type AskTarget } from "../components/AskAgent";
 import { CHIP, DriverBadge } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
+import { ProtocolDownload } from "../components/ProtocolDownload";
 import { api } from "../lib/api";
 import { commandLabel, duration, location, namers, words } from "../lib/commands";
 import { WELL_WORD } from "../lib/status";
@@ -366,7 +367,7 @@ export function RobotRunView({ robot, runId, embedded = false }: { robot: string
                   ))}
                 </ol>
               </Section>
-              <Section title="Protocol">
+              <Section title="Protocol" ask={data.protocol && <ProtocolDownload robot={robot} runId={run.id} />}>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                   <dt className="text-muted-foreground">Name</dt>
                   <dd className="break-words">{protocol}</dd>

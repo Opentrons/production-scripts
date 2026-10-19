@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
+import shlex
+import subprocess
 import time
 from datetime import datetime, timezone
 
@@ -104,6 +107,30 @@ def _ips() -> list[str]:
 
 # ponytail: one SSH try per 10 minutes on a robot that refused, so a missing key can't stall the poll.
 _SSH_BACKOFF_S = 600
+
+# The robot-server keeps uploads at <persistence>/<schema version>/protocols/<protocol id>/. The
+# persistence root differs between software builds, so both are searched.
+_PROTOCOL_ROOTS = ("/data/opentrons_robot_server", "/data/images")
+_PROTOCOL_ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+_NOT_ON_DISK = 3
+
+
+def read_protocol_file(ip: str, protocol_id: str, name: str) -> bytes:
+    """One uploaded protocol file, over SSH. The robot's HTTP API does not serve protocol source."""
+    if not _PROTOCOL_ID.fullmatch(protocol_id) or not name or "/" in name or name in (".", ".."):
+        raise ValueError("bad protocol file")
+    paths = " ".join(f"{root}/*/protocols/{protocol_id}/{shlex.quote(name)}" for root in _PROTOCOL_ROOTS)
+    script = f'for f in {paths}; do [ -f "$f" ] && exec cat "$f"; done; exit {_NOT_ON_DISK}'
+    done = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no", f"root@{ip}", script],
+        capture_output=True, timeout=30,
+    )
+    if done.returncode == _NOT_ON_DISK:
+        raise LookupError(f"the robot no longer has {name}")
+    if done.returncode != 0:
+        reason = (done.stderr.decode(errors="replace").strip().splitlines() or ["no output"])[-1]
+        raise OSError(f"SSH to the robot failed: {reason}")
+    return done.stdout
 
 
 class RobotCache:
@@ -331,6 +358,34 @@ class RobotCache:
                     _COMMANDS.pop(next(iter(_COMMANDS)))
                 _COMMANDS[key] = out
         return out
+
+    async def protocol_file(self, ip: str, run_id: str, client) -> dict:
+        """The main file of the protocol a run ran: protocol_id, protocol_name, file, and source bytes."""
+        headers = {"opentrons-version": "*"}
+
+        async def get(path: str, missing: str) -> dict:
+            response = await client.get(f"http://{ip}:31950{path}", headers=headers, timeout=5)
+            if getattr(response, "status_code", 200) == 404:
+                raise LookupError(missing)
+            response.raise_for_status()
+            return response.json()["data"]
+
+        run = await get(f"/runs/{run_id}", "the robot has no such run")
+        protocol_id = run.get("protocolId")
+        if not protocol_id:
+            raise LookupError("this run has no protocol")
+        data = await get(f"/protocols/{protocol_id}", "the robot no longer has this protocol")
+        files = [f for f in data.get("files") or [] if isinstance(f, dict) and f.get("name")]
+        main = next((f for f in files if f.get("role") == "main"), files[0] if files else None)
+        if main is None:
+            raise LookupError("the robot lists no file for this protocol")
+        source = await asyncio.to_thread(read_protocol_file, ip, protocol_id, main["name"])
+        return {
+            "protocol_id": protocol_id,
+            "protocol_name": _protocol_name({"data": data}),
+            "file": main["name"],
+            "source": source,
+        }
 
     async def _loop(self, ips) -> None:
         import httpx2 as httpx

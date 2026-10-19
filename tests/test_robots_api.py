@@ -183,6 +183,43 @@ async def _detail():
     down = await cache.run_detail("10.0.0.9", "r9", Client(fail=True))
     assert down == {"reachable": False, "run": None, "protocol": None, "command_errors": []}
 
+    await _protocol_file(cache)
+
+
+class GoneClient(RunClient):
+    async def get(self, url, headers=None, timeout=None):
+        if "/protocols/" in url:
+            response = Resp({})
+            response.status_code = 404
+            return response
+        return await super().get(url, headers, timeout)
+
+
+async def _protocol_file(cache):
+    from abr_orchestrator import robots_api
+
+    reads = []
+    real = robots_api.read_protocol_file
+    robots_api.read_protocol_file = lambda ip, protocol_id, name: reads.append((ip, protocol_id, name)) or b"print(1)\n"
+    try:
+        found = await cache.protocol_file("10.0.0.9", "r9", RunClient())
+        assert found == {"protocol_id": "p1", "protocol_name": "Olink Target", "file": "olink.py", "source": b"print(1)\n"}
+        assert reads == [("10.0.0.9", "p1", "olink.py")]
+        try:
+            await cache.protocol_file("10.0.0.9", "r9", GoneClient())
+        except LookupError as exc:
+            assert "no longer has this protocol" in str(exc)
+        else:
+            raise AssertionError("a deleted protocol is a LookupError")
+    finally:
+        robots_api.read_protocol_file = real
+    for protocol_id, name in (("p1", "a.py"), ("2996d27a-0b6d-4111-a344-9dc10244511a", "../x.py"), ("2996d27a-0b6d-4111-a344-9dc10244511a; rm", "a.py")):
+        try:
+            robots_api.read_protocol_file("10.0.0.9", protocol_id, name)
+        except ValueError:
+            continue
+        raise AssertionError(f"{protocol_id!r} {name!r} must not reach SSH")
+
 
 async def _poll():
     client = Client()

@@ -29,6 +29,7 @@ _ALL = {
     "list_schedules",
     "fleet_status",
     "get_robot_run",
+    "get_robot_protocol",
     "driver_state",
     "fix_driver",
     "apply_driver_fix",

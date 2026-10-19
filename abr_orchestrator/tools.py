@@ -492,6 +492,44 @@ async def get_robot_run(robot: str, run_id: str) -> str:
     return _json(detail)
 
 
+async def get_robot_protocol(robot: str, run_id: str = "") -> str:
+    """The protocol file a robot is running or ran, read off the robot: its source and a download
+    link. run_id is a protocol run on that robot; leave it empty for the robot's current or latest
+    run. Use it when asked for the running protocol, to download a protocol, or what a protocol does.
+    Give the user `download` as a markdown link; do not paste the whole source."""
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    ip = _robot_ip(robot)
+    cache = robots_api._active or robots_api.RobotCache()
+    try:
+        async with httpx.AsyncClient() as client:
+            status = None
+            if not run_id.strip():
+                live = await cache.live(ip, client)
+                if not live.get("reachable"):
+                    return json.dumps({"error": f"{robot} did not answer"})
+                if not live.get("run"):
+                    return json.dumps({"error": f"{robot} has no protocol runs"})
+                run_id, status = live["run"]["id"], live["run"]["robotStatus"]
+            found = await cache.protocol_file(ip, run_id, client)
+    except Exception as exc:
+        return json.dumps({"error": _failure(exc)})
+    source = found["source"].decode(errors="replace")
+    name = next((name for name, known in ROBOTS.items() if known == ip), None)
+    return json.dumps({
+        "robot": name or _robot_name(ip),
+        "run_id": run_id,
+        "run_status": status,
+        "protocol": found["protocol_name"],
+        "file": found["file"],
+        "lines": source.count("\n") + 1,
+        "download": f"/api/robots/{name}/runs/{run_id}/protocol" if name else None,
+        "source": source[:12000] + _MORE if len(source) > 12000 else source,
+    })
+
+
 _HIDDEN = {
     "manager": {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"},
     "developer": {"cancel_run", "fix_screen"},
@@ -511,6 +549,7 @@ _ALL = [
     function_tool(list_schedules),
     function_tool(fleet_status),
     function_tool(get_robot_run),
+    function_tool(get_robot_protocol),
     function_tool(driver_state),
     function_tool(fix_driver),
     function_tool(apply_driver_fix, needs_approval=True),

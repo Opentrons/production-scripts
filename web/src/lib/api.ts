@@ -1,21 +1,32 @@
 import type { AgentInfo, AnyRun, Approval, ArtifactDoc, ChatJobs, Conversation, DriverMode, DriverRobotRuns, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
+async function fail(response: Response): Promise<never> {
+  let detail = response.statusText;
+  try {
+    const body = await response.json();
+    if (body && typeof body.detail === "string") detail = body.detail;
+  } catch {
+    /* empty body */
+  }
+  throw new Error(detail);
+}
+
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", ...init });
-  if (!response.ok) {
-    let detail = response.statusText;
-    try {
-      const body = await response.json();
-      if (body && typeof body.detail === "string") detail = body.detail;
-    } catch {
-      /* empty body */
-    }
-    throw new Error(detail);
-  }
+  if (!response.ok) await fail(response);
   if (response.status === 204) return undefined as T;
   const type = response.headers.get("content-type") || "";
   if (type.includes("text/plain")) return (await response.text()) as T;
   return response.json() as Promise<T>;
+}
+
+async function download(path: string): Promise<void> {
+  const response = await fetch(path, { credentials: "same-origin" });
+  if (!response.ok) await fail(response);
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "")?.[1] || "download";
+  const url = URL.createObjectURL(await response.blob());
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  URL.revokeObjectURL(url);
 }
 
 export const api = {
@@ -28,6 +39,7 @@ export const api = {
   robotRun: (robot: string, id: string) => read<RobotRunDetail>(`/api/robots/${encodeURIComponent(robot)}/runs/${encodeURIComponent(id)}`),
   robotCommands: (robot: string, id: string) =>
     read<RobotCommand[]>(`/api/robots/${encodeURIComponent(robot)}/runs/${encodeURIComponent(id)}/commands`),
+  downloadProtocol: (robot: string, id: string) => download(`/api/robots/${encodeURIComponent(robot)}/runs/${encodeURIComponent(id)}/protocol`),
   run: (id: string) => read<RunRow & { metrics?: Record<string, number> }>(`/api/runs/${id}`),
   driverRobotRuns: (id: string) => read<DriverRobotRuns>(`/api/runs/${id}/robot-runs`),
   events: (id: string) => read<Array<Record<string, unknown>>>(`/api/runs/${id}/events`),

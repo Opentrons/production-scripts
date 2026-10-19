@@ -8,11 +8,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DriverBadge } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
+import { ProtocolDownload } from "../components/ProtocolDownload";
 import { RobotLive } from "../components/RobotLive";
 import { RunPlate } from "../components/RunPlate";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
-import { driverTone, robotStatus } from "../lib/status";
+import { WELL_WORD, driverTone, robotStatus } from "../lib/status";
 import { localTime } from "../lib/time";
 import type { DriverMode, Robot } from "../lib/types";
 import { useSession } from "../session";
@@ -154,6 +155,9 @@ function RobotDrawer({ robot }: { robot: Robot }) {
     queryFn: () => api.runs(`?script_id=${robot.drivers[0]}&limit=8`),
     enabled: robot.drivers.length > 0,
   });
+  const protocolRuns = robot.protocol_runs
+    .filter((run) => run.id)
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
 
   return (
     <div className="px-4 pb-6">
@@ -201,6 +205,23 @@ function RobotDrawer({ robot }: { robot: Robot }) {
         >
           Ask about this
         </SecondaryButton>
+      </div>
+      <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">Protocol runs</StyledText>
+      <div className="grid gap-1">
+        {protocolRuns.map((run) => (
+          <ListItem key={run.id} type={run.status === "error" ? "error" : "default"} padding="0.75rem 1rem" justifyContent="space-between" alignItems="center">
+            <div className="min-w-0">
+              <Link to="/runs/robot/$robot/$runId" params={{ robot: robot.robot, runId: run.id! }} className="line-clamp-2 break-words font-semibold text-primary">
+                {run.protocolName || "Unknown protocol"}
+              </Link>
+              <StyledText desktopStyle="captionRegular" className="nums text-muted-foreground">
+                {WELL_WORD[run.status]} · {localTime(run.startedAt || run.createdAt)}
+              </StyledText>
+            </div>
+            {run.protocolId && <ProtocolDownload robot={robot.robot} runId={run.id!} />}
+          </ListItem>
+        ))}
+        {!protocolRuns.length && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">No protocol runs seen on this robot.</StyledText>}
       </div>
       <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">Driver runs</StyledText>
       {robot.drivers.length === 0 ? (

@@ -360,6 +360,29 @@ async def robot_run_commands(robot: str, run_id: str, user: User = Depends(curre
         raise HTTPException(502, "robot did not answer") from None
 
 
+@app.get("/api/robots/{robot}/runs/{run_id}/protocol")
+async def robot_run_protocol(robot: str, run_id: str, user: User = Depends(current_user)):
+    del user
+    import re
+
+    import httpx2 as httpx
+
+    ip = _robot_ip_or_404(robot)
+    try:
+        async with httpx.AsyncClient() as client:
+            found = await app.state.robots.protocol_file(ip, run_id, client)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(502, f"could not read the protocol from {robot}: {exc}"[:300]) from None
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", found["file"]).strip("-") or "protocol.py"
+    return Response(
+        found["source"],
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
 @app.post("/api/fleet/{script_id}/start")
 async def start_driver(script_id: str, request: Request, user: User = Depends(current_user)):
     from abr_orchestrator import store
