@@ -231,6 +231,7 @@ export function RobotRunView({ robot, runId, embedded = false }: { robot: string
     ["raw", "Raw"],
   ];
 
+  const download = data.protocol && <ProtocolDownload robot={robot} runId={run.id} />;
   const chips = (
     <>
       <Chip type={CHIP[run.well]} text={run.status ? words(run.status) : WELL_WORD[run.well]} chipSize="small" background pulseIcon={live} hasIcon={live || run.well === "error"} />
@@ -251,6 +252,7 @@ export function RobotRunView({ robot, runId, embedded = false }: { robot: string
             <Link to="/runs/robot/$robot/$runId" params={{ robot, runId: run.id }} className="text-sm font-semibold text-primary">
               Open full page
             </Link>
+            {download}
             <AskAgent subject={subject} target={tabAsk[tab]} />
           </span>
         </div>
@@ -262,7 +264,12 @@ export function RobotRunView({ robot, runId, embedded = false }: { robot: string
             {robotName(robot)} · <span className="font-mono">{run.id.slice(0, 8)}</span> · <span className="nums">{localTime(run.startedAt || run.createdAt)}</span>
           </>
         }
-        actions={<AskAgent subject={subject} target={tabAsk[tab]} />}
+        actions={
+          <span className="flex items-center gap-2">
+            {download}
+            <AskAgent subject={subject} target={tabAsk[tab]} />
+          </span>
+        }
       >
         <Breadcrumb className="mb-2">
           <BreadcrumbList>
@@ -367,7 +374,7 @@ export function RobotRunView({ robot, runId, embedded = false }: { robot: string
                   ))}
                 </ol>
               </Section>
-              <Section title="Protocol" ask={data.protocol && <ProtocolDownload robot={robot} runId={run.id} />}>
+              <Section title="Protocol">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                   <dt className="text-muted-foreground">Name</dt>
                   <dd className="break-words">{protocol}</dd>
