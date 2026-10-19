@@ -78,14 +78,8 @@ the write yourself when you are the Error agent. Via `skill-context`:
 1. `opentrons-flex-protocol-authoring` first
 2. Only nested skills the protocol actually uses (`flex-deck-conventions`,
    `flex-tip-management`, `flex-liquid-handling`, module / move skills, …)
-3. **TEMPORARILY DISABLED:** do not open `protocol-agent` / call
-   `protocol_agent` — if the protocol must change, describe the edit in
-   Recommended fix only. Do not edit the `.py` as Error agent.
-   # Re-enable later: If diagnosis says the protocol must change → open
-   # `protocol-agent` and call the **Protocol agent** tool (that agent uses
-   # Flex skills to write/patch). Do not edit the `.py` as Error agent.
-4. `flex-protocol-simulation` only when producing an edited draft (Protocol
-   agent — currently disabled)
+3. If the protocol must change, describe the edit in Recommended fix only.
+   Do not edit the `.py` as Error agent.
 
 Use skill rules as the yardstick; do not invent API constraints from memory.
 

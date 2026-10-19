@@ -31,6 +31,9 @@ def _versions(state: Path) -> list[int]:
         con.close()
 
 
+MIGRATIONS = sorted(int(path.name[:3]) for path in (ROOT / "abr_runner" / "migrations").glob("*.sql"))
+
+
 def _columns(state: Path) -> set[str]:
     con = sqlite3.connect(state / "registry.db")
     try:
@@ -118,7 +121,7 @@ def _upgrade(state: Path):
     abr_runner.init(state)
     cols = _columns(state)
     assert {"robot_ip", "chat_id", "pid", "detail"} <= cols
-    assert _versions(state) == [1, 2]
+    assert _versions(state) == MIGRATIONS
     con = sqlite3.connect(db)
     try:
         assert con.execute(
@@ -127,7 +130,7 @@ def _upgrade(state: Path):
     finally:
         con.close()
     abr_runner.init(state)
-    assert _versions(state) == [1, 2]
+    assert _versions(state) == MIGRATIONS
 
 
 def _dead_pid(state: Path):
@@ -187,7 +190,7 @@ def main():
         fresh = base / "fresh"
         fresh.mkdir()
         abr_runner.init(fresh)
-        assert _versions(fresh) == [1, 2]
+        assert _versions(fresh) == MIGRATIONS
         asyncio.run(_ok_and_failed(fresh))
         asyncio.run(_missing_db(base / "empty"))
         (base / "empty").mkdir(exist_ok=True)

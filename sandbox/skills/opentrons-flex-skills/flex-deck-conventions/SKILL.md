@@ -7,8 +7,7 @@ description: Flex deck placement and vessel layout: A1–D4 grid, thermocycler A
 
 Getting deck placement wrong is the most common cause of `IncompatibleAddressableAreaError`
 and gripper collisions. Establish the deck and pipette setup from these rules before
-placing any labware. Deck/slot howto:
-`/workspace/knowledge/python-api/docs/deck-slots.md` (cheatsheet).
+placing any labware.
 
 ## The deck grid
 

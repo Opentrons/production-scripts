@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 _FALLBACK_MODEL = "openai.gpt-5.6-luna"
-_MODEL_NOTE = "AGENT_MODEL is not defined in agent.agent_runner; catalog uses openai.gpt-5.6-luna"
+_MODEL_NOTE = "agent.agent_model could not be loaded; catalog uses openai.gpt-5.6-luna"
 
 _STATIC = (
     {
@@ -40,7 +40,7 @@ _STATIC = (
         "display": "Error agent",
         "purpose": "Diagnoses failures",
         "availability": "Not connected to the loop",
-        "reason": "error_agent calls agent_setup.build_agent and a bare add_message; neither is wired",
+        "reason": "nothing calls agent_runner.error_agent yet; protocol errors are ticketed by the Jira agent",
         "trigger": "not connected",
     },
     {
@@ -74,14 +74,6 @@ _STATIC = (
         "availability": "enabled",
         "reason": None,
         "trigger": "manual touchscreen commands",
-    },
-    {
-        "name": "protocol",
-        "display": "Protocol agent",
-        "purpose": "Protocol repair",
-        "availability": "Turned off",
-        "reason": "commented out in agent_setup.py",
-        "trigger": "off",
     },
 )
 
@@ -222,12 +214,7 @@ def catalog(state_dir: Path) -> dict:
     agents = []
     for spec in _STATIC:
         name = spec["name"]
-        if name == "orchestrator":
-            model_id = orchestrator_model
-        elif name == "protocol":
-            model_id = None
-        else:
-            model_id = model
+        model_id = orchestrator_model if name == "orchestrator" else model
         agents.append(
             {
                 **spec,

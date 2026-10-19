@@ -9,8 +9,7 @@ The Flex magnetic block is fundamentally different from the OT-2's, and getting 
 plate-move mechanics wrong (missing `drop_offset`, two labware objects, occupied-slot
 swaps) breaks aspiration in ways that look like pipetting bugs. Establish the move
 mechanics first, then use `flex-liquid-handling` for the actual bead/EtOH/eluate
-pipetting. Module howto:
-`/workspace/knowledge/python-api/docs/modules/magnetic-block.md`.
+pipetting.
 
 ## The passive magnet — no engage/disengage
 

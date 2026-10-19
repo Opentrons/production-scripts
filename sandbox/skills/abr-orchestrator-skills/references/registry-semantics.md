@@ -56,14 +56,26 @@ clipped at 1500 characters with "… more available", and a cut list ends with
 
 ## Protocol outcomes and software versions
 
-`protocol_outcomes` (tool of the same name) has one row per finished protocol,
-written by the driver when the run summary screen shows. Each row has
-`outcome` (`completed` / `error`), `protocol_name`, `leg`, `robot_run_id`,
-`driver_run_id`, and the software the robot reported over `/health` at that
-moment: `api_version`, `system_version`, `robot_serial`.
+`protocol_outcomes` (tool of the same name) has one row per finished robot
+run, however it was started. `source` is `driver` when a driver wrote it at
+the run summary screen (it has `leg` and `driver_run_id`; `outcome` is
+`completed` / `error`), or `detected` when only the 30-second robot poller saw
+it (`leg` empty; `outcome` is `completed` / `recovered` / `error` /
+`cancelled`). Each row has `protocol_name`, `robot_run_id`, the software the
+robot reported over `/health`: `api_version`, `system_version`,
+`robot_serial`, and run stats: `setup_s` (created to started), `duration_s`
+(started to completed), `command_count`, `error_count`, `error_recovery`.
+
+Memory comes from SSH samples of the robot taken every poll while the run was
+live: `mem_used_start/peak/end_mb` is the robot's used RAM (MemTotal minus
+MemAvailable, out of `mem_total_mb`) and `server_rss_start/peak/end_mb` the
+`opentrons-robot-server` process. Start and end are the first and last
+samples, `mem_samples` how many. Null memory means no sample (orchestrator not
+running, or no SSH key), never zero. A rising `server_rss_end_mb` across runs
+on one robot is the leak signal; no healthy threshold is set, so don't invent one.
 
 Use its `counts` (every matching run, grouped by robot, software, protocol,
-leg, outcome) and `total` for numbers, not summary files and not the
+leg, outcome, with `avg_duration_s`) and `total` for numbers, not summary files and not the
 `outcomes` list, which holds only the newest 20 rows. Every row carries
 `robot`, the driver id for its IP. A row with `api_version` null means the robot did not answer
 `/health`. Outcomes from before this table existed are not in it; say so when a

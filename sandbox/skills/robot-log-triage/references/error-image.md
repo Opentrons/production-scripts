@@ -118,7 +118,6 @@ Protocol API from memory):
 
 1. `opentrons-flex-protocol-authoring` first for any `.py` edit
 2. Then only the nested skills that match what the protocol uses
-3. `flex-protocol-simulation` last if a draft was changed
 
 Root-cause mode: report the recommended protocol change; do not drive the ODD
 unless explicitly asked.

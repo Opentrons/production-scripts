@@ -53,6 +53,23 @@ def test_tmp_owned_by_someone_else():
             tmp.chmod(0o755)
 
 
+def test_credentials_are_blank_in_the_sandbox():
+    names = ("OPENAI_API_KEY", "JIRA_API_TOKEN", "AWS_SESSION_TOKEN", "DB_PASSWORD")
+    saved = {name: os.environ.get(name) for name in names}
+    os.environ.update({name: "not-a-real-secret" for name in names})
+    try:
+        with tempfile.TemporaryDirectory() as root:
+            env = agent_setup.sandbox_manifest(Path(root)).environment.value
+        assert all(env[name] == "" for name in names), env
+        assert env["PATH"] == os.environ["PATH"]
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
 def _skill_names(agent) -> set[str] | None:
     skills = [cap for cap in agent.capabilities if type(cap).__name__ == "Skills"]
     return set(skills[0].from_.children) if skills else None

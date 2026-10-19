@@ -36,7 +36,7 @@ _DRIVER_SCHEMA = {
         "start": {"enum": ["forward", "reverse", "resume"]},
     },
 }
-# The lab's robots, matching robots.py.
+# The lab's robots.
 ROBOTS = {
     "abr1": "10.14.19.116",
     "abr2": "10.14.19.173",
@@ -389,13 +389,17 @@ def record_outcome(
             """
             INSERT INTO protocol_outcomes (
                 driver_run_id, robot_ip, robot_run_id, protocol_name, leg, outcome, robot_status,
-                api_version, system_version, robot_serial, started_at, completed_at, recorded_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                api_version, system_version, robot_serial, started_at, completed_at, recorded_at, source
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'driver')
             ON CONFLICT(robot_ip, robot_run_id) DO UPDATE SET
+                driver_run_id=COALESCE(excluded.driver_run_id, driver_run_id),
+                protocol_name=COALESCE(excluded.protocol_name, protocol_name),
+                leg=COALESCE(excluded.leg, leg),
                 outcome=excluded.outcome,
                 robot_status=excluded.robot_status,
                 completed_at=excluded.completed_at,
-                recorded_at=excluded.recorded_at
+                recorded_at=excluded.recorded_at,
+                source='driver'
             """,
             (
                 driver_run_id,
@@ -413,6 +417,201 @@ def record_outcome(
                 _now(),
             ),
         )
+    finally:
+        con.close()
+
+
+_MEM_KEYS = {"MemTotal": "mem_total_kb", "MemAvailable": "mem_available_kb", "VmRSS": "server_rss_kb"}
+_MEM_CMD = (
+    "grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; "
+    "p=$(systemctl show -p MainPID --value opentrons-robot-server); "
+    "grep '^VmRSS:' /proc/$p/status"
+)
+
+
+def robot_memory(robot_ip: str) -> dict:
+    """The robot's MemTotal, MemAvailable and robot-server VmRSS in kB, over SSH. Empty when SSH fails."""
+    try:
+        out = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no",
+             f"root@{robot_ip}", _MEM_CMD],
+            capture_output=True, text=True, timeout=15,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    found = {}
+    for line in out.splitlines():
+        name, _, rest = line.partition(":")
+        if name in _MEM_KEYS and rest.split() and rest.split()[0].isdigit():
+            found[_MEM_KEYS[name]] = int(rest.split()[0])
+    return found
+
+
+def record_memory_sample(state_dir: Path, robot_ip: str, robot_run_id: str, sample: dict) -> None:
+    if not sample:
+        return
+    con = _con(state_dir)
+    try:
+        con.execute(
+            """
+            INSERT INTO robot_memory_samples (robot_ip, robot_run_id, ts, mem_total_kb, mem_available_kb, server_rss_kb)
+            VALUES (?,?,?,?,?,?)
+            """,
+            (robot_ip, robot_run_id, _now(), sample.get("mem_total_kb"), sample.get("mem_available_kb"),
+             sample.get("server_rss_kb")),
+        )
+    finally:
+        con.close()
+
+
+def _seconds(start, end) -> float | None:
+    if not (start and end):
+        return None
+    try:
+        began = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
+        ended = datetime.fromisoformat(str(end).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (ended - began).total_seconds()
+
+
+def _mb(kb) -> float | None:
+    return None if kb is None else round(kb / 1024, 1)
+
+
+def robot_name(robot_ip: str) -> str | None:
+    return next((name for name, ip in [*ROBOTS.items(), *CATALOG] if ip == robot_ip), None)
+
+
+def recorded_stats(state_dir: Path, robot_ip: str) -> set[str]:
+    """Robot run ids on this robot that already have timing stats."""
+    con = _con(state_dir)
+    try:
+        return {
+            row["robot_run_id"]
+            for row in con.execute(
+                "SELECT robot_run_id FROM protocol_outcomes WHERE robot_ip=? AND duration_s IS NOT NULL",
+                (robot_ip,),
+            )
+        }
+    finally:
+        con.close()
+
+
+def record_run_stats(
+    state_dir: Path,
+    robot_ip: str,
+    run: dict,
+    outcome: str,
+    *,
+    health: dict | None = None,
+    command_count: int | None = None,
+) -> None:
+    """Timing, counts and robot memory for one finished robot run, whoever started it.
+
+    run is the robot's /runs record (or robots_api.well of it). A driver's leg, outcome and
+    protocol name win over the poller's when both record the same run.
+    """
+    health = health or {}
+    run_id = run.get("id")
+    if not run_id:
+        return
+    con = _con(state_dir)
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        where = (robot_ip, run_id)
+        agg = con.execute(
+            """
+            SELECT COUNT(*) AS n, MAX(mem_total_kb) AS total,
+                   MAX(mem_total_kb - mem_available_kb) AS used_peak, MAX(server_rss_kb) AS rss_peak
+            FROM robot_memory_samples WHERE robot_ip=? AND robot_run_id=?
+            """,
+            where,
+        ).fetchone()
+        ends = [
+            con.execute(
+                f"""
+                SELECT mem_total_kb - mem_available_kb AS used, server_rss_kb AS rss
+                FROM robot_memory_samples WHERE robot_ip=? AND robot_run_id=? ORDER BY ts {order}, id {order} LIMIT 1
+                """,
+                where,
+            ).fetchone()
+            for order in ("ASC", "DESC")
+        ]
+        first, last = (row or {"used": None, "rss": None} for row in ends)
+        started, completed, created = run.get("startedAt"), run.get("completedAt"), run.get("createdAt")
+        con.execute(
+            """
+            INSERT INTO protocol_outcomes (
+                robot_ip, robot_run_id, protocol_name, outcome, robot_status, api_version, system_version,
+                robot_serial, started_at, completed_at, recorded_at, source, robot_name, protocol_id,
+                created_at, setup_s, duration_s, command_count, error_count, error_recovery, mem_samples,
+                mem_total_mb, mem_used_start_mb, mem_used_peak_mb, mem_used_end_mb,
+                server_rss_start_mb, server_rss_peak_mb, server_rss_end_mb
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'detected',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(robot_ip, robot_run_id) DO UPDATE SET
+                protocol_name=COALESCE(protocol_name, excluded.protocol_name),
+                outcome=CASE WHEN source='driver' THEN outcome ELSE excluded.outcome END,
+                robot_status=excluded.robot_status,
+                api_version=COALESCE(api_version, excluded.api_version),
+                system_version=COALESCE(system_version, excluded.system_version),
+                robot_serial=COALESCE(robot_serial, excluded.robot_serial),
+                started_at=excluded.started_at,
+                completed_at=excluded.completed_at,
+                source=COALESCE(source, 'detected'),
+                robot_name=excluded.robot_name,
+                protocol_id=excluded.protocol_id,
+                created_at=excluded.created_at,
+                setup_s=excluded.setup_s,
+                duration_s=excluded.duration_s,
+                command_count=COALESCE(excluded.command_count, command_count),
+                error_count=excluded.error_count,
+                error_recovery=excluded.error_recovery,
+                mem_samples=excluded.mem_samples,
+                mem_total_mb=excluded.mem_total_mb,
+                mem_used_start_mb=excluded.mem_used_start_mb,
+                mem_used_peak_mb=excluded.mem_used_peak_mb,
+                mem_used_end_mb=excluded.mem_used_end_mb,
+                server_rss_start_mb=excluded.server_rss_start_mb,
+                server_rss_peak_mb=excluded.server_rss_peak_mb,
+                server_rss_end_mb=excluded.server_rss_end_mb
+            """,
+            (
+                robot_ip,
+                run_id,
+                run.get("protocolName"),
+                outcome,
+                run.get("robotStatus", run.get("status")),
+                health.get("api_version"),
+                health.get("system_version"),
+                health.get("robot_serial"),
+                started,
+                completed,
+                _now(),
+                robot_name(robot_ip) or health.get("name"),
+                run.get("protocolId"),
+                created,
+                _seconds(created, started),
+                _seconds(started, completed),
+                command_count,
+                len(run.get("errors") or []),
+                int(bool(run.get("hasEverEnteredErrorRecovery"))),
+                agg["n"],
+                _mb(agg["total"]),
+                _mb(first["used"]),
+                _mb(agg["used_peak"]),
+                _mb(last["used"]),
+                _mb(first["rss"]),
+                _mb(agg["rss_peak"]),
+                _mb(last["rss"]),
+            ),
+        )
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=_cfg()["retention_days"])).isoformat()
+        con.execute("DELETE FROM robot_memory_samples WHERE ts<?", (cutoff,))
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
     finally:
         con.close()
 
@@ -750,14 +949,9 @@ def extract_metrics(run_dir: Path) -> dict:
     }
     if data.get("hasEverEnteredErrorRecovery"):
         metrics["error_recovery"] = 1.0
-    start, end = data.get("startedAt"), data.get("completedAt")
-    if start and end:
-        try:
-            began = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
-            ended = datetime.fromisoformat(str(end).replace("Z", "+00:00"))
-            metrics["duration_s"] = (ended - began).total_seconds()
-        except ValueError:
-            pass
+    duration = _seconds(data.get("startedAt"), data.get("completedAt"))
+    if duration is not None:
+        metrics["duration_s"] = duration
     return metrics
 
 

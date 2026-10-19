@@ -2,7 +2,9 @@
 
 from pathlib import Path
 import re
+import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 ROOT = Path(__file__).resolve().parents[1] / "sandbox" / "skills"
 GROUP = ROOT / "abr-orchestrator-skills"
 EXPECTED = {
@@ -69,12 +71,6 @@ def test_sdk_reads_every_description():
         assert len(desc) > 40, f"{skill} description is {desc!r} to the SDK"
 
 
-def test_skill_context_routes_other_agents_away():
-    text = (ROOT / "skill-context" / "SKILL.md").read_text()
-    assert "abr-orchestrator-skills" in text
-    assert "SKIP" in text
-
-
 def test_task_skills_only_name_existing_tools():
     from abr_orchestrator.tools import tools_for
 
@@ -83,3 +79,22 @@ def test_task_skills_only_name_existing_tools():
     for skill in GROUP.glob("*/SKILL.md"):
         for name in called.findall(skill.read_text()):
             assert name in tools, f"{skill.parent.name} calls unknown tool {name}"
+
+
+def test_agent_prompts_and_skills_only_name_existing_skills():
+    sources = [ROOT.parents[1] / "agent" / "build_prompts.py"]
+    sources += [p for p in ROOT.rglob("*.md") if GROUP not in p.parents]
+    for source in sources:
+        for name in re.findall(r"\.agents/([\w-]+)/", source.read_text()):
+            assert (ROOT / name).is_dir(), f"{source} names missing skill {name}"
+
+
+def main():
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()

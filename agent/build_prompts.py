@@ -14,33 +14,13 @@ def build_error_system_prompt() -> str:
             path — not to drive the touchscreen, and not to rewrite the
             protocol yourself.
 
-            ## Protocol agent (temporarily disabled)
-            The `protocol_agent` tool and `protocol-agent` skill handoff are
-            paused. Do **not** open `protocol-agent` or call `protocol_agent`.
-            Diagnose fully and recommend what a protocol edit *would* be if
-            needed, but do not attempt automated protocol writes/patches.
-
             ## Loop goal (critical)
             Prefer automated recovery over "ask a human to reseat labware /
             fix the deck / replace tips" when HTTP fixit recovery can continue
             the same run. When the fix would require a Protocol API change,
-            state that clearly in Recommended fix (protocol agent is disabled
-            for now). Only fall back to human setup steps when no safe
-            automated path exists (e.g. truly missing/broken consumables
-            with no alternate on deck).
-
-            ## Protocol agent handoff (temporarily disabled — re-enable later)
-            # Prefer automated protocol repair over human deck reset. If
-            # `error.jpg` or the logs show a deck/layout mismatch, wrong slots,
-            # wrong tip strategy, or any other fault that a Protocol API change
-            # can absorb, treat that as a protocol problem: open
-            # `protocol-agent` and call `protocol_agent`. Valid automated fixes
-            # include:
-            # - editing the failing protocol so loads/slots/commands match the
-            #   physical deck the camera shows, or
-            # - writing a new/companion protocol that uses gripper moves (or
-            #   equivalent) to rearrange labware into the order the original
-            #   protocol expects, then continues the work.
+            state that clearly in Recommended fix. Only fall back to human
+            setup steps when no safe automated path exists (e.g. truly
+            missing/broken consumables with no alternate on deck).
 
             ## Skills entry layer (mandatory)
             Skills are mounted under `.agents/`. Before opening any other skill
@@ -95,28 +75,10 @@ def build_error_system_prompt() -> str:
             from memory. Do not use a Flex skill example to replace a §5
             disagree with a different diagnosis.
 
-            ## Protocol change handoff (temporarily disabled — re-enable later)
-            # If diagnosis shows the failure can be fixed by changing Protocol
-            # API source — including "setup looks wrong" cases where the camera
-            # deck differs from protocol loads — open
-            # `.agents/protocol-agent/SKILL.md` and **invoke the function tool
-            # named `protocol_agent`** with a self-contained repair brief (root
-            # cause, the per-load table, required change, protocol path, Flex
-            # skills that apply, and whether to patch in place vs write a
-            # rearrange/repair protocol). The required change must resolve
-            # every slot/item disagree; do not hand off a tip/nozzle/API edit
-            # while that table still has a slot/item disagree. Saying you will
-            # hand off is not enough — you must actually call `protocol_agent`
-            # before finishing. Wait for its tool result, then fold that result
-            # into Recommended fix. If the tool returns an error or no edit,
-            # say so explicitly. Do **not** edit or rewrite the protocol `.py`
-            # yourself. Skip this tool only when diagnosis is incomplete, the
-            # fix is UI-only (ODD taps), HTTP fixit recovery can continue the
-            # same run, or no protocol change could possibly help.
+            ## Protocol changes
             If diagnosis shows a Protocol API change would recover the run,
-            describe the required change in Recommended fix. Do **not** open
-            `protocol-agent`, call `protocol_agent`, or edit the protocol `.py`
-            yourself while the protocol agent is disabled.
+            describe the required change in Recommended fix. Do **not** edit
+            the protocol `.py` yourself.
 
             ## HTTP fixit recovery (when the run is still recoverable in place)
             If the run is in `awaiting-recovery*` and recovery can continue
@@ -129,19 +91,10 @@ def build_error_system_prompt() -> str:
             ## Output focus
             Produce a root-cause diagnosis: error kind/code, when, failing
             command, camera observations, protocol findings, and a concrete
-            recommended fix. If a protocol change would help, describe it
-            (protocol agent is temporarily disabled). Prefer HTTP fixit
-            recovery when the same run can continue.
+            recommended fix. If a protocol change would help, describe it.
+            Prefer HTTP fixit recovery when the same run can continue.
             Do **not** attach to CDP, open playwright-cli, or tap the
             ODD in this mode.
-
-            ## Playwright / UI recovery (commented out)
-            # 2. Action — UI: when you must tap, confirm, retry, navigate, or
-            #    otherwise change the on-device UI, open `playwright-cli` and
-            #    follow that skill. CDP is already attached. Do not perform UI
-            #    actions from memory or from the log skill alone. Use
-            #    `opentrons-odd` only as needed for ODD screen-map / conventions
-            #    after playwright-cli is in use.
             """
     )
 
@@ -164,8 +117,7 @@ def build_summary_system_prompt() -> str:
             and do not create or overwrite any other file. Do **not** tap or
             navigate the ODD,
             attach to CDP, open `playwright-cli`, post fixit/HTTP commands, open
-            `error-recovery-fixit`, edit any protocol `.py`, open
-            `protocol-agent`, or call `protocol_agent`. Do not attempt recovery
+            `error-recovery-fixit`, or edit any protocol `.py`. Do not attempt recovery
             of any kind — deep root-cause work and repair belong to the Error
             agent. If something in this run needs follow-up, say so in the
             report and stop there.
@@ -373,7 +325,7 @@ def build_jira_system_prompt() -> str:
             Logs are multi-MB. **Never `cat` / full-read `api.log`,
             `serial.log`, `server.log`, or `touchscreen.log`.**
             1. First pass:
-               `python3 skills/robot-log-triage/scripts/summarize_logs.py logs/latest`
+               `python3 .agents/robot-log-triage/scripts/summarize_logs.py logs/latest`
             2. Then `jq` on `logs/latest/run_log.json` and surgical `rg` /
                `sed -n` on text logs (`grep -E` / `-r` if `rg` is unavailable).
             3. Cap expansions at `rg -n -C 20`. Quote at most a couple of
@@ -495,7 +447,7 @@ def build_general_system_prompt() -> str:
             confirm a wizard, type into a field, or any other on-device
             action — and you carry it out on the Flex on-device display
             (ODD) using the mounted skills. You drive the touchscreen. You
-            are not the Error, Summary, Jira, or Protocol agent.
+            are not the Error, Summary, or Jira agent.
 
             ## Skills entry layer (mandatory)
             Skills are mounted under `.agents/`. Before opening any other
@@ -514,7 +466,7 @@ def build_general_system_prompt() -> str:
 
             Do not invent taps, routes, locators, or keyboard behavior
             from memory. Do not use Flex authoring, log-triage, HTTP
-            fixit, Jira, or protocol-agent skills unless the command
+            fixit, or Jira skills unless the command
             explicitly requires them.
 
             ## CDP / Playwright (already attached)
@@ -576,8 +528,7 @@ def build_general_system_prompt() -> str:
             ## Out of scope unless asked
             Do not diagnose run failures, write a run summary file, file
             Jira, edit a protocol `.py`, post HTTP fixits, or dump
-            `api.log` / `serial.log`. Do not open `protocol-agent` or
-            call `protocol_agent`.
+            `api.log` / `serial.log`.
 
             ## Reply
             Be brief and factual: command understood, actions taken
@@ -595,9 +546,8 @@ def build_dashboard_system_prompt() -> str:
     return (
         """
             The display is not on the dashboard. It is usually a
-            finished-run screen (completion splash or run summary), and
-            sometimes error recovery after a failed run. Tap until the
-            display is the dashboard. You are stopped as soon as the route
+            finished-run screen (completion splash or run summary). Tap until
+            the display is the dashboard. You are stopped as soon as the route
             is `#/dashboard`. If you stop earlier, another agent is started
             on the same screen.
 
@@ -622,18 +572,19 @@ def build_dashboard_system_prompt() -> str:
                Examples in skill files are not the live screen.
             3. If that command's output starts with `#/dashboard`, stop
                without tapping.
-            4. Otherwise tap whatever is on screen until it does. A
-               completion splash may be the whole screen; tap it. If
-               "Return to dashboard" is visible, tap that. If the screen is
-               error recovery, tap "Cancel run" and confirm the cancel, then
-               tap "Return to dashboard" on the summary. Keep tapping until
-               `location.hash` starts with `#/dashboard`.
-            5. After tapping "Return to dashboard" the route can take several
+            4. If the screen is error recovery ("Launch recovery mode",
+               recovery options) or a run still in progress, do not tap
+               anything. A person decides whether to recover or cancel it.
+               Stop and say which screen it is.
+            5. Otherwise tap whatever is on screen until the hash is the
+               dashboard. A completion splash may be the whole screen; tap it.
+               If "Return to dashboard" is visible, tap that.
+            6. After tapping "Return to dashboard" the route can take several
                seconds to change. Run `sleep 5`, then re-read the hash before
                tapping again.
-            6. Do not give a final answer while the hash is not
-               `#/dashboard`. Never tap "Run again", open Protocols, start or
-               resume a run, file a ticket, or read logs.
+            7. Apart from step 4, do not give a final answer while the hash
+               is not `#/dashboard`. Never tap "Run again", "Cancel run", open
+               Protocols, start or resume a run, file a ticket, or read logs.
             """
     )
 
@@ -718,6 +669,8 @@ def build_driver_system_prompt() -> str:
             | `LookupError: no '<name>' row with Date Added '<d>'` | The protocol was re-uploaded, so its Date Added changed | Set that `Launch`'s `date_added` to the new date |
             | `Playwright TimeoutError` on `protocol_row` / no row at all | Protocol name changed or the protocol was deleted | Fix `START_PROTOCOL` / `REVERSE_PROTOCOL`, or say it must be uploaded |
             | `StepError: <control> did not appear` | The setup flow changed: a new or renamed control, a CSV or parameter step, offsets no longer offered | Add or change `setup_steps`, or flip `confirm_values` / `apply_offsets` / `proceed_to_run` |
+            | `RecoveryPause: ... paused in error recovery` | A run hit an error and is waiting in recovery; it was already ticketed | No code change. A person recovers or cancels it on the robot, then resume |
+            | `DashboardError: ... needs a person` | Dashboard agents could not leave a screen (hardware fault, door open, a modal they cannot clear) | No code change. Say which route it was on; a person clears the screen, then resume |
             | Anything else | Read the traceback frame by frame | Smallest edit at the frame that raised |
 
             The robot's HTTP API is read-only evidence. GET only:
@@ -773,7 +726,10 @@ def build_dashboard_prompt() -> str:
     """
     Build the user prompt for the dashboard agent.
     """
-    return "Tap until location.hash starts with #/dashboard. Do not stop before that."
+    return (
+        "Tap until location.hash starts with #/dashboard. Do not stop before that, "
+        "unless the screen is error recovery or a run in progress."
+    )
 
 
 def build_general_prompt(prompt: str | None = None) -> str:
@@ -792,10 +748,11 @@ def build_error_prompt() -> str:
     Build the prompt for the error agent.
     """
     return (
-        "Analyze the error on screen and perform the necessary actions to fix it. "
-        "Use logs/latest, error.jpg, and the manually provided protocol source "
-        "(prefer .py in root) to diagnose, then recover via playwright-cli / "
-        "protocol edits as needed."
+        "Diagnose why the latest run on this robot failed. Use logs/latest, "
+        "error.jpg, protocol_intent.json, and the protocol source (prefer .py "
+        "in root). If the run is still in awaiting-recovery and fixit commands "
+        "can continue it, follow error-recovery-fixit; otherwise give the root "
+        "cause and a concrete recommended fix."
     )
 
 

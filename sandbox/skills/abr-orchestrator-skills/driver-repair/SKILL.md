@@ -15,7 +15,7 @@ code fix, apply it with approval, and resume the loop where it stopped.
 - The traceback names the driver: `protocol_runs/abr2.py` means `abr2`. A
   registry run gives `script_id`.
 - `driver_state(robot)` returns the checkpoint: `leg` (forward or reverse),
-  `phase` (launch, run, report, reset), `step` (the launch control it was
+  `phase` (launch, run, recovery, report, reset), `step` (the launch control it was
   waiting for), `error`, `resume_would`, and `driver_running`.
 
 ## Step 2. Explain, by kind
@@ -26,6 +26,8 @@ code fix, apply it with approval, and resume the loop where it stopped.
 | `StepError: <control> did not appear ... after 2 screen agents` | A launch control never showed up, and the driver's own screen agents could not make it visible. Either the setup flow changed (code) or the screen is in an odd state (screen). | Code if the flow changed; otherwise `fix_screen`, then resume |
 | Playwright `TimeoutError` outside launch | The screen never reached the expected state | Usually screen, then resume |
 | `connect_over_cdp`, `:9223`, connection refused | Touchscreen unreachable: robot off, rebooting, or network | A person. No code fix |
+| `RecoveryPause: ... paused in error recovery` | A protocol run hit an error and is waiting in recovery on the robot. It was already ticketed. Phase is `recovery`. | A person recovers or cancels it on the robot, then resume. No code fix, no `fix_screen` |
+| `DashboardError: ... needs a person` | Dashboard agents could not get the display home (hardware fault, door open, a modal they cannot clear) | A person clears the screen, then resume. No code fix |
 
 Explain in one or two sentences before you act. Name the leg and phase from
 the checkpoint ("it stopped while launching the forward protocol").

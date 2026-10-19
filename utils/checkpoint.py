@@ -4,8 +4,9 @@ Each leg (forward, then reverse) moves through phases: launch -> run -> report -
 <state>/drivers/<robot ip>.json names the leg and phase in progress, the launch step, and
 the error that stopped the driver. start="resume" picks up from it:
 
-- launch: back to the protocol list and launch the same protocol again
-- run:    the protocol may still be on the robot; wait for its outcome without resetting
+- launch:   back to the protocol list and launch the same protocol again
+- run:      the protocol may still be on the robot; wait for its outcome without resetting
+- recovery: the run paused in error recovery and was ticketed; wait for it to end, without a second ticket
 - report, reset: the outcome was handled; return to the dashboard and launch the other protocol
 """
 
@@ -52,11 +53,18 @@ def resume_point(checkpoint, start) -> tuple[int, str]:
     leg = LEGS.index(checkpoint["leg"])
     if checkpoint.get("phase") in ("launch", "run"):
         return leg, checkpoint["phase"]
+    if checkpoint.get("phase") == "recovery":
+        return leg, "run"
     return 1 - leg, "launch"
 
 
 def describe_resume(checkpoint) -> str:
     leg, phase = resume_point(checkpoint, "resume")
+    if (checkpoint or {}).get("phase") == "recovery":
+        return (
+            f"wait for the {LEGS[leg]} run paused in error recovery to end (recovered or canceled on the "
+            "robot) without filing it again, then continue the loop"
+        )
     if phase == "run":
         return f"wait for the {LEGS[leg]} protocol already on the robot, then continue the loop"
     return f"return to the dashboard, then launch the {LEGS[leg]} protocol"

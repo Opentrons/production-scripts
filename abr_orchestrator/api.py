@@ -81,7 +81,7 @@ async def _lifespan(app: FastAPI):
         app.state.config = None
         app.state.model_error = str(exc).splitlines()[0][:200]
     app.state.runs = {}
-    cache = robots_api.RobotCache()
+    cache = robots_api.RobotCache(state)
     app.state.robots = cache
     if os.environ.get("ABR_ROBOT_POLL", "1") != "0":
         await cache.start()

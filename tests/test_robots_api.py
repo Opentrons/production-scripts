@@ -71,6 +71,69 @@ def main():
 
     asyncio.run(_poll())
     asyncio.run(_detail())
+    asyncio.run(_stats())
+
+
+class StatsClient:
+    def __init__(self):
+        self.status = "running"
+        self.command_gets = 0
+
+    async def get(self, url, headers=None, timeout=None):
+        if url.endswith("/health"):
+            return Resp({"api_version": "10.1.0", "robot_serial": "FLXA1"})
+        if "/protocols/" in url:
+            return Resp({"data": {"metadata": {"protocolName": "Hand Started"}}})
+        if "/commands?" in url:
+            self.command_gets += 1
+            return Resp({"data": [], "meta": {"totalLength": 321}})
+        done = self.status == "succeeded"
+        return Resp({"data": [
+            {"id": "hand", "status": self.status, "protocolId": "p-hand", "errors": [],
+             "createdAt": "2026-10-06T12:00:00Z", "startedAt": "2026-10-06T12:01:00Z",
+             "completedAt": "2026-10-06T12:31:00Z" if done else None},
+            {"id": "never-started", "status": "stopped", "protocolId": "p-hand",
+             "createdAt": "2026-10-05T12:00:00Z", "startedAt": None, "completedAt": "2026-10-05T12:01:00Z"},
+        ]})
+
+
+async def _stats():
+    import tempfile
+
+    import abr_runner
+    from abr_runner import runner
+
+    samples = iter([{"mem_total_kb": 4096000, "mem_available_kb": 3072000, "server_rss_kb": 102400}, {}])
+    real = runner.robot_memory
+    runner.robot_memory = lambda ip: next(samples)
+    try:
+        with tempfile.TemporaryDirectory() as raw:
+            state = Path(raw)
+            abr_runner.init(state)
+            ip = "10.14.19.66"
+            client = StatsClient()
+            cache = RobotCache(state)
+            await cache.poll_once([ip], client)
+            assert abr_runner.query_outcomes(state, robot_ip=ip) == []
+            await cache.poll_once([ip], client)
+            assert cache._ssh_after[ip] > 0, "a failed SSH sample backs off"
+            client.status = "succeeded"
+            await cache.poll_once([ip], client)
+            await cache.poll_once([ip], client)
+            rows = abr_runner.query_outcomes(state, robot_ip=ip)
+            assert [row["robot_run_id"] for row in rows] == ["hand"]
+            row = rows[0]
+            assert row["source"] == "detected" and row["outcome"] == "completed" and row["robot_name"] == "abr4"
+            assert row["protocol_name"] == "Hand Started" and row["robot_serial"] == "FLXA1"
+            assert row["duration_s"] == 1800 and row["setup_s"] == 60 and row["command_count"] == 321
+            assert row["mem_samples"] == 1 and row["mem_used_peak_mb"] == 1000 and row["server_rss_peak_mb"] == 100
+            assert client.command_gets == 1, "a recorded run is not fetched again"
+            assert RobotCache(state)._recorded == {}
+            fresh = RobotCache(state)
+            await fresh.poll_once([ip], client)
+            assert client.command_gets == 1, "a restart reads recorded runs from the registry"
+    finally:
+        runner.robot_memory = real
 
 
 class RunClient:

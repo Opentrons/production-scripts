@@ -170,9 +170,15 @@ def query_runs(script_id: str = "", status: str = "", since: str = "", cursor: s
 
 
 def protocol_outcomes(robot: str = "", software: str = "", since: str = "") -> str:
-    """Finished protocol runs recorded by the drivers. counts covers every matching run, grouped by
-    robot, software (api_version), protocol, leg and outcome: quote counts and total for any
-    number, never the length of outcomes, which holds only the newest 20 rows. Filter by robot
+    """Finished protocol runs on any robot, whether a driver started them (source driver) or the
+    robot poller only saw them (source detected, leg empty). counts covers every matching run,
+    grouped by robot, software (api_version), protocol, leg and outcome, with avg_duration_s over
+    the runs that have one: quote counts and total for any number, never the length of outcomes,
+    which holds only the newest 20 rows. Each row has setup_s (created to started), duration_s
+    (started to completed), command_count, error_count, error_recovery, and robot memory in MB from
+    SSH samples taken while the run was live: mem_used_* is the robot's used RAM, server_rss_* the
+    robot-server process; start/end are the first and last samples, mem_samples how many. Null
+    memory means no sample was taken, not zero. Filter by robot
     (abr6), software (loose: "10.1" matches every 10.1 build, "10.1 alpha 6" matches
     10.1.0-alpha.6), or ISO UTC since. versions lists every software version recorded per robot; an
     empty list means no outcomes are recorded yet, not that no robot runs that version. For the
@@ -181,9 +187,16 @@ def protocol_outcomes(robot: str = "", software: str = "", since: str = "") -> s
     rows = abr_runner.query_outcomes(_state(), ip, software or None, since or None, limit=1_000_000)
     for row in rows:
         row["robot"] = _robot_name(row["robot_ip"])
-    groups = Counter((row["robot"], row["api_version"], row["protocol_name"], row["leg"], row["outcome"]) for row in rows)
+    groups: dict[tuple, list] = {}
+    for row in rows:
+        key = (row["robot"], row["api_version"], row["protocol_name"], row["leg"], row["outcome"])
+        groups.setdefault(key, []).append(row.get("duration_s"))
     fields = ("robot", "software", "protocol", "leg", "outcome")
-    counts = [{**dict(zip(fields, key)), "runs": n} for key, n in groups.items()]
+    counts = []
+    for key, durations in groups.items():
+        timed = [d for d in durations if d is not None]
+        avg = round(sum(timed) / len(timed), 1) if timed else None
+        counts.append({**dict(zip(fields, key)), "runs": len(durations), "avg_duration_s": avg})
     versions = abr_runner.outcome_versions(_state(), ip)
     for row in versions:
         row["robot"] = _robot_name(row["robot_ip"])

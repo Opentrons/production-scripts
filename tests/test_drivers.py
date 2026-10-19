@@ -87,6 +87,8 @@ def _drive(name, hours=None, clock=None, start=None, outcomes=OUTCOMES, on_run_s
         asyncio.run(mod.run(hours, start))
     except (_Done, _Boom):
         pass
+    except soak.RecoveryPause as exc:
+        events.append(("paused", str(exc)))
     finally:
         builtins.input = real_input
     return mod, events
@@ -108,6 +110,14 @@ def test_every_driver_runs_the_same_loop():
             expected.append(("jira", ip) if outcome == "error" else ("summary", protocol))
             expected.append(("reset",))
         assert events == expected, f"{name}:\n{events}\n!=\n{expected}"
+
+
+def test_runner_catalog_matches_the_drivers():
+    from abr_runner.runner import CATALOG, ROBOTS
+
+    drivers = {name: importlib.import_module(f"protocol_runs.{name}").ROBOT_IP for name in DRIVERS}
+    assert dict(CATALOG) == drivers
+    assert all(ROBOTS.get(name, ip) == ip for name, ip in drivers.items()), "ROBOTS disagrees with a driver"
 
 
 def test_twelve_hour_shift_stops_before_a_protocol_that_would_overrun():
@@ -161,6 +171,53 @@ def test_resume_point():
     assert checkpoint.resume_point(cp("forward", "report"), "resume") == (1, "launch")
     assert checkpoint.resume_point(cp("forward", "reset"), "resume") == (1, "launch")
     assert checkpoint.resume_point(cp("reverse", "reset"), "resume") == (0, "launch")
+    assert checkpoint.resume_point(cp("forward", "recovery"), "resume") == (0, "run")
+    assert "without filing it again" in checkpoint.describe_resume(cp("forward", "recovery"))
+
+
+def test_recovery_is_ticketed_then_stops_without_resetting():
+    mod = importlib.import_module("protocol_runs.abr2")
+    _clear(mod.ROBOT_IP)
+    _, events = _drive("abr2", outcomes=["recovery"])
+    assert events[:3] == [
+        ("connect", mod.ROBOT_IP, True),
+        ("launch", mod.START_PROTOCOL),
+        ("outcome", "recovery"),
+    ], events
+    assert events[3] == ("jira", mod.ROBOT_IP), events
+    assert events[4][0] == "paused" and len(events) == 5, events
+    cp = checkpoint.load_checkpoint(mod.ROBOT_IP)
+    assert cp["leg"] == "forward" and cp["phase"] == "recovery" and cp["outcome"] == "error", cp
+
+
+def test_resume_after_recovery_waits_and_does_not_ticket_again():
+    mod = importlib.import_module("protocol_runs.abr2")
+    _clear(mod.ROBOT_IP)
+    checkpoint.save(mod.ROBOT_IP, leg="forward", protocol=mod.START_PROTOCOL, phase="recovery")
+    _, events = _drive("abr2", start="resume", outcomes=["error", "error"])
+    assert events[:7] == [
+        ("connect", mod.ROBOT_IP, False),
+        ("outcome", "error"),
+        ("reset",),
+        ("launch", mod.REVERSE_PROTOCOL),
+        ("outcome", "error"),
+        ("jira", mod.ROBOT_IP),
+        ("reset",),
+    ], events
+
+
+def test_resume_after_recovery_with_no_run_on_screen_tickets_the_next_error():
+    mod = importlib.import_module("protocol_runs.abr2")
+    _clear(mod.ROBOT_IP)
+    checkpoint.save(mod.ROBOT_IP, leg="forward", protocol=mod.START_PROTOCOL, phase="recovery")
+    _, events = _drive("abr2", start="resume", outcomes=["error"], on_run_screen=False)
+    assert events[:5] == [
+        ("connect", mod.ROBOT_IP, False),
+        ("reset",),
+        ("launch", mod.REVERSE_PROTOCOL),
+        ("outcome", "error"),
+        ("jira", mod.ROBOT_IP),
+    ], events
 
 
 def test_crash_at_launch_is_checkpointed_and_resumes_the_same_protocol():

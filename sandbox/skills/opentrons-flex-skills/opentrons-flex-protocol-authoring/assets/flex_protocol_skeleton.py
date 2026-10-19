@@ -3,12 +3,10 @@ Opentrons Flex protocol skeleton.
 
 Copy this file and fill in the specifics. Everything in ALL_CAPS_ANGLE_BRACKETS or
 marked TODO is a placeholder. Confirm every labware / pipette / module string and
-the apiLevel against the allow-list / installed opentrons package before running —
+the apiLevel against the docs before running —
 the strings below are patterns, not guaranteed-current identifiers.
 
-Docs: /workspace/knowledge/python-api/docs/index.md
-Step groups: /workspace/knowledge/python-api/docs/groups.md
-Cheatsheet: /workspace/knowledge/python-api/cheatsheet.md
+Docs: https://docs.opentrons.com/python-api/
 
 Deck layout (edit to match this protocol):
 #        1            2             3               4 (staging)
@@ -136,7 +134,6 @@ def run(protocol: protocol_api.ProtocolContext):
 
     # ============================================================
     # 8. PROTOCOL STEPS (wrap each phase in group_steps)
-    # Docs: /workspace/knowledge/python-api/docs/groups.md
     # ============================================================
     with protocol.group_steps(
         name="Setup complete",

@@ -7,8 +7,7 @@ description: Heater-Shaker Module V1: latch open/close around gripper moves, RPM
 
 Used mostly in extraction and high-volume protocols to mix by shaking (gentler and
 faster than pipette mixing for bead binding) and to dry beads with heat. It occupies
-one slot and needs an adapter matched to the plate. Module howto:
-`/workspace/knowledge/python-api/docs/modules/heater-shaker.md`.
+one slot and needs an adapter matched to the plate.
 
 ## Loading
 

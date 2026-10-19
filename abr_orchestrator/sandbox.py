@@ -9,7 +9,7 @@ from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 
-from agent.agent_setup import _RelativePathShell, claim_skills_dir, prune_skills
+from agent.agent_setup import _RelativePathShell, claim_skills_dir, prune_skills, sandbox_env
 from utils.ripgrep import ensure_ripgrep
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -51,12 +51,7 @@ def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
         root=scratch.resolve().as_posix(),
         extra_path_grants=tuple(grants),
         environment=Environment(
-            value={
-                "TMPDIR": tmp_path,
-                "TMP": tmp_path,
-                "TEMP": tmp_path,
-                "PATH": os.environ["PATH"],
-            }
+            value=sandbox_env(TMPDIR=tmp_path, TMP=tmp_path, TEMP=tmp_path, PATH=os.environ["PATH"])
         ),
     )
 

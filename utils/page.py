@@ -1,4 +1,5 @@
 import asyncio
+import os
 import re
 import traceback
 from contextlib import asynccontextmanager
@@ -32,6 +33,12 @@ SETTLE_MS = 30_000
 # A second "Return to dashboard" tap navigates again when its dismiss settles, which
 # clobbers any route set in the meantime. The dashboard must hold this long first.
 STABLE_S = 5
+# A screen no agent can clear (door open, hardware fault) needs a person, not more agents.
+MAX_DASHBOARD_AGENTS = int(os.environ.get("ABR_MAX_DASHBOARD_AGENTS", 10))
+
+
+class DashboardError(RuntimeError):
+    """The display never reached #/dashboard, even after MAX_DASHBOARD_AGENTS agents."""
 
 
 def is_dashboard(route: str) -> bool:
@@ -66,7 +73,8 @@ async def ensure_dashboard(page):
     """Every driver starts on #/dashboard. Dashboard agents are spawned until it is there.
 
     Each agent is cancelled as soon as the route is #/dashboard. An agent that ends
-    any other way (final answer, max turns, error) is replaced by a new one.
+    any other way (final answer, max turns, error) is replaced by a new one, up to
+    MAX_DASHBOARD_AGENTS; then DashboardError stops the driver for a person.
     """
     attempt = failures = 0
     while True:
@@ -76,6 +84,10 @@ async def ensure_dashboard(page):
             route = await _route(page)
             if is_dashboard(route):
                 return
+        if attempt >= MAX_DASHBOARD_AGENTS:
+            raise DashboardError(
+                f"{page.robot_ip} is still on {route} after {attempt} dashboard agents; it needs a person"
+            )
         attempt += 1
         print(f"{page.robot_ip} is on {route}; dashboard agent attempt {attempt}", flush=True)
         # The dashboard agent attaches over CDP itself. Drop our connection first.
@@ -165,14 +177,16 @@ async def errored(page):
 
 
 async def wait_for_run_outcome(page, timeout=0) -> str:
-    # timeout=0: wait indefinitely until the run finishes or errors
-    # The summary header is one of "Run completed", "Run completed with
-    # warnings", "Run failed", "Run canceled" or "Run canceled with errors".
+    """"completed", "error" (failed or canceled summary), or "recovery" (paused in error recovery).
+
+    timeout=0 waits until one of those is on screen. The summary header is one of "Run completed",
+    "Run completed with warnings", "Run failed", "Run canceled" or "Run canceled with errors".
+    """
     summary = page.get_by_text(re.compile(r"^Run (completed|failed|canceled)")).first
     recovery = page.get_by_text("Launch recovery mode", exact=True)
     await summary.or_(recovery).first.wait_for(state="visible", timeout=timeout)
     if await errored(page):
-        return "error"
+        return "recovery"
     header = (await summary.inner_text()).strip()
     return "completed" if header.startswith("Run completed") else "error"
 

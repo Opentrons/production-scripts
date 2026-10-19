@@ -1,6 +1,6 @@
 ---
 name: flex-liquid-handling
-description: Accuracy-sensitive pipetting for library prep and extraction: NGS indexing PCR setup, reaction/master mix, primer/adaptor addition, beads, EtOH, supernatant, and any ≤50 µL reagent-into-sample work. Covers p50-vs-p1000 selection, flow rates, blow-out/air-gap, push_out, conditioning vs master-mix transfer, mix reps, Z-offsets. MUST OPEN before module skills for NGS / library prep / indexing PCR / reaction-mix / primer addition / ≤50 µL with a p50 — then MUST read_skill_resource("flex-liquid-handling", "references/handling-patterns.md") before writing (master-mix push_out/air_gap and bead code live there). SKIP only plain bulk aqueous transfer/distribute with factory defaults (prefer liquid classes via RAG then).
+description: Accuracy-sensitive pipetting for library prep and extraction: NGS indexing PCR setup, reaction/master mix, primer/adaptor addition, beads, EtOH, supernatant, and any ≤50 µL reagent-into-sample work. Covers p50-vs-p1000 selection, flow rates, blow-out/air-gap, push_out, conditioning vs master-mix transfer, mix reps, Z-offsets. MUST OPEN before module skills for NGS / library prep / indexing PCR / reaction-mix / primer addition / ≤50 µL with a p50 — then MUST read references/handling-patterns.md before writing (master-mix push_out/air_gap and bead code live there). SKIP only plain bulk aqueous transfer/distribute with factory defaults (prefer liquid classes then).
 ---
 
 # Flex Liquid Handling Best Practices
@@ -12,12 +12,7 @@ just because the liquid is aqueous — volume accuracy still requires p50 select
 and the patterns below. Skip only for plain bulk aqueous `transfer` / `distribute`
 when factory defaults are fine, or use Flex liquid classes via
 `protocol.get_liquid_class("water"|"glycerol_50"|"ethanol_80")` +
-`transfer_with_liquid_class` (confirm with `lookup_api_method` / cheatsheet
-paths under `/workspace/knowledge/python-api/docs/liquid-classes/`).
-
-API howtos: `/workspace/knowledge/python-api/docs/building-block-commands/liquids.md`,
-`/workspace/knowledge/python-api/docs/complex-commands/`, and
-`/workspace/knowledge/python-api/docs/liquid-classes/` — see cheatsheet.
+`transfer_with_liquid_class`.
 
 Factory defaults are tuned for speed with aqueous liquids, not library-prep
 accuracy — most bugs here are volume shortfalls from too-fast flow rates,

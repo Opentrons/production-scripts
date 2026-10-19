@@ -7,9 +7,7 @@ description: Non-trivial tip strategy: tip sizes, 96-ch/8-ch/SINGLE/COLUMN modes
 
 Tip handling is where the Flex differs most from the OT-2 and where the subtle,
 run-breaking bugs live (SINGLE-mode collisions, out-of-tips mid-phase, low-volume
-inaccuracy). Get the strategy right up front. Tip API howto:
-`/workspace/knowledge/python-api/docs/building-block-commands/pipette-tips.md`
-and `/workspace/knowledge/python-api/docs/pipettes/partial-tip-pickup.md`.
+inaccuracy). Get the strategy right up front.
 
 ## Tip size selection
 

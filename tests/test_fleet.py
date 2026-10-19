@@ -183,10 +183,8 @@ def main():
             "screen",
             "driver",
             "general",
-            "protocol",
         }
         assert by_name["error"]["availability"] == "Not connected to the loop"
-        assert by_name["protocol"]["availability"] == "Turned off"
         assert by_name["jira"]["counts_24h"]["total"] == 1
         assert by_name["jira"]["instances"][0]["status"] == "Stopped unexpectedly"
         assert agents_catalog.invocations(state, "jira")["invocations"][0]["agent"] == "jira"

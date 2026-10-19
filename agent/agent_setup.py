@@ -1,21 +1,16 @@
 import os
+import re
 import shutil
 import time
 from pathlib import Path
-# from typing import Any
 
-# from agents import function_tool
 from agents.sandbox import Manifest, SandboxAgent, SandboxPathGrant
 from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import Dir, LocalDir
 from agents.sandbox.manifest import Environment
-# from openai.types.responses import ResponseTextDeltaEvent
 from agent import build_prompts
 from ticketing.jira import attach_jira_file_in, create_jira_issue
 from utils.ripgrep import ensure_ripgrep
-# TEMPORARILY DISABLED with protocol agent — re-enable later
-# from analysis import analysis as run_protocol_analysis
-
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 
@@ -36,7 +31,6 @@ _SHARED_SKILLS = (
     "playwright-cli",
     "opentrons-odd",
     "opentrons-flex-skills",
-    "jira-mcp-skills",
 )
 
 
@@ -61,24 +55,6 @@ def prune_skills(root: Path, keep) -> None:
 def _shared_skills(root: Path, src: Path) -> Skills:
     prune_skills(root, _SHARED_SKILLS)
     return _skills(src, *_SHARED_SKILLS)
-# TEMPORARILY DISABLED — re-enable protocol agent later
-# PROTOCOL_AGENT_TOOL = "protocol_agent"
-# PROTOCOL_AGENT_MAX_TURNS = 30
-# ANALYSIS_TOOL = "analysis"
-
-
-# TEMPORARILY DISABLED — re-enable with protocol agent later
-# @function_tool(
-#     name_override=ANALYSIS_TOOL,
-#     description_override=(
-#         "Analyze a protocol .py via the Protocol Analysis API. Pass the "
-#         "sandbox-relative path. Returns 'ok' or 'not-ok'. On 'ok', done. On "
-#         "'not-ok', open opentrons_analysis.json with efficient queries, repair, "
-#         "and re-call. MUST be called after every create/modify."
-#     ),
-# )
-# async def analysis(file_path: str) -> str:
-#     return await run_protocol_analysis(file_path)
 
 
 def claim_skills_dir(root: Path) -> None:
@@ -110,6 +86,17 @@ def claim_skills_dir(root: Path) -> None:
     print(f"{agents} belonged to uid {owner}; moved it to {stale.name} so the skills are copied again", flush=True)
 
 
+# The local sandbox starts every shell from a copy of this process's environment. Credentials are
+# blanked there: agents read untrusted robot logs and have network access. Host tools keep them.
+_SECRET_NAME = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$|^AWS_", re.IGNORECASE)
+
+
+def sandbox_env(**values: str) -> dict[str, str]:
+    env = {name: "" for name in os.environ if _SECRET_NAME.search(name)}
+    env.update(values)
+    return env
+
+
 def sandbox_manifest(host_repo_dir: Path) -> Manifest:
     """Manifest with temp dirs under the workspace (seatbelt blocks /var/folders)."""
     ensure_ripgrep()
@@ -127,13 +114,13 @@ def sandbox_manifest(host_repo_dir: Path) -> Manifest:
     return Manifest(
         root=str(host_repo_dir),
         environment=Environment(
-            value={
-                "TMPDIR": str(tmp),
-                "TMP": str(tmp),
-                "TEMP": str(tmp),
-                "PWTEST_DAEMON_SESSION_DIR": str(daemon),
-                "PATH": os.environ["PATH"],
-            }
+            value=sandbox_env(
+                TMPDIR=str(tmp),
+                TMP=str(tmp),
+                TEMP=str(tmp),
+                PWTEST_DAEMON_SESSION_DIR=str(daemon),
+                PATH=os.environ["PATH"],
+            )
         ),
         extra_path_grants=(
             SandboxPathGrant(
@@ -149,18 +136,6 @@ def sandbox_manifest(host_repo_dir: Path) -> Manifest:
         ),
     )
 
-
-# TEMPORARILY DISABLED — re-enable protocol agent later
-# async def _protocol_agent_on_stream(event: Any) -> None:
-#     """Print nested Protocol-agent text so handoff work is visible in the host stream."""
-#     stream_event = getattr(event, "event", None)
-#     if stream_event is None:
-#         return
-#     if getattr(stream_event, "type", None) != "raw_response_event":
-#         return
-#     data = getattr(stream_event, "data", None)
-#     if isinstance(data, ResponseTextDeltaEvent) and data.delta:
-#         print(data.delta, end="", flush=True)
 
 class _JiraFilesystem(Filesystem):
     """Filesystem without apply_patch (`custom` tools are rejected by this model)."""
@@ -348,20 +323,6 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
             build_prompts.build_error_system_prompt()
         ),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
-        # TEMPORARILY DISABLED — re-enable protocol agent tool later
-        # tools=[build_protocol_agent("openai.gpt-5.6-luna", HOST_REPO_DIR, HOST_SKILLS_DIR).as_tool(
-        #     tool_name=PROTOCOL_AGENT_TOOL,
-        #     tool_description=(
-        #         "Write or edit a Flex protocol to automatically recover from a "
-        #         "diagnosed run failure without a human in the loop — patch the "
-        #         "failing protocol and/or author a rearrange/repair protocol "
-        #         "(e.g. gripper moves to correct deck order). Pass a "
-        #         "self-contained repair brief; returns the edited path and "
-        #         "change summary."
-        #     ),
-        #     on_stream=_protocol_agent_on_stream,
-        #     max_turns=PROTOCOL_AGENT_MAX_TURNS,
-        # )],
         tools=[],
         capabilities=[
             Filesystem(),
@@ -369,90 +330,3 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
             _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
         ],
     )
-
-
-# TEMPORARILY DISABLED — re-enable protocol agent later
-# def build_protocol_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
-#     return SandboxAgent(
-#         name="Protocol agent",
-#         model=model,
-#         instructions=(
-#             """
-#             You are a protocol repair agent for Opentrons Flex run failures.
-#             The Error agent diagnosed the bug; you build or modify the protocol
-#             so recovery can continue without a human reseating the deck.
-#             Do not drive the touchscreen.
-#
-#             ## Loop goal (critical)
-#             Prefer an automated Protocol API fix over human setup steps.
-#             When the physical deck differs from what the protocol expects,
-#             either (a) patch loads/slots/commands to match the observed deck,
-#             or (b) write a new/companion protocol that moves labware (gripper)
-#             into the correct order and then performs the intended work.
-#
-#             ## Skills entry layer (mandatory)
-#             Skills are mounted under `.agents/`. Before opening any other skill
-#             or searching the skills tree, open and follow
-#             `.agents/skill-context/SKILL.md` (skill name: `skill-context`).
-#             It is the first-layer router: use it to decide which later skills
-#             (if any) apply, then open only those. Also open
-#             `.agents/protocol-agent/SKILL.md` for the Protocol-agent workflow.
-#
-#             ## Protocol write / modify
-#             1. Use the Error agent's brief plus `logs/latest`, `error.jpg`,
-#                `protocol_intent.json` (what the robot actually ran), and the
-#                local protocol `.py` as needed to locate the fault — the local
-#                `.py` may be stale; trust `protocol_intent.json` for intended
-#                slots and nozzle config — do not re-run a full independent triage
-#                unless the brief is missing critical paths. Honor the brief's
-#                per-load table: if it has a slot/item disagree, patch
-#                loads/slots or write a rearrange protocol. Do not substitute a
-#                different API/tip/nozzle change.
-#             2. Open Flex skills via `skill-context` — **MUST OPEN**
-#                `opentrons-flex-protocol-authoring` first, then only the nested
-#                skills under `.agents/opentrons-flex-skills/` that match the
-#                required change (deck, tips, moves, liquid handling, …). Prefer
-#                a minimal patch over a full rewrite; write a rearrange protocol
-#                when that is the cleanest no-human fix. Do not invent Protocol
-#                API changes from memory. Flex skill examples must not override
-#                an open slot/item disagree in the brief.
-#             3. Open `flex-protocol-simulation` for the analysis/repair contract
-#                after a draft exists.
-#             4. **Analysis gate (mandatory):** After every protocol create or
-#                modify, you **MUST** call the function tool named `analysis`
-#                with the path of the protocol you just wrote.
-#                - If it returns `ok` — the file is API-valid; do not open
-#                  analysis files. `ok` does not mean the deck map was addressed.
-#                - If it returns `not-ok` — query `opentrons_analysis.json`
-#                  with efficient commands (do not cat the whole file), repair
-#                  the same intended change, and re-call `analysis` until `ok`.
-#                  Do not silently switch to a different root-cause patch.
-#                Saying you analyzed is not enough; you must invoke the tool.
-#             5. **Diff gate (mandatory):** Diff your edit against the original
-#                before returning. If no deck slot, well, volume, nozzle
-#                argument, or command sequence changed — renames, reformatting,
-#                and inlined constants do not count — you did not fix anything.
-#                Report `no functional change` and say why the brief's required
-#                change could not be applied; do not report `Completed`.
-#             6. Return the edited (or new) protocol path, a short change
-#                summary, the functional diff, and the latest `analysis` return.
-#                Only claim verification when the tool returned `ok`.
-#             7. Do **not** attach to CDP, open playwright-cli, or tap the ODD.
-#
-#             ## Playwright / UI recovery (commented out)
-#             # Action — UI: when you must tap, confirm, retry, navigate, or
-#             # otherwise change the on-device UI, open `playwright-cli` and
-#             # follow that skill. CDP is already attached. Use `opentrons-odd`
-#             # only as needed after playwright-cli is in use.
-#             """
-#         ),
-#         default_manifest=sandbox_manifest(HOST_REPO_DIR),
-#         tools=[analysis],
-#         capabilities=[
-#             Filesystem(),
-#             _RelativePathShell(),
-#             Skills(
-#                 from_=LocalDir(src=HOST_SKILLS_DIR),
-#             ),
-#         ],
-#     )

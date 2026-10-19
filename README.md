@@ -9,49 +9,41 @@ continues.
 ## How a 24/7 run works
 
 ```
-python3 main.py <robot>
+python3 main.py <robot> [24/7|12/7] [forward|reverse|resume]
         │
         ▼
-protocol_runs/<robot>.py
+protocol_runs/<robot>.py  →  utils/soak.py (the same loop for every robot)
         │
         ├─ connect(ip)              attach to the ODD over CDP (:9223)
         ├─ Launch(...).run()        tap through setup and start the protocol
-        ├─ wait_for_run_outcome()   block until the run finishes or errors
-        ├─ jira_agent(ip)           on error: collect logs and file a Jira bug
-        └─ reset()                  return to the protocol list and repeat
+        ├─ wait_for_run_outcome()   completed | error | recovery
+        ├─ summary or Jira agent    completed: summary report; error: file a Jira bug
+        └─ reset()                  back to the dashboard, then the other protocol
 ```
 
-1. `main.py` loads `protocol_runs.<robot>` and calls its `run()`.
+1. `main.py` loads `protocol_runs.<robot>` and calls its `run()`, which calls
+   `utils.soak.soak` with the robot's forward/reverse `Launch` pair.
 2. `connect` attaches Playwright to the Flex's existing Chromium on port
    `9223` and opens the protocols list.
 3. `Launch` finds the protocol row by name and Date Added, then walks the
-   setup screens and starts the run.
+   setup screens and starts the run. A control that never appears gets two
+   screen agents, then the driver stops with `StepError`.
 4. `wait_for_run_outcome` waits until the ODD shows a run summary
    (`Run completed`, `Run failed`, `Run canceled`, including the warning
-   variants) or `Launch recovery mode`. It returns `"completed"` or `"error"`.
-5. On `"error"`, the driver calls `jira_agent`, which bundles the latest run's
-   logs and opens a Jira bug.
-6. `reset` returns to the dashboard, then back to the protocols list, and the
-   loop starts the other protocol.
+   variants) or `Launch recovery mode`.
+5. Completed: the summary agent writes a report in the background. Error: the
+   Jira agent bundles the latest run's logs and opens a bug. Recovery: the run
+   is ticketed, then the driver stops with `RecoveryPause` and leaves the run
+   paused for a person.
+6. `reset` gets the display back to the dashboard (dashboard agents, at most
+   ten, then `DashboardError`), and the loop starts the other protocol.
 
-The standard loop alternates a forward protocol and a reverse protocol forever:
+`utils/checkpoint.py` saves the leg and phase to `<state>/drivers/<ip>.json`;
+`resume` continues from there. `12/7` stops before a protocol whose median past
+duration would overrun twelve hours.
 
-```python
-async with connect(ROBOT_IP) as page:
-    start = Launch(page, START_PROTOCOL, "9/21/26")
-    reverse = Launch(page, REVERSE_PROTOCOL, "9/21/26")
-    while True:
-        for launch in (start, reverse):
-            await launch.run()
-            if await wait_for_run_outcome(page) == "error":
-                await agent_runner.jira_agent(ROBOT_IP)
-            await reset(page)
-```
-
-`abr9` stops the process after an error instead of continuing. `abr10` and
-`abr14` ask on stdin before continuing. `abr14` also writes a run summary
-after every run, and it starts by waiting for a run that is already in
-progress.
+For the runner, the orchestrator, and the agents, read
+[`ENGINEERING_HANDOFF.md`](ENGINEERING_HANDOFF.md).
 
 ## Running a robot
 
@@ -80,10 +72,10 @@ Start the loop for a robot that already has a driver:
 python3 main.py abr5
 ```
 
-That is the same as `python3 -m protocol_runs.abr5`. Stop it with Ctrl-C.
-Leave the robot's touchscreen on the protocols list before starting; `connect`
-routes there, but a modal or an in-progress run will block the first launch.
-`abr14` is the exception: it expects a run to already be underway.
+Stop it with Ctrl-C. `python3 main.py abr5 24/7 resume` picks up where the
+last driver stopped, including waiting on a run that is still on the robot.
+A fresh start resets the display first; a modal it cannot clear stops the
+driver with `DashboardError`.
 
 Collect logs without starting the loop:
 
@@ -95,8 +87,9 @@ python3 logs/robot_logs.py <robot-ip> <storage-directory>
 
 Each file in `protocol_runs/` is one robot. Copy an existing driver and set:
 
-- `ROBOT_IP` — the address this driver connects to. `robots.py` is only a
-  name-to-IP reference; the driver does not read it.
+- `ROBOT_IP` — the address this driver connects to. Add the driver to
+  `CATALOG` in `abr_runner/runner.py` too; `tests/test_drivers.py` checks they
+  match.
 - `START_PROTOCOL` / `REVERSE_PROTOCOL` — the names shown on the protocols
   list. Both protocols must already be uploaded to the robot.
 - The date string passed to `Launch` — must appear in that row's Date Added
@@ -114,19 +107,19 @@ Each file in `protocol_runs/` is one robot. Copy an existing driver and set:
 `abr1` and `abr2` use `setup_steps` to pick a CSV. Protocols that skip
 confirm, offsets, or the proceed screen set the matching flag to `False`.
 
-`wait_for_run_outcome` waits indefinitely (`timeout=0`). Pass a millisecond
-timeout when a robot should give up if the summary never appears.
-
 ## Repo layout
 
 | Path | Purpose |
 |---|---|
 | `main.py` | `python3 main.py <robot>` loads `protocol_runs.<robot>` and runs it |
-| `protocol_runs/` | One 24/7 driver per robot |
+| `protocol_runs/` | One driver per robot: IP, protocol names, upload dates, setup flags |
+| `utils/soak.py` | The forward/reverse loop every driver runs |
+| `utils/checkpoint.py` | Where a driver is, so it can resume |
 | `utils/launch.py` | `Launch` — select a protocol and start the run |
 | `utils/page.py` | ODD helpers: `connect`, `tap`, `protocol_row`, `wait_for_run_outcome`, `reset` |
-| `robots.py` | Name → IP reference. Drivers use their own `ROBOT_IP` |
-| `agent/` | Sandboxed agents. The 24/7 loop calls `jira_agent`; `summary_agent`, `error_agent`, and `general_agent` are available for other workflows |
+| `agent/` | Sandboxed specialist agents (summary, Jira, error, dashboard, screen, driver, general) |
+| `abr_runner/` | Starts and supervises driver processes; the SQLite registry |
+| `abr_orchestrator/` | Chat agent and web API over the runner and registry |
 | `logs/` | Pull robot logs, the recovery image, and protocol intent. `artifact_cache.py` reuses artifacts for the same run |
 | `ticketing/` | Create a Jira bug and attach files |
 | `database/` | SQLite history for agent chats |

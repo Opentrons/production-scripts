@@ -10,10 +10,7 @@ stays consistent across sessions, and never carries the whole catalog in context
    sequencing, the "why". They do **not** hold volatile facts as authoritative
    content: exact labware/pipette/module load-name strings and the current stable
    `apiLevel` change when Opentrons ships new definitions. Every identifier in these
-   skills is a *pattern* to confirm against the installed `opentrons` package or
-   the sandbox howto tree (`/workspace/knowledge/python-api/docs/`, map in
-   `cheatsheet.md`) before delivery. Prefer `lookup_api_method` / the product
-   corpus for signatures.
+   skills is a *pattern* to confirm against the public docs before delivery.
 2. **Skills improve the draft, never certify it.** In this product a protocol is
    only verified after a clean **Protocol Analysis API** pass and human review of
    the science. The sandbox may run `opentrons_simulate` as an optional self-check;
@@ -35,18 +32,17 @@ Suggested open order (do not open skills the request does not need):
 | 3. Deck | `flex-deck-conventions` | Modules, slot conflicts, distinct named vessels |
 | 4. Modules | thermocycler / temperature-module / magnetic-block / heater-shaker | Only modules actually used |
 | 5. Moves | `flex-move-labware` | Gripper `move_labware` only |
-| 6. Gate | `flex-protocol-simulation` | **Last**, after a draft exists |
 
-**Indexing PCR example (≤8 opens):** authoring → liquid-handling → tip-management
-→ deck-conventions → thermocycler → temperature-module → move-labware → simulation.
-MUST `read_skill_resource("flex-liquid-handling", "references/handling-patterns.md")`
+**Indexing PCR example (≤7 opens):** authoring → liquid-handling → tip-management
+→ deck-conventions → thermocycler → temperature-module → move-labware.
+MUST read `flex-liquid-handling/references/handling-patterns.md`
 after opening liquid-handling for NGS / indexing PCR / reaction-mix work.
 
 ## When to open the authoring skill
 
 **`opentrons-flex-protocol-authoring`** holds the full file scaffold, runtime
 parameters, liquid loading guide, dry-run mode, safety interlocks,
-step grouping (`/workspace/knowledge/python-api/docs/groups.md`, API 2.29+), and
+step grouping (API 2.29+), and
 technique routing. **MUST OPEN first** for every Flex protocol write — including
 trivial single transfers. Skipping authoring is incorrect.
 
@@ -63,25 +59,15 @@ trivial single transfers. Skipping authoring is incorrect.
 | `flex-thermocycler` | technique | lid/block control, profiles, lid-temp management, dry-run |
 | `flex-temperature-module` | technique | chilling reagents; PCR-adapter Z-height rule |
 | `flex-heater-shaker` | technique | latch bracketing, RPM conventions, heated drying |
-| `flex-protocol-simulation` | validation | host analysis-gate contract + repair from diagnostics |
 
-## Sandbox API docs (API 2.29)
+## API docs
 
-- Cheatsheet (also injected into the system prompt):
-  `/workspace/knowledge/python-api/cheatsheet.md`
-- Docs root: `/workspace/knowledge/python-api/docs/`
-- Step grouping: `/workspace/knowledge/python-api/docs/groups.md`
-- Liquid classes: `/workspace/knowledge/python-api/docs/liquid-classes/`
-- Moving labware: `/workspace/knowledge/python-api/docs/moving-labware.md`
-
-Public mirror (optional): https://docs.opentrons.com/python-api/
+https://docs.opentrons.com/python-api/
 
 ## Notes
 
 Each skill folder follows Anthropic's skill conventions: YAML frontmatter with a
 `name` and a triggering-focused `description`, imperative instructions, and
 progressive disclosure (a lean SKILL.md with bulk detail in `references/`).
-The authoring skill intentionally inlines the full skeleton so one `open_skill`
-call (MUST OPEN first on every Flex write) is enough for structural consistency.
-
-When changing any skill description or body, bump `CONFIG.skills_version`.
+The authoring skill intentionally inlines the full skeleton so opening it once
+is enough for structural consistency.

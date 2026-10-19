@@ -7,8 +7,7 @@ description: Temperature Module Gen2 for chilling/heating reagents (typically 4 
 
 Keeps reagents at a set temperature (usually 4 °C for enzymes and master mixes). The
 module itself is simple; the one thing that repeatedly breaks protocols is the
-adapter choice. Module howto:
-`/workspace/knowledge/python-api/docs/modules/temperature-module.md`.
+adapter choice.
 
 ## Basic operations
 

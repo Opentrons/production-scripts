@@ -25,10 +25,13 @@ def record_outcome(robot_ip, where, outcome):
         state = runner._state()
         if not (state / "registry.db").is_file():
             return
-        health, latest = {}, {}
+        health, latest, commands = {}, {}, None
         try:
             health = _robot_get(robot_ip, "/health")
             latest = (_robot_get(robot_ip, "/runs?pageLength=1").get("data") or [{}])[-1]
+            if latest.get("id"):
+                meta = _robot_get(robot_ip, f"/runs/{latest['id']}/commands?pageLength=1").get("meta") or {}
+                commands = meta.get("totalLength")
         except (requests.RequestException, ValueError) as exc:
             print(f"outcome recorded without robot details: {exc}", flush=True)
         runner.record_outcome(
@@ -41,16 +44,29 @@ def record_outcome(robot_ip, where, outcome):
             health=health,
             robot_run=latest,
         )
+        if latest.get("startedAt") and latest.get("completedAt"):
+            latest["protocolName"] = where.get("protocol")
+            runner.record_run_stats(state, robot_ip, latest, outcome, health=health, command_count=commands)
         print(f"outcome {outcome} on software {health.get('api_version') or 'unknown'}", flush=True)
     except Exception:
         print("could not record the protocol outcome; protocol loop continues", flush=True)
         traceback.print_exc()
 
 
+class RecoveryPause(RuntimeError):
+    """The run is paused in error recovery. A person (or the error agent) acts before the loop goes on."""
+
+
 async def soak(robot_ip, launches, hours=None, start=None):
-    """launches(page) returns the (forward, reverse) Launch pair."""
+    """launches(page) returns the (forward, reverse) Launch pair.
+
+    A run that pauses in error recovery is ticketed, then the driver stops with RecoveryPause instead
+    of cancelling it. Resuming waits for that run to end; its first outcome is not ticketed again.
+    """
     shift = Shift(robot_ip, hours)
-    leg, phase = resume_point(load_checkpoint(robot_ip), start)
+    checkpoint = load_checkpoint(robot_ip)
+    leg, phase = resume_point(checkpoint, start)
+    ticketed = start == "resume" and (checkpoint or {}).get("phase") == "recovery"
     print(f"starting the {LEGS[leg]} leg at {phase} ({start or 'forward'})", flush=True)
     async with connect(robot_ip, reset_first=phase == "launch") as page:
         legs = launches(page)
@@ -67,16 +83,25 @@ async def soak(robot_ip, launches, hours=None, start=None):
                     await launch.run()
                     launched = True
                 if launched or await on_run_screen(page):
-                    save(robot_ip, **where, phase="run")
+                    save(robot_ip, **where, phase="recovery" if ticketed else "run")
                     outcome = await wait_for_run_outcome(page)
-                    save(robot_ip, **where, phase="report", outcome=outcome)
+                    paused = outcome == "recovery"
+                    if paused:
+                        outcome = "error"
+                    save(robot_ip, **where, phase="recovery" if paused else "report", outcome=outcome)
                     await asyncio.to_thread(record_outcome, robot_ip, where, outcome)
-                    if outcome == "error":
-                        await agent_runner.file_jira(robot_ip)
-                    else:
+                    if outcome == "completed":
                         agent_runner.start_summary_agent(robot_ip, launch.protocol_name)
+                    elif not ticketed:
+                        await agent_runner.file_jira(robot_ip)
+                    if paused:
+                        raise RecoveryPause(
+                            f"the {LEGS[leg]} run ({launch.protocol_name}) on {robot_ip} is paused in error "
+                            "recovery; recover or cancel it on the robot, then resume the driver"
+                        )
                 else:
                     print(f"no run on the screen; the {LEGS[leg]} run already ended", flush=True)
+                ticketed = False
                 save(robot_ip, **where, phase="reset")
                 await reset(page)
                 leg, phase = 1 - leg, "launch"

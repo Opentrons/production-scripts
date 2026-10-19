@@ -62,9 +62,12 @@ Chromium already running on the robot's on-device display over Chrome DevTools
 Protocol on port 9223. It does not launch a browser. The launch helper finds
 the protocol row by display name and Date Added, walks that protocol's setup
 screens, and starts the run. The wait helper blocks until the screen shows a
-run summary or "Launch recovery mode", and classifies the outcome as completed
-or error. Completed includes the warning variant. Failed, canceled, and
-recovery all count as error.
+run summary or "Launch recovery mode", and classifies the outcome as completed,
+error, or recovery. Completed includes the warning variant. Failed and
+canceled are error. A run paused in error recovery is ticketed as an error,
+then the driver stops with `RecoveryPause` and leaves the run paused: a person
+(or the error agent) recovers or cancels it on the robot, and a resume waits
+for that run to end without ticketing it again.
 
 After every outcome the driver returns to the protocol list. Getting there is
 itself an agent problem. The touchscreen's navigation after a run is
@@ -74,14 +77,16 @@ dashboard, it deploys the dashboard agent, which is allowed to tap the screen
 through a command-line Playwright session attached to the same display. A
 watcher cancels that agent as soon as the screen URL is the dashboard and not
 a run page, and the reset path spawns another one if the agent stops anywhere
-else. Only then does the driver open the protocol list and start the other
-protocol.
+else, up to ten (`ABR_MAX_DASHBOARD_AGENTS`). After that the driver stops with
+`DashboardError` for a person. The dashboard agent never cancels a run or acts
+on an error-recovery screen. Only then does the driver open the protocol list
+and start the other protocol.
 
 On an error outcome the driver awaits the Jira agent and then continues. The
 Jira call is wrapped so an agent failure is logged and the loop still resets
 the robot. On a completed outcome the driver starts the summary agent on a
 daemon thread and does not wait for it. The error-diagnosis agent is not on
-this loop. Protocol repair is turned off inside that agent's instructions.
+this loop.
 
 Every current driver also takes a shift. `24/7` loops until the process is
 stopped. `12/7` is a twelve-hour wall clock. Before each protocol the driver
@@ -95,12 +100,9 @@ about one protocol.
 
 The ten drivers are abr1, abr2, abr4, abr5, abr6, abr7, abr9, abr10, abr14,
 and dvt10. Each file still owns its robot address, protocol names, upload
-dates, and setup flags. The fleet name-to-address map and the runner's catalog
-are separate lists. They agree for most robots. They do not agree for abr9:
-the driver and the runner catalog use one address, and the fleet map used for
-live polling uses another. Live "what is abr9 doing" and "the process we
-started for abr9" can therefore be looking at different machines until that
-map is reconciled.
+dates, and setup flags. The fleet name-to-address map (`ROBOTS`) and the
+driver catalog (`CATALOG`) both live in `abr_runner/runner.py`, and a test
+checks they agree with every driver's address.
 
 ---
 
@@ -162,7 +164,11 @@ local Unix sandbox whose root is their working directory. Skills are mounted
 read-only. Certificate directories are readable so HTTPS works. Temporary
 files are forced inside the sandbox because the macOS seatbelt blocks the
 normal temp directory. Credentials for Jira are read by host-side tools from
-the environment. They are not placed in the sandbox tree.
+the environment. They are not placed in the sandbox tree, and every variable
+that looks like a credential (`*KEY`, `*TOKEN`, `*SECRET`, `*PASSWORD`,
+`AWS_*`) is blanked in the sandbox shell, because the agents read untrusted
+robot logs and have network access. The Jira attach tool only reads files
+inside the sandbox root.
 
 Standalone, these agents use a gateway model id. When a driver is launched by
 the runner with the orchestrator config present, the process switches the
@@ -197,9 +203,8 @@ not: it starts it and reports later.
 **Error** is a root-cause agent. It is told to explain why a run failed and to
 recommend a recovery, including HTTP fixit commands while a run is paused in
 recovery. It is told not to drive the touchscreen and not to rewrite the
-protocol. The protocol-repair agent that used to sit beside it as a tool is
-commented out, and the skill router marks that handoff disabled. Diagnosis
-can name the edit a person should make. It cannot apply it. This agent can be
+protocol. The protocol-repair agent that used to sit beside it was removed.
+Diagnosis can name the edit a person should make. It cannot apply it. This agent can be
 resumed by chat id, because its prompt and reply are stored. It is not called
 by the drivers and not called by the orchestrator's ticket tool. Those two
 jobs were deliberately left separate: the loop files a ticket, a person asks
@@ -215,8 +220,8 @@ forbidden from opening those touchscreen skills. If a request is "tap the
 screen" or "send a fixit," the orchestrator is supposed to say that a person
 or the general agent does that.
 
-**Protocol repair** remains off. Do not describe automated protocol rewriting
-as a capability of this tree.
+There is no protocol-repair agent. Do not describe automated protocol
+rewriting as a capability of this tree; it is in git history if it comes back.
 
 Every specialist except the post-run hook path records a row in the registry's
 agent-invocation table: which agent, which robot address, which trigger
@@ -526,11 +531,9 @@ These are real boundaries, not polish.
 - Protocol metrics are parsed from a file the drivers do not drop in the run
   directory, so trend tools are usually empty.
 - The error agent is a callable diagnosis path. It is not on the soak loop
-  and not behind the orchestrator's ticket tool.
-- Protocol repair is commented out.
+  and not behind the orchestrator's ticket tool, so a run paused in recovery
+  waits for a person.
 - Cancel does not stop the robot.
-- The abr9 address in the live fleet map does not match the address the
-  driver dials.
 - Background sub-agent jobs do not survive a process restart.
 - The sandbox is the local Unix client. A network-off container is the
   intended stronger isolation once that runtime exists on the lab machine.

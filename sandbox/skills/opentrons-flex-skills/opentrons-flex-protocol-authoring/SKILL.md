@@ -1,6 +1,6 @@
 ---
 name: opentrons-flex-protocol-authoring
-description: Full Flex protocol scaffold and technique router: runtime parameters, define_liquid, dry-run, safety interlocks, step groups (API 2.29+), and which skills to open next. MUST OPEN first for every Flex protocol write — including trivial single transfers (step groups, scaffold patterns, dry-run, params). Skipping authoring is incorrect. SKIP never when writing a Flex protocol. During robot-log-triage, open only after the intended/claimed/observed per-load map is filled; this skill checks API legality and must not replace that map. Prefer lookup_api_method / the injected API cheatsheet for signatures alongside this skill; howto docs live under /workspace/knowledge/python-api/docs/.
+description: Full Flex protocol scaffold and technique router: runtime parameters, define_liquid, dry-run, safety interlocks, step groups (API 2.29+), and which skills to open next. MUST OPEN first for every Flex protocol write — including trivial single transfers (step groups, scaffold patterns, dry-run, params). Skipping authoring is incorrect. SKIP never when writing a Flex protocol. During robot-log-triage, open only after the intended/claimed/observed per-load map is filled; this skill checks API legality and must not replace that map. Confirm signatures against https://docs.opentrons.com/python-api/.
 ---
 
 # Opentrons Flex Protocol Authoring
@@ -10,27 +10,22 @@ This skill is the **structural entry point** for every Flex protocol write.
 MUST open it first before drafting — including trivial single transfers — so
 step groups, dry-run, params, and scaffold conventions are applied.
 
-Orientation (signatures: `lookup_api_method` / corpus; howtos: cheatsheet paths):
-
-- Cheatsheet (also in system prompt): `/workspace/knowledge/python-api/cheatsheet.md`
-- Docs root: `/workspace/knowledge/python-api/docs/`
-- Step grouping: `/workspace/knowledge/python-api/docs/groups.md`
-- Overview: `/workspace/knowledge/python-api/docs/index.md`
+API docs: https://docs.opentrons.com/python-api/
 
 ## Two rules that govern everything
 
 1. **Identifiers and `apiLevel` are not authoritative in these skills.** Exact
    labware/pipette/module load-name strings and the current stable `apiLevel`
    change when Opentrons ships new definitions. Treat every identifier in a skill
-   example as a *pattern*, confirm load names against the allow-list, and confirm
-   API usage with `lookup_api_method` / the API cheatsheet howto paths. Never
+   example as a *pattern*, confirm load names against the docs, and confirm
+   API usage against the docs. Never
    trust an identifier from memory or from a skill body alone. The `apiLevel` in
    the skeleton below is a placeholder pattern — the pinned value in the
    generation request wins.
 
 2. **These skills improve the draft; they never certify it.** A protocol is only
-   verified after the host pipeline reports a clean Protocol Analysis API pass
-   (see `flex-protocol-simulation`) and human review of the science. You cannot
+   verified after a clean Protocol Analysis pass and human review of the
+   science. You cannot
    run analysis yourself — never claim that you simulated or analyzed.
 
 Every protocol decision, in priority order: **sample integrity first, then
@@ -58,20 +53,17 @@ Start from the skeleton in this skill (also in
 liquid definitions, safety interlocks, and step groups. Fill the placeholders;
 do not invent a parallel layout.
 
-### 3. Confirm APIs (cheatsheet + lookup), then structure
+### 3. Confirm APIs, then structure
 
-Use `lookup_api_method` (or `search_api_reference` when sandbox is off) for APIs
-you will use (`group_steps`, `define_liquid`, `move_labware`, liquid classes,
-module methods). For howto prose, `grep` / `read_file` the cheatsheet targets —
-especially `/workspace/knowledge/python-api/docs/groups.md`. Pull `find_examples`
-only when a similar workflow exists. Do not re-open this skill’s references for
-signatures the corpus already returned.
+Confirm the APIs you will use (`group_steps`, `define_liquid`, `move_labware`,
+liquid classes, module methods) against the docs, or against what the robot
+actually ran (`protocol_intent.json`, `logs/latest/run_log.json`).
 
 ### 4. Establish the deck and pipettes
 
 Use **`flex-deck-conventions`** for the A1–D4 grid, slot constraints (D3 waste-
 chute conflict, column-4 staging rules), module loading, and trash/waste fixtures.
-Validate every load name against the allow-list.
+Validate every load name against the docs.
 
 ### 5. Pull only the technique skills the task needs
 
@@ -94,15 +86,13 @@ move-labware). Do not spend the whole budget on module skills and skip accuracy.
 
 Skip `flex-liquid-handling` only for plain bulk aqueous `transfer` / `distribute`
 when default flow rates are fine — **not** for PCR setup or ≤50 µL library-prep
-transfers. Prefer `get_liquid_class` + `transfer_with_liquid_class` (RAG) when the
+transfers. Prefer `get_liquid_class` + `transfer_with_liquid_class` when the
 request asks for liquid-class / viscosity / volatility handling.
 
-### 6. Return source for host verification (mandatory)
+### 6. Leave verification to people
 
-Use **`flex-protocol-simulation`** for the gate contract. Sandbox
-`opentrons_simulate` is optional self-check only; you cannot call the Protocol
-Analysis API. Return the `.py` to the host pipeline (preferred / authoritative
-gate), then repair from diagnostics it supplies until analysis is clean.
+You cannot run Protocol Analysis. Describe the change; a person applies it and
+analyzes it.
 
 ### 7. Summarize for human approval
 
@@ -113,8 +103,7 @@ does, the deck layout, pause points, and worst-case waste volume.
 
 ## File structure and step order
 
-A Flex protocol, in its most basic form
-(`/workspace/knowledge/python-api/docs/index.md`):
+A Flex protocol, in its most basic form:
 
 1. Provides metadata (who made it, what it is for).
 2. Specifies robot type and `apiLevel` in `requirements`.
@@ -148,8 +137,7 @@ Expose anything a user might change between runs — sample count, dry-run,
 incubation times — as a parameter so it becomes a control in the Opentrons App
 instead of a code edit. Use `add_str` with `choices` for discrete sets, `add_bool`
 for toggles, `add_int` / `add_float` for numeric choices. Access them in `run()`
-as `protocol.params.SAMPLES`, etc. See the
-`/workspace/knowledge/python-api/docs/runtime-parameters/` docs for patterns
+as `protocol.params.SAMPLES`, etc. The runtime-parameters docs have patterns
 (sample count, dry run, cherrypicking).
 
 **Hard Opentrons UI limits (Analysis rejects longer strings):**
@@ -225,8 +213,6 @@ step_group = protocol.create_and_start_step_group(
 step_group.end_group()
 ```
 
-Full docs: `/workspace/knowledge/python-api/docs/groups.md`
-
 **Convention for this skill:** wrap each logical phase of section 8 (Protocol
 steps) in its own `with protocol.group_steps(name=..., description=...):` block
 — e.g. "Load reagents", "Bind beads", "Wash", "Elute". Use clear names an
@@ -263,11 +249,10 @@ Opentrons Flex protocol skeleton.
 
 Copy this file and fill in the specifics. Everything in ALL_CAPS_ANGLE_BRACKETS or
 marked TODO is a placeholder. Confirm every labware / pipette / module string and
-the apiLevel against the allow-list / installed opentrons package before running —
+the apiLevel against the docs before running —
 the strings below are patterns, not guaranteed-current identifiers.
 
-Docs: `/workspace/knowledge/python-api/docs/index.md`
-Step groups: `/workspace/knowledge/python-api/docs/groups.md`
+Docs: https://docs.opentrons.com/python-api/
 
 Deck layout (edit to match this protocol):
 #        1            2             3               4 (staging)
@@ -395,7 +380,6 @@ def run(protocol: protocol_api.ProtocolContext):
 
     # ============================================================
     # 8. PROTOCOL STEPS (wrap each phase in group_steps)
-    # Docs: /workspace/knowledge/python-api/docs/groups.md
     # ============================================================
     with protocol.group_steps(
         name="Setup complete",

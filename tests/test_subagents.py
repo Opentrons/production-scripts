@@ -242,6 +242,27 @@ def test_jira_attach_root():
     assert a is not b and a.name == b.name == "attach_jira_file"
 
 
+def test_jira_attach_stays_in_root():
+    from agents.tool_context import ToolContext
+
+    from ticketing.jira import attach_jira_file_in
+
+    with tempfile.TemporaryDirectory() as raw:
+        root = Path(raw) / "ws"
+        root.mkdir()
+        (Path(raw) / ".env").write_text("JIRA_API_TOKEN=x")
+        tool = attach_jira_file_in(root)
+
+        def call(path):
+            args = json.dumps({"issue_key": "RQA-1", "path": path})
+            ctx = ToolContext(context=None, tool_name=tool.name, tool_call_id="t", tool_arguments=args)
+            return asyncio.run(tool.on_invoke_tool(ctx, args))
+
+        for path in ("../.env", str(Path(raw) / ".env"), "/etc/hosts"):
+            assert call(path).startswith("refused"), path
+        assert call("missing.zip").startswith("not found")
+
+
 def main():
     with tempfile.TemporaryDirectory() as raw:
         os.environ["ABR_STATE_DIR"] = raw
@@ -251,6 +272,7 @@ def main():
         asyncio.run(test_background())
         asyncio.run(test_workspaces())
         test_jira_attach_root()
+        test_jira_attach_stays_in_root()
     print("ok")
 
 

@@ -45,8 +45,7 @@ python3 robot-log-triage/scripts/summarize_logs.py /tmp/robot-logs-sample
 11. **Root cause** — fill the diagnosis template from `SKILL.md`. Setup
     contradictions outrank symptom labels. Then hand off: `playwright-cli`
     for on-screen recovery, and/or `error-recovery-fixit` for in-run HTTP
-    fixits. (**`protocol_agent` temporarily disabled** — describe protocol
-    edits in Recommended fix only.)
+    fixits. Describe any protocol edit in Recommended fix only.
 
 ## What “good” looks like
 

@@ -5,10 +5,8 @@ description: Gripper labware moves: protocol.move_labware(use_gripper=...), drop
 
 # Flex Move Labware & Gripper
 
-Official howto: `/workspace/knowledge/python-api/docs/moving-labware.md`
-(see `/workspace/knowledge/python-api/cheatsheet.md`). Confirm signatures with
-`lookup_api_method("move_labware")` (or `search_api_reference` when sandbox is
-off) before coding. Identifiers still come from the allow-list.
+Public docs: https://docs.opentrons.com/python-api/ (moving labware). Confirm identifiers
+there.
 
 ## Core API
 
@@ -60,7 +58,7 @@ Gripper cannot reach OFF_DECK (`use_gripper=True` raises).
 
 `protocol.move_lid(source_location=..., new_location=..., use_gripper=True)` moves
 supported lids (PCR auto-sealing, tip-rack lids, Tough Universal). Confirm load
-names and stack APIs (`load_lid_stack`) via RAG before use.
+names and stack APIs (`load_lid_stack`) in the docs before use.
 
 ## Deck clearance
 

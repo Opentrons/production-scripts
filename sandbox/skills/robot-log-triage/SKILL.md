@@ -1,6 +1,6 @@
 ---
 name: robot-log-triage
-description: Triage Opentrons robot failures from logs, the onboard error-camera still (error.jpg), protocol_intent.json, and the local protocol source (may be stale): locate the failing command, error kind/code, timestamp, physical deck evidence, and whether the protocol's intended deck/tips/liquids match reality — without loading multi-MB logs into context. Use for any robot run failure when analyzing logs/latest, error.jpg, and/or a provided protocol .py. MUST OPEN for diagnosis. Diagnose first: fill the intended/claimed/observed per-load map before opening Flex authoring. Then hand off: open error-recovery-fixit for in-run HTTP fixit recovery (`awaiting-recovery*`); open playwright-cli for on-device UI recovery; evaluate API legality with opentrons-flex-skills via skill-context only after that map (do not invent API rules). TEMPORARILY DISABLED: do not open protocol-agent or call protocol_agent — if a protocol edit would recover the run, describe it in Recommended fix only; do not rewrite the protocol yourself. SKIP pure protocol authoring with no failure evidence.
+description: Triage Opentrons robot failures from logs, the onboard error-camera still (error.jpg), protocol_intent.json, and the local protocol source (may be stale): locate the failing command, error kind/code, timestamp, physical deck evidence, and whether the protocol's intended deck/tips/liquids match reality — without loading multi-MB logs into context. Use for any robot run failure when analyzing logs/latest, error.jpg, and/or a provided protocol .py. MUST OPEN for diagnosis. Diagnose first: fill the intended/claimed/observed per-load map before opening Flex authoring. Then hand off: open error-recovery-fixit for in-run HTTP fixit recovery (`awaiting-recovery*`); open playwright-cli for on-device UI recovery; evaluate API legality with opentrons-flex-skills via skill-context only after that map (do not invent API rules). If a protocol edit would recover the run, describe it in Recommended fix only; do not rewrite the protocol yourself. SKIP pure protocol authoring with no failure evidence.
 ---
 
 # Robot Log Triage
@@ -74,9 +74,7 @@ unzip -o path/to/*_logs.zip -d /tmp/robot-logs && cd /tmp/robot-logs
 ### 1. Run the summarizer (preferred first pass)
 
 ```bash
-python3 .agents/robot-log-triage/scripts/summarize_logs.py .
-# or from host skills tree:
-python3 agent/skills/robot-log-triage/scripts/summarize_logs.py agent/logs/latest
+python3 .agents/robot-log-triage/scripts/summarize_logs.py logs/latest
 ```
 
 Treat hits as **candidates** — confirm with a small context window.
@@ -258,22 +256,14 @@ Evidence:
   - api.log: <exception type + 1 line>
 Root cause: <one clear statement; setup contradictions outrank symptom labels>
 Recommended fix:
-  - Prefer automated recovery when possible. **TEMPORARILY DISABLED:** do not
-    open `protocol-agent` or call `protocol_agent`; if a Protocol API edit or
+  - Prefer automated recovery when possible. If a Protocol API edit or
     rearrange/repair protocol would absorb the fault, describe that change in
     Recommended fix only — do not edit `.py` yourself
-  # TEMPORARILY DISABLED — re-enable protocol agent later:
-  # - Prefer automated recovery: if a Protocol API edit or rearrange/repair
-  #   protocol can absorb the fault (including camera-vs-protocol deck
-  #   mismatches), open `protocol-agent` and call `protocol_agent` — do not
-  #   default to human deck-reset steps
   - <If the run is still in `awaiting-recovery*` and fixit motion/resume can
     continue the same run without a protocol rewrite, open
     `error-recovery-fixit`>, and/or
   - <UI recovery via playwright-cli if on-device taps are required>, and/or
   - <human/consumables steps only when no safe automated path can help>
-  # - <when calling protocol_agent: include required change + Flex skills;
-  #    do not edit .py yourself>
 ```
 
 Stop mining once this template is filled **and** §5 is complete when those
@@ -282,19 +272,10 @@ next — do not guess UI interactions here. When the run is still in
 `awaiting-recovery*` and HTTP fixit commands can recover it (home, gripper/
 stacker, resume), open `error-recovery-fixit`.
 
-**Protocol agent temporarily disabled:** If an automated protocol path would
-exist (patch loads/slots/commands to match the observed deck, or write a
-gripper rearrange protocol), describe the required change in Recommended fix
-— do **not** open `protocol-agent`, call `protocol_agent`, or patch the
-protocol source yourself.
-
-# TEMPORARILY DISABLED — re-enable protocol agent later:
-# The `protocol_agent` brief must include the per-load table; the required
-# change must resolve every slot/item **disagree**. When an automated protocol
-# path exists (patch loads/slots/commands to match the observed deck, or write
-# a gripper rearrange protocol), open `protocol-agent` and invoke
-# `protocol_agent` with a self-contained repair brief — do not patch the
-# protocol source yourself and do not stop at “ask a human to reseat the deck.”
+If an automated protocol path would exist (patch loads/slots/commands to match
+the observed deck, or write a gripper rearrange protocol), describe the
+required change in Recommended fix; it must resolve every slot/item
+**disagree**. Do **not** patch the protocol source yourself.
 
 ## Anti-patterns
 
@@ -325,10 +306,5 @@ protocol source yourself.
 - Inventing Protocol API / deck rules instead of opening Flex skills.
 - Performing touchscreen actions without opening `playwright-cli`.
 - Opening every Flex skill; open only those the protocol uses.
-- Rewriting the protocol yourself (protocol agent is also temporarily disabled —
-  describe the needed edit in Recommended fix only).
-# TEMPORARILY DISABLED — re-enable protocol agent later:
-# - Telling a human to reseat labware when `protocol_agent` could patch the
-#   protocol or write a rearrange protocol instead.
-# - Rewriting the protocol yourself when the fix is a protocol change — open
-#   `protocol-agent` and call `protocol_agent` instead.
+- Rewriting the protocol yourself — describe the needed edit in Recommended
+  fix only.

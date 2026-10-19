@@ -7,8 +7,7 @@ description: Thermocycler Module V2: open/close lid, block/lid temperatures, exe
 
 The Thermocycler Module V2 spans A1+B1 when present. If a protocol needs
 thermocycling on a Flex without one, route it to a Flex that has a thermocycler
-or add manual off-deck pause prompts. Module howto:
-`/workspace/knowledge/python-api/docs/modules/thermocycler.md`.
+or add manual off-deck pause prompts.
 
 ## Core operations
 

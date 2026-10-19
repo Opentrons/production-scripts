@@ -129,6 +129,18 @@ def test_agent_errors_do_not_stop_the_driver():
     assert screen.hash.route == "#/dashboard"
 
 
+def test_gives_up_for_a_person_after_the_cap():
+    screen = Screen("#/runs/abc/summary")
+    seen = _agent(screen, ["quit"] * page_mod.MAX_DASHBOARD_AGENTS)
+    try:
+        asyncio.run(page_mod.ensure_dashboard(screen))
+    except page_mod.DashboardError as exc:
+        assert "needs a person" in str(exc)
+    else:
+        raise AssertionError("ensure_dashboard kept going past the cap")
+    assert len(seen) == page_mod.MAX_DASHBOARD_AGENTS
+
+
 def test_reconnects_when_robot_is_unreachable():
     screen = Screen("#/runs/abc/summary", open_failures=2)
     seen = _agent(screen, ["home"])

@@ -148,6 +148,45 @@ def test_metrics(tmp: Path):
     assert trend and trend[-1]["value"] == 2
 
 
+def test_run_stats(tmp: Path, driver_run_id: str):
+    out = "MemTotal:        3900000 kB\nMemAvailable:    2900000 kB\nVmRSS:\t  204800 kB\n"
+    real = runner.subprocess.run
+    runner.subprocess.run = lambda *a, **k: runner.subprocess.CompletedProcess(a, 0, out, "")
+    try:
+        sample = runner.robot_memory("10.0.0.1")
+    finally:
+        runner.subprocess.run = real
+    assert sample == {"mem_total_kb": 3900000, "mem_available_kb": 2900000, "server_rss_kb": 204800}
+
+    ip = "10.14.19.66"
+    for avail, rss in ((2900000, 204800), (2800000, 307200), (2850000, 256000)):
+        runner.record_memory_sample(tmp, ip, "hand", {"mem_total_kb": 3900000, "mem_available_kb": avail, "server_rss_kb": rss})
+    run = {
+        "id": "hand", "robotStatus": "succeeded", "protocolName": "Illumina", "protocolId": "p1",
+        "createdAt": "2026-10-06T12:00:00Z", "startedAt": "2026-10-06T12:02:00Z",
+        "completedAt": "2026-10-06T13:02:00Z", "errors": [{"id": "e"}], "hasEverEnteredErrorRecovery": True,
+    }
+    abr_runner.record_run_stats(tmp, ip, run, "recovered", health={"api_version": "10.1.0"}, command_count=900)
+    row = abr_runner.query_outcomes(tmp, robot_ip=ip)[0]
+    assert row["source"] == "detected" and row["outcome"] == "recovered" and row["robot_name"] == "abr4"
+    assert row["protocol_name"] == "Illumina" and row["leg"] is None and row["api_version"] == "10.1.0"
+    assert row["setup_s"] == 120 and row["duration_s"] == 3600 and row["command_count"] == 900
+    assert row["error_count"] == 1 and row["error_recovery"] == 1 and row["mem_samples"] == 3
+    assert (row["mem_used_start_mb"], row["mem_used_peak_mb"], row["mem_used_end_mb"]) == (976.6, 1074.2, 1025.4)
+    assert (row["server_rss_start_mb"], row["server_rss_peak_mb"], row["server_rss_end_mb"]) == (200, 300, 250)
+    assert abr_runner.recorded_stats(tmp, ip) == {"hand"}
+
+    # The driver recorded r1 first; the poller adds stats without taking its outcome or leg.
+    ip = "10.14.19.71"
+    driven = {"id": "r1", "status": "failed", "protocolName": "Omega HDQ (metadata)",
+              "startedAt": "2026-10-06T12:00:00Z", "completedAt": "2026-10-06T12:30:00Z"}
+    abr_runner.record_run_stats(tmp, ip, driven, "error")
+    row = abr_runner.query_outcomes(tmp, robot_ip=ip)[0]
+    assert row["source"] == "driver" and row["outcome"] == "error" and row["leg"] == "forward"
+    assert row["protocol_name"] == "Omega" and row["driver_run_id"] == driver_run_id
+    assert row["duration_s"] == 1800 and row["mem_samples"] == 0 and row["mem_used_peak_mb"] is None
+
+
 def test_protocol_outcomes(tmp: Path):
     abr_runner.init(tmp)
     run_id = abr_runner.enqueue(tmp, "abr7", requested_by="test")
@@ -166,6 +205,8 @@ def test_protocol_outcomes(tmp: Path):
     assert [row["robot_ip"] for row in abr_runner.query_outcomes(tmp, software="9.2")] == ["10.14.19.73"]
     versions = {(row["robot_ip"], row["api_version"]): row["outcomes"] for row in abr_runner.outcome_versions(tmp)}
     assert versions == {("10.14.19.71", "9.1.2"): 1, ("10.14.19.73", "9.2.0"): 1}
+
+    test_run_stats(tmp, run_id)
 
     match = runner.version_matches
     for version in ("10.1.0-alpha.6", "10.1.0a6", "v10.1.0-alpha.6", "10.1-alpha.6"):

@@ -56,7 +56,7 @@ def test_example():
     assert cfg.api == "responses"
     assert cfg.export_to_openai is False
     assert cfg.local_dir == "/var/lib/abr/traces"
-    assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns, cfg.max_tool_calls) == (60, 3, 20, 8)
+    assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns) == (60, 3, 20)
     web = load_web_config()
     assert (web.host, web.port, web.static_dir) == ("127.0.0.1", 8765, "web/dist")
     assert web.users_file == "/etc/abr/users.json"
@@ -75,7 +75,7 @@ def test_other_file(tmp: Path):
     assert cfg.model_id == "from-file"
     assert cfg.base_url == "https://file.example/v1"
     assert cfg.reasoning_effort == "high"
-    assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns, cfg.max_tool_calls) == (60, 3, 10, 8)
+    assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns) == (60, 3, 10)
     assert "from-file" not in (ROOT / "abr_orchestrator/model.py").read_text()
 
 

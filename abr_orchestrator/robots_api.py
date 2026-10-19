@@ -5,8 +5,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from datetime import datetime, timezone
 
+from abr_runner import runner
 from abr_runner.runner import ROBOTS
 
 logger = logging.getLogger("abr_orchestrator.robots_api")
@@ -100,11 +102,20 @@ def _ips() -> list[str]:
     return list(ROBOTS.values())
 
 
+# ponytail: one SSH try per 10 minutes on a robot that refused, so a missing key can't stall the poll.
+_SSH_BACKOFF_S = 600
+
+
 class RobotCache:
-    def __init__(self):
+    def __init__(self, state_dir=None):
+        """With state_dir, every finished robot run is written to protocol_outcomes, driver or not."""
         self._rows: dict[str, dict] = {}
         self._protocols: dict[str, str] = {}
         self._task: asyncio.Task | None = None
+        self._state_dir = state_dir
+        self._health: dict[str, dict] = {}
+        self._recorded: dict[str, set[str]] = {}
+        self._ssh_after: dict[str, float] = {}
 
     def get(self, ip: str):
         row = self._rows.get(ip)
@@ -149,12 +160,51 @@ class RobotCache:
                     health = health.json() if hasattr(health, "json") else health
                     row["software"] = health.get("api_version")
                     row["system_version"] = health.get("system_version")
+                    self._health[ip] = health
             except Exception as exc:
                 row["failures"] = int(row.get("failures") or 0) + 1
                 if row["failures"] >= 2:
                     row["reachable"] = False
                     row["unreachable"] = True
                 logger.info("robot %s poll failed (%s): %s", ip, row["failures"], type(exc).__name__)
+                continue
+            if self._state_dir is not None:
+                try:
+                    await self._track(ip, row["runs"], client)
+                except Exception:
+                    logger.exception("robot %s run stats failed", ip)
+
+    async def _track(self, ip: str, runs: list[dict], client) -> None:
+        """Sample memory while a run is live and write each finished run's stats once."""
+        if ip not in self._recorded:
+            self._recorded[ip] = await asyncio.to_thread(runner.recorded_stats, self._state_dir, ip)
+        done = self._recorded[ip]
+        live = next((run for run in runs if run["status"] == "live"), None)
+        if live and time.monotonic() >= self._ssh_after.get(ip, 0):
+            sample = await asyncio.to_thread(runner.robot_memory, ip)
+            if sample:
+                await asyncio.to_thread(runner.record_memory_sample, self._state_dir, ip, live["id"], sample)
+            else:
+                self._ssh_after[ip] = time.monotonic() + _SSH_BACKOFF_S
+                logger.info("robot %s memory sample failed; retrying in %ss", ip, _SSH_BACKOFF_S)
+        for run in runs:
+            if run["id"] in done or run["status"] == "live" or not (run.get("startedAt") and run.get("completedAt")):
+                continue
+            count = None
+            with contextlib.suppress(Exception):
+                response = await client.get(
+                    f"http://{ip}:31950/runs/{run['id']}/commands?pageLength=1",
+                    headers={"opentrons-version": "*"},
+                    timeout=3,
+                )
+                response.raise_for_status()
+                count = int(response.json()["meta"]["totalLength"])
+            outcome = "cancelled" if _norm(run.get("robotStatus")) == "stopped" else run["status"]
+            await asyncio.to_thread(
+                runner.record_run_stats, self._state_dir, ip, run, outcome,
+                health=self._health.get(ip), command_count=count,
+            )
+            done.add(run["id"])
 
     async def _fetch_protocol(self, ip: str, protocol_id: str, client) -> str | None:
         try:

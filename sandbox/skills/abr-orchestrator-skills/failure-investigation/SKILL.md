@@ -46,6 +46,8 @@ Patterns seen in this codebase (match on the exception, not the exact text):
 | `SystemExit: terminated by user after error` | Someone answered `n` to that prompt |
 | `LookupError: no '…' row with Date Added '…'` | Protocol missing from the robot list, or Date Added changed. Fixable: `driver-repair` |
 | `StepError: … did not appear … after 2 screen agents` | A launch control never appeared. `driver-repair` |
+| `RecoveryPause: … paused in error recovery` | A protocol error; the run waits in recovery on the robot and was ticketed. Needs a person, then resume |
+| `DashboardError: … needs a person` | The display never got back to the dashboard. Needs a person, then resume |
 | Playwright `TimeoutError` (300000 ms) on a tap / `wait_for` | Expected screen never appeared: modal, wrong screen, or a stuck run |
 | Playwright `TimeoutError` (600000 ms) in `wait_for_run_outcome` | `abr9` outcome wait expired; Jira was not filed |
 | Connection refused / `connect_over_cdp` / `:9223` | Touchscreen unreachable: robot off, rebooting, or network |

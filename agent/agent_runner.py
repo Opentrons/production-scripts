@@ -28,8 +28,10 @@ HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
 HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
-MODEL = "openai.gpt-5.6-terra"
 ERROR_AGENT_MAX_TURNS = 50
+# Triage, create, and up to three attachments; the SDK default of 10 can end before the attachments.
+JIRA_AGENT_MAX_TURNS = 30
+GENERAL_AGENT_MAX_TURNS = 30
 SUMMARY_AGENT_MAX_TURNS = 100
 DASHBOARD_AGENT_MAX_TURNS = 30
 DRIVER_AGENT_MAX_TURNS = 40
@@ -217,18 +219,16 @@ def start_summary_agent(robot_ip: str, protocol_name: str | None = None) -> None
     threading.Thread(target=_run, name="summary-agent", daemon=True).start()
 
 
-async def error_agent(
-    robot_ip: str, chat_id: str | None = None, CDP_URL: str = None, *, trigger: str | None = None
-) -> str:
+async def error_agent(robot_ip: str, chat_id: str | None = None, *, trigger: str | None = None) -> str:
     """
-    Run the error agent.
+    Run the error agent. It diagnoses from the collected evidence and does not touch the display.
     """
     async with recorded("error", robot_ip, trigger=trigger) as rec:
         async with artifacts_locked():
-            return await _error_agent(robot_ip, chat_id, CDP_URL, rec)
+            return await _error_agent(robot_ip, chat_id, rec)
 
 
-async def _error_agent(robot_ip: str, chat_id: str | None, CDP_URL: str, rec) -> str:
+async def _error_agent(robot_ip: str, chat_id: str | None, rec) -> str:
     await ensure_artifacts(robot_ip, need_image=True)
 
     prompt = build_prompts.build_error_prompt()
@@ -239,7 +239,6 @@ async def _error_agent(robot_ip: str, chat_id: str | None, CDP_URL: str, rec) ->
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
-    await _attach_odd(session, CDP_URL)
 
     result = Runner.run_streamed(
         agent_setup.build_error_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR),
@@ -306,6 +305,7 @@ async def jira_agent(robot_ip: str, *, trigger: str | None = None) -> str:
                         sandbox=SandboxRunConfig(session=session),
                         workflow_name="Jira ticket",
                     ),
+                    max_turns=JIRA_AGENT_MAX_TURNS,
                 )
                 parts: list[str] = []
                 async for event in result.stream_events():
@@ -551,6 +551,7 @@ async def general_agent(robot_ip: str, prompt: str | None = None, *, trigger: st
                 sandbox=SandboxRunConfig(session=session),
                 workflow_name="General agent",
             ),
+            max_turns=GENERAL_AGENT_MAX_TURNS,
         )
         async for event in result.stream_events():
             if event.type == "raw_response_event" and isinstance(
