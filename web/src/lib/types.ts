@@ -179,7 +179,7 @@ export type RobotCommand = {
   completedAt?: string | null;
 };
 
-export type ArtifactRef = { id: string; title: string };
+export type ArtifactRef = { id: string; title: string; filename?: string | null };
 
 export type SubagentJob = { job_id: string; agent: "summary" | "jira"; robot: string; started_at: string; done: boolean };
 

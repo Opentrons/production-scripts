@@ -531,7 +531,7 @@ def artifact(artifact_id: str, user: User = Depends(current_user)):
     from abr_orchestrator import store
 
     row = store.get_artifact(_state(), artifact_id)
-    return {key: row[key] for key in ("id", "title", "content", "created_by", "created_at")}
+    return {key: row[key] for key in ("id", "title", "content", "created_by", "created_at", "filename")}
 
 
 @app.get("/api/artifacts/{artifact_id}/download")
@@ -542,6 +542,13 @@ def artifact_download(artifact_id: str, user: User = Depends(current_user)):
     from abr_orchestrator import store
 
     row = store.get_artifact(_state(), artifact_id)
+    if row["filename"]:
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", row["filename"]).strip("-") or "file"
+        return Response(
+            row["content"],
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", row["title"]).strip("-") or "document"
     return PlainTextResponse(
         row["content"],

@@ -116,6 +116,8 @@ _MIGRATIONS: list[list[str]] = [
         )""",
         "CREATE INDEX IF NOT EXISTS idx_artifacts_conversation ON artifacts(conversation_id)",
     ],
+    # 5: an artifact with a filename is a source file (a protocol), shown and downloaded as-is.
+    ["ALTER TABLE artifacts ADD COLUMN filename TEXT"],
 ]
 
 _SESSION_HOURS = 8
@@ -516,14 +518,20 @@ def rename_conversation(state_dir: Path, conv_id: str, title: str) -> None:
         con.close()
 
 
-def save_artifact(state_dir: Path, conv_id: str, title: str, content: str, created_by: str) -> dict:
-    """Store a markdown document for a chat. Returns the small reference the UI renders as a card."""
+def save_artifact(
+    state_dir: Path, conv_id: str, title: str, content: str, created_by: str, filename: str | None = None
+) -> dict:
+    """Store a document for a chat: markdown, or with filename a source file. Returns the small
+    reference the UI renders as a card."""
     ref = {"id": f"art_{uuid.uuid4().hex[:12]}", "title": (title or "").strip()[:120] or "Document"}
+    if filename:
+        ref["filename"] = filename
     con = _db(state_dir)
     try:
         con.execute(
-            "INSERT INTO artifacts (id, conversation_id, title, content, created_by, created_at) VALUES (?,?,?,?,?,?)",
-            (ref["id"], conv_id, ref["title"], content, created_by, _now()),
+            "INSERT INTO artifacts (id, conversation_id, title, content, created_by, created_at, filename)"
+            " VALUES (?,?,?,?,?,?,?)",
+            (ref["id"], conv_id, ref["title"], content, created_by, _now(), filename),
         )
     finally:
         con.close()

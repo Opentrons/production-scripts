@@ -47,6 +47,8 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
       return done ? `Started the summary agent for ${robot || "the robot"}` : `Starting the summary agent for ${robot || "a robot"}`;
     case "create_artifact":
       return done ? "Attached a document" : "Writing a document";
+    case "get_robot_protocol":
+      return done ? `Attached the ${robot || "robot"} protocol` : `Fetching the ${robot || "robot"} protocol`;
     case "file_ticket":
       return done ? `Started the Jira agent for ${robot || "the robot"}` : `Starting the Jira agent for ${robot || "a robot"}`;
     case "start_run":

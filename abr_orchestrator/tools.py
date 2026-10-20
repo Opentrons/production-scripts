@@ -252,12 +252,14 @@ async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> 
     return await _deploy(actor, "summary", robot, _summary(actor, robot, ip))
 
 
-def _attach(actor: OrchestratorContext, title: str, markdown: str) -> dict | None:
+def _attach(actor: OrchestratorContext, title: str, markdown: str, filename: str | None = None) -> dict | None:
     """Save a document to this chat. The stream turns the returned reference into a card."""
     from abr_orchestrator import store
 
     try:
-        return store.save_artifact(_state(), actor.conversation_id, title, markdown, f"{actor.user_id} ({actor.role})")
+        return store.save_artifact(
+            _state(), actor.conversation_id, title, markdown, f"{actor.user_id} ({actor.role})", filename
+        )
     except Exception:
         logger.exception("could not save artifact %r", title)
         return None
@@ -492,11 +494,11 @@ async def get_robot_run(robot: str, run_id: str) -> str:
     return _json(detail)
 
 
-async def get_robot_protocol(robot: str, run_id: str = "") -> str:
-    """The protocol file a robot is running or ran, read off the robot: its source and a download
-    link. run_id is a protocol run on that robot; leave it empty for the robot's current or latest
-    run. Use it when asked for the running protocol, to download a protocol, or what a protocol does.
-    Give the user `download` as a markdown link; do not paste the whole source."""
+async def get_robot_protocol(ctx: RunContextWrapper[OrchestratorContext], robot: str, run_id: str = "") -> str:
+    """The protocol file a robot is running or ran, read off the robot and attached to the chat,
+    where the user can read and download it. Returns its source too. run_id is a protocol run on that
+    robot; leave it empty for the robot's current or latest run. Use it when asked for the running
+    protocol, to download a protocol, or what a protocol does. Do not paste the whole source."""
     import httpx2 as httpx
 
     from abr_orchestrator import robots_api
@@ -517,17 +519,19 @@ async def get_robot_protocol(robot: str, run_id: str = "") -> str:
     except Exception as exc:
         return json.dumps({"error": _failure(exc)})
     source = found["source"].decode(errors="replace")
-    name = next((name for name, known in ROBOTS.items() if known == ip), None)
-    return json.dumps({
-        "robot": name or _robot_name(ip),
+    name = next((name for name, known in ROBOTS.items() if known == ip), None) or _robot_name(ip)
+    out = {
+        "robot": name,
         "run_id": run_id,
         "run_status": status,
         "protocol": found["protocol_name"],
         "file": found["file"],
         "lines": source.count("\n") + 1,
-        "download": f"/api/robots/{name}/runs/{run_id}/protocol" if name else None,
         "source": source[:12000] + _MORE if len(source) > 12000 else source,
-    })
+    }
+    artifact = _attach(_actor(ctx), f"{name} · {found['protocol_name'] or found['file']}", source, found["file"])
+    out["artifact" if artifact else "artifact_error"] = artifact or "the protocol could not be attached to the chat"
+    return json.dumps(out)
 
 
 _HIDDEN = {

@@ -4,12 +4,29 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, CopyIcon, DownloadIcon, FileTextIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, DownloadIcon, FileCodeIcon, FileTextIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { ArtifactRef } from "../lib/types";
 
+const LANGUAGE: Record<string, string> = { py: "python", json: "json" };
+
+function extension(filename: string): string {
+  return filename.includes(".") ? filename.split(".").pop()!.toLowerCase() : "";
+}
+
+function kind(artifact: ArtifactRef): string {
+  return artifact.filename ? `File · ${extension(artifact.filename).toUpperCase() || "TXT"}` : "Document · MD";
+}
+
+function asCodeBlock(source: string, filename: string): string {
+  const longest = Math.max(2, ...(source.match(/`+/g) || []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  return `${fence}${LANGUAGE[extension(filename)] || ""}\n${source}\n${fence}`;
+}
+
 export function ArtifactCard({ artifact, active, onOpen }: { artifact: ArtifactRef; active: boolean; onOpen: (artifact: ArtifactRef) => void }) {
+  const Icon = artifact.filename ? FileCodeIcon : FileTextIcon;
   return (
     <button
       type="button"
@@ -21,11 +38,11 @@ export function ArtifactCard({ artifact, active, onOpen }: { artifact: ArtifactR
       )}
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <FileTextIcon className="size-4" />
+        <Icon className="size-4" />
       </span>
       <span className="min-w-0">
         <span className="block truncate text-[14px] font-medium">{artifact.title}</span>
-        <span className="block text-[12px] text-muted-foreground">Document · MD</span>
+        <span className="block text-[12px] text-muted-foreground">{kind(artifact)}</span>
       </span>
     </button>
   );
@@ -67,6 +84,7 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: ArtifactRef; on
   const doc = useQuery({ queryKey: ["artifact", artifact.id], queryFn: () => api.artifact(artifact.id) });
   const [copied, setCopied] = useState(false);
   const content = useRef<HTMLDivElement>(null);
+  const filename = artifact.filename || doc.data?.filename;
 
   async function copy() {
     if (!doc.data) return;
@@ -80,10 +98,13 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: ArtifactRef; on
       <ArtifactHeader>
         <div className="min-w-0">
           <ArtifactTitle>{artifact.title}</ArtifactTitle>
-          <ArtifactDescription className="text-[12px]">Document · MD</ArtifactDescription>
+          <ArtifactDescription className="text-[12px]">{filename || kind(artifact)}</ArtifactDescription>
         </div>
         <ArtifactActions>
           <ArtifactAction tooltip={copied ? "Copied" : "Copy"} icon={copied ? CheckIcon : CopyIcon} disabled={!doc.data} onClick={() => void copy()} />
+          {filename ? (
+            <ArtifactAction tooltip={`Download ${filename}`} icon={DownloadIcon} disabled={!doc.data} onClick={() => window.location.assign(api.artifactDownloadUrl(artifact.id))} />
+          ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <ArtifactAction tooltip="Download" icon={DownloadIcon} disabled={!doc.data} />
@@ -93,6 +114,7 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: ArtifactRef; on
               <DropdownMenuItem onSelect={() => content.current && void printAsPdf(artifact.title, content.current)}>PDF document (.pdf)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
           <ArtifactClose onClick={onClose} />
         </ArtifactActions>
       </ArtifactHeader>
@@ -101,7 +123,11 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: ArtifactRef; on
         {doc.isError && <p className="text-[13px] text-muted-foreground">Could not load this document.</p>}
         {doc.data && (
           <div ref={content}>
-            <MessageResponse>{doc.data.content}</MessageResponse>
+            {filename ? (
+              <MessageResponse codeBlockMaxHeight={0} controls={{ code: false }}>{asCodeBlock(doc.data.content, filename)}</MessageResponse>
+            ) : (
+              <MessageResponse>{doc.data.content}</MessageResponse>
+            )}
           </div>
         )}
       </ArtifactContent>

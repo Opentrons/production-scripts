@@ -140,6 +140,12 @@ def main():
                 dl = client.get(f"/api/artifacts/{art['id']}/download")
                 assert dl.text == "# Hi"
                 assert dl.headers["content-disposition"] == 'attachment; filename="abr6-run-summary.md"'
+                proto = store.save_artifact(tmp, "conv-x", "abr12 · Illumina", "metadata = {}\n", "maria (operator)", "12_Illumina RNA.py")
+                assert proto["filename"] == "12_Illumina RNA.py"
+                assert client.get(f"/api/artifacts/{proto['id']}").json()["filename"] == "12_Illumina RNA.py"
+                dl = client.get(f"/api/artifacts/{proto['id']}/download")
+                assert dl.text == "metadata = {}\n"
+                assert dl.headers["content-disposition"] == 'attachment; filename="12_Illumina-RNA.py"'
                 assert client.get("/api/artifacts/nope").status_code == 404
 
                 fleet = client.get("/api/fleet").json()

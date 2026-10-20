@@ -59,6 +59,30 @@ def _call(fn, *args, **kwargs):
     return asyncio.run(fn(*args, **kwargs))
 
 
+def _robot_protocol(tmp, tools, store, manager):
+    from types import SimpleNamespace
+
+    from abr_orchestrator import robots_api
+
+    async def live(ip, client):
+        return {"reachable": True, "run": {"id": "r-live", "robotStatus": "running"}}
+
+    async def protocol_file(ip, run_id, client):
+        assert (ip, run_id) == ("10.14.19.69", "r-live")
+        return {"protocol_id": "p", "protocol_name": "Illumina RNA", "file": "12_Illumina.py", "source": b"metadata = {}\n"}
+
+    saved = robots_api._active
+    robots_api._active = SimpleNamespace(live=live, protocol_file=protocol_file)
+    try:
+        out = json.loads(_call(tools.get_robot_protocol, manager, "abr12"))
+    finally:
+        robots_api._active = saved
+    assert out["robot"] == "abr12" and out["run_id"] == "r-live" and out["source"] == "metadata = {}\n"
+    assert out["artifact"]["filename"] == "12_Illumina.py" and out["artifact"]["title"] == "abr12 · Illumina RNA"
+    doc = store.get_artifact(tmp, out["artifact"]["id"])
+    assert doc["content"] == "metadata = {}\n" and doc["filename"] == "12_Illumina.py"
+
+
 def _driver_repair(tmp, tools, adapters, developer, operator, manager):
     from abr_orchestrator import driver_fixes
     from utils import checkpoint
@@ -231,6 +255,7 @@ def main():
         del summary_calls[-1]  # the extra call made above
         made_doc = json.loads(_call(tools.create_artifact, manager, "Weekly", "# Week"))
         assert store.get_artifact(tmp, made_doc["artifact"]["id"])["content"] == "# Week"
+        _robot_protocol(tmp, tools, store, manager)
         assert summary_calls == [(_IP, None, f"orchestrator:{_USER}")]
         assert json.loads(_call(tools.summarize, manager, "abr6"))["ip"] == "10.14.19.114"
         assert json.loads(_call(tools.summarize, manager, "Ultima"))["ip"] == "10.14.19.159"
