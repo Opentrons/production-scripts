@@ -108,9 +108,12 @@ def _ips() -> list[str]:
 # ponytail: one SSH try per 10 minutes on a robot that refused, so a missing key can't stall the poll.
 _SSH_BACKOFF_S = 600
 
-# The robot-server keeps uploads at <persistence>/<schema version>/protocols/<protocol id>/. The
-# persistence root differs between software builds, so both are searched.
-_PROTOCOL_ROOTS = ("/data/opentrons_robot_server", "/data/images")
+# The robot-server keeps uploads at <persistence root>/<schema version>/protocols/<protocol id>/<name>.
+# The root differs between software builds, so it is read from the robot-server's systemd environment.
+_PERSISTENCE_ROOT = (
+    "systemctl show opentrons-robot-server -p Environment | tr ' ' '\\n'"
+    " | sed -n 's/^OT_ROBOT_SERVER_persistence_directory=//p' | tail -n 1"
+)
 _PROTOCOL_ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 _NOT_ON_DISK = 3
 
@@ -119,8 +122,11 @@ def read_protocol_file(ip: str, protocol_id: str, name: str) -> bytes:
     """One uploaded protocol file, over SSH. The robot's HTTP API does not serve protocol source."""
     if not _PROTOCOL_ID.fullmatch(protocol_id) or not name or "/" in name or name in (".", ".."):
         raise ValueError("bad protocol file")
-    paths = " ".join(f"{root}/*/protocols/{protocol_id}/{shlex.quote(name)}" for root in _PROTOCOL_ROOTS)
-    script = f'for f in {paths}; do [ -f "$f" ] && exec cat "$f"; done; exit {_NOT_ON_DISK}'
+    script = (
+        f"root=$({_PERSISTENCE_ROOT}); "
+        f'for d in $(find "${{root:-/data}}/" /data/ -maxdepth 6 -type d -name {protocol_id} 2>/dev/null); do '
+        f'[ -f "$d"/{shlex.quote(name)} ] && exec cat "$d"/{shlex.quote(name)}; done; exit {_NOT_ON_DISK}'
+    )
     done = subprocess.run(
         ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no", f"root@{ip}", script],
         capture_output=True, timeout=30,
