@@ -2,7 +2,8 @@
 
 summarize and file_ticket start their sub-agent here and return at once, so the orchestrator
 ends its turn and tells the user to hold. When every sub-agent of a chat has finished and no turn
-is streaming in that chat, the orchestrator runs one more turn with their results.
+is streaming in that chat, the orchestrator runs one more live turn with their results, which the
+page follows like any other turn.
 
 Jobs live in this process's memory: a restart drops the ones in flight.
 """
@@ -129,5 +130,5 @@ async def _report(conv_id: str, jobs: list[Job]) -> None:
     artifacts = [item["artifact"] for item in results if isinstance(item.get("artifact"), dict)]
     text = _RESUME + json.dumps(results, default=str)
     lead = [{"type": "data-artifact", "data": artifact} for artifact in artifacts]
-    async for _ in stream.stream_turn_safe(conv, jobs[-1].user, text, None, lead_parts=lead):
-        pass
+    turn = stream.start_turn(conv, jobs[-1].user, text, lead_parts=lead)
+    await turn.task

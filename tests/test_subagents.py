@@ -143,7 +143,7 @@ async def test_background():
         await gate.wait()
         return f"ticket for {robot_ip}"
 
-    async def fake_turn(conv, user, text, request, lead_parts=()):
+    async def fake_turn(conv, user, text, request, title_from=None, lead_parts=()):
         jobs.turn_started(conv["id"])
         turns.append(text)
         yield ""

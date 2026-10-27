@@ -15,10 +15,11 @@ import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ApprovalCard } from "../components/ApprovalCard";
 import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
-import { SubagentHold } from "../components/SubagentHold";
+import { SubagentCard, SubagentHold, type SubagentState } from "../components/SubagentHold";
 import { WorkGroup } from "../components/WorkGroup";
 import { api } from "../lib/api";
 import { newId } from "../lib/id";
+import { isSubAgent } from "../lib/tool-labels";
 import type { ArtifactRef, Role, UiPart } from "../lib/types";
 import { useSession } from "../session";
 
@@ -31,17 +32,26 @@ const SUGGESTIONS: Record<Role, string[]> = {
   admin: ["Show agent activity for today", "Why did the most recent run fail?", "What's running right now?"],
 };
 
-function blocks(parts: UiPart[]) {
-  const out: Array<{ kind: "text" | "tools" | "other"; parts: UiPart[] }> = [];
+function toolName(part: UiPart) {
+  return part.toolName || part.type.replace(/^tool-/, "");
+}
+
+// Parts that render nothing (step boundaries, hidden reasoning) are skipped so they do not split a run of tool calls.
+function blocks(parts: UiPart[], showReasoning: boolean) {
+  const out: Array<{ kind: "text" | "tools" | "agent" | "other"; parts: UiPart[] }> = [];
   for (const part of parts) {
     const tool = part.type.startsWith("tool-") || part.type === "dynamic-tool";
-    if (tool) {
+    if (tool && isSubAgent(toolName(part))) {
+      out.push({ kind: "agent", parts: [part] });
+    } else if (tool) {
       const last = out.at(-1);
       if (last?.kind === "tools") last.parts.push(part);
       else out.push({ kind: "tools", parts: [part] });
-    } else if (part.type === "text" || part.type === "reasoning") {
-      out.push({ kind: "text", parts: [part] });
-    } else {
+    } else if (part.type === "text") {
+      if (part.text) out.push({ kind: "text", parts: [part] });
+    } else if (part.type === "reasoning") {
+      if (showReasoning && part.text) out.push({ kind: "text", parts: [part] });
+    } else if (part.type === "data-turn-limit") {
       out.push({ kind: "other", parts: [part] });
     }
   }
@@ -49,31 +59,6 @@ function blocks(parts: UiPart[]) {
 }
 
 type Block = ReturnType<typeof blocks>[number];
-
-function splitProcess(all: Block[]): [Block[], Block[]] {
-  let cut = -1;
-  all.forEach((block, index) => {
-    if (block.kind === "tools" || block.parts[0].type === "reasoning") cut = index;
-  });
-  return [all.slice(0, cut + 1), all.slice(cut + 1)];
-}
-
-function timingMs(parts: UiPart[]): number | undefined {
-  const spans = parts.filter((part) => part.type === "data-timing").map((part) => (part.data as { ms?: number } | undefined)?.ms || 0);
-  return spans.length ? spans.reduce((sum, ms) => sum + ms, 0) : undefined;
-}
-
-function thoughtLabel(ms: number | undefined) {
-  if (ms === undefined) return "Thought process";
-  const seconds = Math.max(1, Math.round(ms / 1000));
-  if (seconds < 60) return `Thought for ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
-  return `Thought for ${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-}
-
-function stepCount(process: Block[]) {
-  const steps = process.reduce((sum, block) => sum + (block.kind === "tools" ? block.parts.length : 0), 0);
-  return steps ? `${steps} ${steps === 1 ? "step" : "steps"}` : "reasoning";
-}
 
 function hasVisibleContent(parts: UiPart[]) {
   return parts.some((part) => (part.type === "text" && !!part.text) || part.type.startsWith("tool-") || part.type === "dynamic-tool");
@@ -160,6 +145,7 @@ function Thread({
   const [editing, setEditing] = useState(false);
   const [openArtifact, setOpenArtifact] = useState<ArtifactRef | null>(null);
   const role = user?.role || "operator";
+  const showReasoning = role === "developer" || role === "admin";
   const refreshList = () => void queryClient.invalidateQueries({ queryKey: ["conversations"] });
   const [resume] = useState(!draft);
   const chat = useChat({
@@ -203,32 +189,39 @@ function Thread({
   const jobs = useQuery({
     queryKey: ["jobs", conversationId],
     queryFn: () => api.jobs(conversationId),
-    enabled: !streaming,
-    refetchInterval: (query) => (query.state.data?.jobs.length || query.state.data?.resuming ? 2000 : false),
+    refetchInterval: (query) => (streaming || query.state.data?.jobs.length || query.state.data?.resuming ? 2000 : false),
   });
   const holding = !streaming && !!jobs.data && (jobs.data.jobs.length > 0 || jobs.data.resuming);
   const held = useRef(false);
-  const { setMessages } = chat;
+  const { setMessages, resumeStream } = chat;
   useEffect(() => {
     if (holding) held.current = true;
-    else if (held.current) {
+    else if (held.current && !streaming) {
       held.current = false;
       void api.messages(conversationId).then((fresh) => setMessages(fresh as never));
       refreshList();
     }
-  }, [holding, conversationId, setMessages]);
+  }, [holding, streaming, conversationId, setMessages]);
 
-  const turnStart = useRef<number | null>(null);
-  const [clientMs, setClientMs] = useState<Record<string, number>>({});
+  const reporting = !streaming && !!jobs.data?.resuming;
+  const resumedFor = useRef(0);
   useEffect(() => {
-    if (streaming && turnStart.current === null) turnStart.current = Date.now();
-    if (!streaming && turnStart.current !== null) {
-      const elapsed = Date.now() - turnStart.current;
-      const id = chat.messages.at(-1)?.id;
-      turnStart.current = null;
-      if (id) setClientMs((prev) => ({ ...prev, [id]: (prev[id] || 0) + elapsed }));
-    }
-  }, [streaming, chat.messages]);
+    if (!reporting || resumedFor.current === jobs.dataUpdatedAt) return;
+    resumedFor.current = jobs.dataUpdatedAt;
+    void resumeStream();
+  }, [reporting, jobs.dataUpdatedAt, resumeStream]);
+
+  function agentState(part: UiPart, live: boolean): SubagentState {
+    if (part.state === "output-error") return { status: "failed", error: part.errorText };
+    if (part.state === "output-denied") return { status: "failed", error: "Not approved" };
+    if (part.state !== "output-available") return live ? { status: "starting" } : { status: "failed", error: "Stopped before it started" };
+    const output = (part.output || {}) as { job_id?: string; error?: string };
+    if (output.error) return { status: "failed", error: output.error };
+    if (!output.job_id) return { status: "done" };
+    const job = jobs.data?.jobs.find((item) => item.job_id === output.job_id);
+    if (job) return { status: job.done ? "done" : "running" };
+    return { status: live ? "running" : "done" };
+  }
 
   function renderBlock(block: Block, key: string, live: boolean) {
     if (block.kind === "tools") {
@@ -237,8 +230,10 @@ function Thread({
       );
     }
     const part = block.parts[0];
+    if (block.kind === "agent") {
+      return <SubagentCard key={key} name={toolName(part)} input={part.input} state={agentState(part, live)} />;
+    }
     if (part.type === "reasoning") {
-      if (role === "manager" || role === "operator" || !part.text) return null;
       return (
         <ChainOfThought key={key}>
           <ChainOfThoughtHeader>Reasoning</ChainOfThoughtHeader>
@@ -318,24 +313,10 @@ function Thread({
             const parts = (message.parts || []) as UiPart[];
             if (message.role === "assistant" && !hasVisibleContent(parts) && !parts.some((part) => part.type === "data-turn-limit")) return null;
             const live = streaming && last;
-            const all = blocks(parts);
-            const [process, answer] = message.role === "assistant" && !live ? splitProcess(all) : [[], all];
-            const render = (block: Block, key: string) => renderBlock(block, key, live);
             return (
               <Message key={message.id} from={message.role}>
                 <MessageContent>
-                  {process.length > 0 && (
-                    <ChainOfThought defaultOpen={!answer.some((block) => block.kind === "text")}>
-                      <ChainOfThoughtHeader>
-                        {thoughtLabel(timingMs(parts) ?? clientMs[message.id])}
-                        <span className="nums text-[12px]"> · {stepCount(process)}</span>
-                      </ChainOfThoughtHeader>
-                      <ChainOfThoughtContent className="mt-3 flex flex-col gap-2 border-l pl-4">
-                        {process.map((block, blockIndex) => render(block, `${message.id}-p-${blockIndex}`))}
-                      </ChainOfThoughtContent>
-                    </ChainOfThought>
-                  )}
-                  {answer.map((block, blockIndex) => render(block, `${message.id}-a-${blockIndex}`))}
+                  {blocks(parts, showReasoning).map((block, blockIndex) => renderBlock(block, `${message.id}-${blockIndex}`, live))}
                   {parts
                     .filter((part) => part.type === "data-artifact")
                     .map((part) => part.data as ArtifactRef)

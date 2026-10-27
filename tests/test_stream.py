@@ -122,7 +122,7 @@ def main():
 async def live_turns():
     gate = asyncio.Event()
 
-    async def fake_turn(conv, user, run_input, request, title_from=None):
+    async def fake_turn(conv, user, run_input, request, title_from=None, lead_parts=()):
         yield "a"
         await gate.wait()
         yield "stopped" if request.is_disconnected() else "b"

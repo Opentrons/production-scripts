@@ -71,5 +71,38 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
 }
 
 export function isSubAgent(name: string): boolean {
-  return name === "summarize" || name === "file_ticket" || name === "fix_driver" || name === "fix_screen";
+  return name in SUB_AGENTS;
+}
+
+const SUB_AGENTS: Record<string, { agent: string; task: (input: unknown) => string; doing: (input: unknown) => string }> = {
+  summarize: {
+    agent: "Summary agent",
+    task: (input) => `Summarize ${field(input, "robot") || "a robot"}`,
+    doing: () => "Reading the latest run logs and writing a summary",
+  },
+  file_ticket: {
+    agent: "Jira agent",
+    task: (input) => `File a bug for ${field(input, "robot") || "a robot"}`,
+    doing: () => "Reading the latest run logs and filing a Jira bug",
+  },
+  investigate_release_change: {
+    agent: "Release-change agent",
+    task: (input) => `Trace ${field(input, "release") || "release"} changes${field(input, "robot") ? ` for ${field(input, "robot")}` : ""}`,
+    doing: () => "Mapping the error to commits in the release",
+  },
+  fix_driver: {
+    agent: "Driver agent",
+    task: (input) => `Fix the ${field(input, "robot") || "robot"} driver`,
+    doing: () => "Diagnosing the error and drafting a fix",
+  },
+  fix_screen: {
+    agent: "Screen agent",
+    task: (input) => `Fix the ${field(input, "robot") || "robot"} screen`,
+    doing: (input) => field(input, "goal") || "Working the touchscreen",
+  },
+};
+
+export function subAgent(name: string, input: unknown) {
+  const info = SUB_AGENTS[name];
+  return { agent: info.agent, task: info.task(input), doing: info.doing(input) };
 }
