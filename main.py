@@ -16,7 +16,7 @@ if os.environ.get("ABR_ORCHESTRATOR_CONFIG"):
 parser = argparse.ArgumentParser("Connect to a robot")
 parser.add_argument("robot", type=str, help="The robot to connect to")
 parser.add_argument("mode", nargs="?", default="24/7", choices=list(MODES), help="24/7 loops forever; 12/7 stops after 12 hours")
-parser.add_argument("start", nargs="?", choices=STARTS, help="forward (default), reverse, or resume from the driver checkpoint")
+parser.add_argument("start", nargs="?", choices=STARTS, help="forward (default), reverse, resume from the checkpoint, or next (the protocol that did not run last)")
 args = parser.parse_args()
 
 mod = importlib.import_module(f"protocol_runs.{args.robot}")

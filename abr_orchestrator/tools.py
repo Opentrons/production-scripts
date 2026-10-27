@@ -114,7 +114,8 @@ async def start_run(
 ) -> str:
     """Queue a robot driver (script_id, e.g. "abr6") for the runner to start. reason goes to the
     audit log. params_json is a JSON object; '{"start": "resume"}' continues from the driver's
-    checkpoint. Returns the registry run_id. It does not talk to the robot itself."""
+    checkpoint. '{"start": "next"}' reads the robot's newest run and launches the other protocol.
+    Returns the registry run_id. It does not talk to the robot itself."""
     actor = _actor(ctx)
     _allow(actor.role, "developer", "operator", "admin")
     run_id = abr_runner.enqueue(

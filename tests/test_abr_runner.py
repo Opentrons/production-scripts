@@ -86,7 +86,10 @@ def test_success_and_catalog(tmp: Path):
     abr_runner.request_cancel(tmp, shift_run["run_id"])
     resume_run = abr_runner.get_run(tmp, abr_runner.enqueue(tmp, "abr1", {"start": "resume"}))
     assert runner._argv(resume_run)[-3:] == ["abr1", "24/7", "resume"]
+    next_run = abr_runner.get_run(tmp, abr_runner.enqueue(tmp, "abr1", {"start": "next"}))
+    assert runner._argv(next_run)[-3:] == ["abr1", "24/7", "next"]
     abr_runner.request_cancel(tmp, resume_run["run_id"])
+    abr_runner.request_cancel(tmp, next_run["run_id"])
     abr_runner.upsert_script(tmp, "echo", [sys.executable, "-c", "print('hello')"], workdir=str(tmp))
     try:
         abr_runner.enqueue(tmp, "echo", {"x": 1})

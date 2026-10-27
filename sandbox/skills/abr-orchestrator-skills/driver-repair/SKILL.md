@@ -67,8 +67,9 @@ from `resume_would`:
 | `report` or `reset` | That protocol finished; returns to the dashboard and launches the other one |
 
 Then `start_run(script_id, reason, params_json='{"start": "resume"}')`. To
-pick the leg yourself, use `"start": "forward"` or `"start": "reverse"`; add
-`"mode": "12/7"` to keep a 12-hour shift. If `driver_running` is set, the
+pick the leg yourself, use `"start": "forward"` or `"start": "reverse"`.
+`"start": "next"` starts whichever of the two protocols did not run last.
+Add `"mode": "12/7"` to keep a 12-hour shift. If `driver_running` is set, the
 driver is still going: a resume would only queue behind it.
 
 ## Anti-patterns

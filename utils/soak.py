@@ -6,6 +6,7 @@ import traceback
 
 import requests
 
+from abr_orchestrator.robots_api import _protocol_name
 from abr_runner import runner
 from agent import agent_runner
 from utils.checkpoint import LEGS, load_checkpoint, resume_point, save
@@ -53,6 +54,25 @@ def record_outcome(robot_ip, where, outcome):
         traceback.print_exc()
 
 
+def leg_after_last_run(robot_ip, forward_name, reverse_name) -> int:
+    """0 or 1: the protocol that did not run last on the robot. 0 if that cannot be read."""
+    try:
+        latest = (_robot_get(robot_ip, "/runs?pageLength=1").get("data") or [None])[-1] or {}
+        protocol_id = latest.get("protocolId")
+        name = _protocol_name(_robot_get(robot_ip, f"/protocols/{protocol_id}")) if protocol_id else None
+    except (requests.RequestException, ValueError) as exc:
+        print(f"could not read the last run on {robot_ip} ({exc}); starting forward", flush=True)
+        return 0
+    if name == forward_name:
+        print(f"last run was {name!r}; starting reverse", flush=True)
+        return 1
+    if name == reverse_name:
+        print(f"last run was {name!r}; starting forward", flush=True)
+        return 0
+    print(f"last run {name!r} matches neither protocol; starting forward", flush=True)
+    return 0
+
+
 class RecoveryPause(RuntimeError):
     """The run is paused in error recovery. A person (or the error agent) acts before the loop goes on."""
 
@@ -67,9 +87,14 @@ async def soak(robot_ip, launches, hours=None, start=None):
     checkpoint = load_checkpoint(robot_ip)
     leg, phase = resume_point(checkpoint, start)
     ticketed = start == "resume" and (checkpoint or {}).get("phase") == "recovery"
-    print(f"starting the {LEGS[leg]} leg at {phase} ({start or 'forward'})", flush=True)
     async with connect(robot_ip, reset_first=phase == "launch") as page:
         legs = launches(page)
+        if start == "next":
+            leg = await asyncio.to_thread(
+                leg_after_last_run, robot_ip, legs[0].protocol_name, legs[1].protocol_name
+            )
+            phase = "launch"
+        print(f"starting the {LEGS[leg]} leg at {phase} ({start or 'forward'})", flush=True)
         where = {}
         try:
             while True:

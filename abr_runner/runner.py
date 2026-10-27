@@ -33,7 +33,7 @@ _DRIVER_SCHEMA = {
     "additionalProperties": False,
     "properties": {
         "mode": {"enum": ["24/7", "12/7"], "default": "24/7"},
-        "start": {"enum": ["forward", "reverse", "resume"]},
+        "start": {"enum": ["forward", "reverse", "resume", "next"]},
     },
 }
 # The lab's robots.

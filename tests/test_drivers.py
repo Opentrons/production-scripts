@@ -159,6 +159,43 @@ def test_shift_without_history_runs_while_time_is_left():
         shift.past_durations, shift.monotonic = real_durations, real_monotonic
 
 
+def test_next_starts_the_protocol_that_did_not_run_last():
+    import requests
+
+    mod = importlib.import_module("protocol_runs.abr2")
+    seen = {"name": mod.START_PROTOCOL}
+
+    def fake_get(ip, path):
+        assert ip == mod.ROBOT_IP
+        if path.startswith("/runs"):
+            return {"data": [{"protocolId": "p1"}]}
+        return {"data": {"metadata": {"protocolName": seen["name"]}}}
+
+    real_get, real_leg = soak._robot_get, soak.leg_after_last_run
+    soak._robot_get = fake_get
+    try:
+        assert soak.leg_after_last_run(mod.ROBOT_IP, mod.START_PROTOCOL, mod.REVERSE_PROTOCOL) == 1
+        seen["name"] = mod.REVERSE_PROTOCOL
+        assert soak.leg_after_last_run(mod.ROBOT_IP, mod.START_PROTOCOL, mod.REVERSE_PROTOCOL) == 0
+        seen["name"] = "Something else"
+        assert soak.leg_after_last_run(mod.ROBOT_IP, mod.START_PROTOCOL, mod.REVERSE_PROTOCOL) == 0
+
+        def down(ip, path):
+            raise requests.ConnectionError("no route")
+
+        soak._robot_get = down
+        assert soak.leg_after_last_run(mod.ROBOT_IP, mod.START_PROTOCOL, mod.REVERSE_PROTOCOL) == 0
+    finally:
+        soak._robot_get, soak.leg_after_last_run = real_get, real_leg
+
+    soak.leg_after_last_run = lambda *_args: 1
+    try:
+        _, events = _drive("abr2", start="next", outcomes=["completed"])
+    finally:
+        soak.leg_after_last_run = real_leg
+    assert events[1] == ("launch", mod.REVERSE_PROTOCOL), events
+
+
 def test_resume_point():
     cp = lambda leg, phase: {"leg": leg, "phase": phase}
     assert checkpoint.resume_point(None, None) == (0, "launch")

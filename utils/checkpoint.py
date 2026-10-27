@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from abr_runner.runner import _state
 
 LEGS = ("forward", "reverse")
-STARTS = ("forward", "reverse", "resume")
+STARTS = ("forward", "reverse", "resume", "next")
 
 
 def checkpoint_path(robot_ip):

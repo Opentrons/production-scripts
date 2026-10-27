@@ -9,7 +9,7 @@ continues.
 ## How a 24/7 run works
 
 ```
-python3 main.py <robot> [24/7|12/7] [forward|reverse|resume]
+python3 main.py <robot> [24/7|12/7] [forward|reverse|resume|next]
         │
         ▼
 protocol_runs/<robot>.py  →  utils/soak.py (the same loop for every robot)
