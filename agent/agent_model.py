@@ -6,6 +6,9 @@ gateway id is not valid there.
 """
 
 DEFAULT = "openai.gpt-5.6-luna"
+# This gateway rejects the us.openai.* inference-profile prefix. The release agent
+# alone uses GPT 6.1 Sol.
+RELEASE_CHANGE = "openai.gpt-6.1-sol"
 _current = DEFAULT
 
 

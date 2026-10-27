@@ -29,6 +29,7 @@ HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
 LOGS_DIR = HOST_REPO_DIR / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 ERROR_AGENT_MAX_TURNS = 50
+RELEASE_CHANGE_AGENT_MAX_TURNS = 30
 # Triage, create, and up to three attachments; the SDK default of 10 can end before the attachments.
 JIRA_AGENT_MAX_TURNS = 30
 GENERAL_AGENT_MAX_TURNS = 30
@@ -280,6 +281,45 @@ async def _error_agent(robot_ip: str, chat_id: str | None, rec) -> str:
 
     print(f"chat_id={chat_id}", flush=True)
     return chat_id
+
+
+async def release_change_agent(
+    error: str,
+    release: str,
+    context: str = "",
+    robot_ip: str = "",
+    *,
+    trigger: str | None = None,
+) -> str:
+    """Relate a failure to release notes, commits, and diffs from GitHub MCP."""
+    from agent import github_mcp
+
+    async with recorded("release_change", robot_ip, trigger=trigger) as rec:
+        prompt = build_prompts.build_release_change_prompt(error, release, context)
+        chat_id = database.create_chat(title=f"Release change: {release}")
+        database.add_message(chat_id, "user", prompt)
+        if rec is not None:
+            rec["chat_id"] = chat_id
+
+        parts: list[str] = []
+        async with github_mcp.server() as server:
+            result = Runner.run_streamed(
+                agent_setup.build_release_change_agent(agent_model.RELEASE_CHANGE, server),
+                prompt,
+                run_config=RunConfig(workflow_name="Release-change analysis"),
+                max_turns=RELEASE_CHANGE_AGENT_MAX_TURNS,
+            )
+            async for event in result.stream_events():
+                if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
+                    print(event.data.delta, end="", flush=True)
+                    parts.append(event.data.delta)
+                    _note(rec, event.data.delta)
+        print(flush=True)
+        text = str(result.final_output or "".join(parts)).strip()
+        database.add_message(chat_id, "assistant", text)
+        if rec is not None:
+            rec["output_ref"] = text[:500]
+        return text
 
 
 async def jira_agent(robot_ip: str, *, trigger: str | None = None) -> str:

@@ -4,6 +4,7 @@ import shutil
 import time
 from pathlib import Path
 
+from agents import Agent, ModelSettings
 from agents.sandbox import Manifest, SandboxAgent, SandboxPathGrant
 from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import Dir, LocalDir
@@ -329,4 +330,15 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
             _RelativePathShell(),
             _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
         ],
+    )
+
+
+def build_release_change_agent(model: str, github_server) -> Agent[None]:
+    """Read-only specialist. GitHub MCP is its only tool, so it is not a sandbox agent."""
+    return Agent(
+        name="Release-change agent",
+        model=model,
+        instructions=BASE_INSTRUCTIONS + "\n" + build_prompts.build_release_change_system_prompt(),
+        mcp_servers=[github_server],
+        model_settings=ModelSettings(reasoning={"effort": "high"}),
     )
