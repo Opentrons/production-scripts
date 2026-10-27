@@ -26,6 +26,7 @@ _ALL = {
     "summarize",
     "create_artifact",
     "file_ticket",
+    "investigate_release_change",
     "list_schedules",
     "fleet_status",
     "get_robot_run",

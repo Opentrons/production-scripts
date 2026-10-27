@@ -179,12 +179,14 @@ def main():
             "summary",
             "jira",
             "error",
+            "release_change",
             "dashboard",
             "screen",
             "driver",
             "general",
         }
         assert by_name["error"]["availability"] == "Not connected to the loop"
+        assert by_name["release_change"]["model"] == "openai.gpt-6.1-sol"
         assert by_name["jira"]["counts_24h"]["total"] == 1
         assert by_name["jira"]["instances"][0]["status"] == "Stopped unexpectedly"
         assert agents_catalog.invocations(state, "jira")["invocations"][0]["agent"] == "jira"
