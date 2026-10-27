@@ -88,6 +88,29 @@ async def run_jira(robot_ip: str, notes: str = "", *, trigger: str | None = None
     return _short(await _once("jira", robot_ip, call))
 
 
+async def run_release_change(
+    error: str,
+    release: str,
+    context: str = "",
+    robot_ip: str = "",
+    *,
+    trigger: str | None = None,
+) -> str:
+    from agent import agent_runner
+
+    key = f"{robot_ip}|{release}|{error[:200]}"
+    return _short(
+        await _once(
+            "release_change",
+            key,
+            lambda: agent_runner.release_change_agent(
+                error, release, context, robot_ip, trigger=trigger
+            ),
+        ),
+        8000,
+    )
+
+
 async def run_driver_fix(script_id: str, robot_ip: str, error: str, *, trigger: str | None = None) -> dict:
     from abr_orchestrator import driver_fixes
 

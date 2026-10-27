@@ -329,6 +329,54 @@ async def _ticket(actor: OrchestratorContext, robot: str, ip: str, notes: str) -
     return _clip({"robot": robot, "ip": ip, "ticket": text})
 
 
+async def investigate_release_change(
+    ctx: RunContextWrapper[OrchestratorContext],
+    error: str,
+    release: str,
+    robot: str = "",
+    context: str = "",
+) -> str:
+    """Deploy the Release-change agent to map an Opentrons runtime/test error to commits and
+    diffs in a known release or alpha. Use for a specific functional symptom (for example no tip
+    detected) or when release changes touched the subsystem that owns the failure. Skip pure
+    infra/auth/network failures, cases without a release, and failures already owned by a more
+    specific agent."""
+    if not error.strip():
+        return json.dumps({"error": "error is required"})
+    if not release.strip():
+        return json.dumps({"error": "release or alpha is required"})
+    actor = _actor(ctx)
+    ip = _robot_ip(robot) if robot.strip() else ""
+    target = robot.strip() or release.strip()
+    return await _deploy(
+        actor,
+        "release_change",
+        target,
+        _release_change_analysis(actor, error, release, robot.strip(), ip, context),
+    )
+
+
+async def _release_change_analysis(
+    actor: OrchestratorContext,
+    error: str,
+    release: str,
+    robot: str,
+    ip: str,
+    context: str,
+) -> dict:
+    try:
+        text = await adapters.run_release_change(
+            error,
+            release,
+            context,
+            ip,
+            trigger=f"orchestrator:{actor.user_id}",
+        )
+    except Exception as exc:
+        return {"release": release, "robot": robot or None, "analysis": None, "error": _failure(exc)}
+    return {"release": release, "robot": robot or None, "analysis": text or None}
+
+
 def _driver(robot: str) -> tuple[str, str]:
     """(script_id, ip) of the driver for a robot name, driver id, or IP."""
     ip = _robot_ip(robot)
@@ -551,6 +599,7 @@ _ALL = [
     function_tool(summarize),
     function_tool(create_artifact),
     function_tool(file_ticket, needs_approval=True),
+    function_tool(investigate_release_change),
     function_tool(list_schedules),
     function_tool(fleet_status),
     function_tool(get_robot_run),

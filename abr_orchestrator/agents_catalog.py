@@ -44,6 +44,14 @@ _STATIC = (
         "trigger": "not connected",
     },
     {
+        "name": "release_change",
+        "display": "Release-change agent",
+        "purpose": "Relates a release runtime/test error to commits and diffs",
+        "availability": "enabled",
+        "reason": None,
+        "trigger": "known release plus a direct subsystem symptom or relevant release change",
+    },
+    {
         "name": "dashboard",
         "display": "Dashboard agent",
         "purpose": "Taps the display until it is the dashboard; respawned until it gets there",
@@ -101,6 +109,15 @@ def _orchestrator_model() -> str:
         return load_config().model_id
     except Exception:
         return "unconfigured"
+
+
+def _release_change_model() -> str:
+    try:
+        from agent import agent_model
+
+        return agent_model.RELEASE_CHANGE
+    except Exception:
+        return "openai.gpt-6.1-sol"
 
 
 def _alive(pid) -> bool:
@@ -214,7 +231,13 @@ def catalog(state_dir: Path) -> dict:
     agents = []
     for spec in _STATIC:
         name = spec["name"]
-        model_id = orchestrator_model if name == "orchestrator" else model
+        model_id = (
+            orchestrator_model
+            if name == "orchestrator"
+            else _release_change_model()
+            if name == "release_change"
+            else model
+        )
         agents.append(
             {
                 **spec,
