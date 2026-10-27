@@ -61,7 +61,11 @@ OPENAI_API_KEY=...
 OPENAI_BASE_URL=...    # optional
 JIRA_EMAIL=...         # required for the error ticket
 JIRA_API_TOKEN=...     # required for the error ticket
+GITHUB_PERSONAL_ACCESS_TOKEN=...  # read access to Opentrons/opentrons for release analysis
 ```
+
+The Release-change agent and the project `.cursor/mcp.json` use GitHub's hosted MCP server. Keep
+the token in the environment; do not add it to either MCP config.
 
 The ODD must be reachable on port `9223` (CDP). Log collection also uses the
 robot HTTP API on `31950`, and SSH as `root@<robot-ip>` for the Weston journal.
