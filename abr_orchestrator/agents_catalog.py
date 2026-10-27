@@ -115,7 +115,7 @@ def _release_change_model() -> str:
     try:
         from agent import agent_model
 
-        return agent_model.RELEASE_CHANGE
+        return agent_model.release_change_model()
     except Exception:
         return "openai.gpt-6.1-sol"
 

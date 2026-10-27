@@ -6,9 +6,7 @@ gateway id is not valid there.
 """
 
 DEFAULT = "openai.gpt-5.6-luna"
-# This gateway rejects the us.openai.* inference-profile prefix. The release agent
-# alone uses GPT 6.1 Sol.
-RELEASE_CHANGE = "openai.gpt-6.1-sol"
+_SOL = "gpt-6.1-sol"
 _current = DEFAULT
 
 
@@ -19,3 +17,14 @@ def get() -> str:
 def use(model_id: str) -> None:
     global _current
     _current = model_id
+
+
+def release_change_model() -> str:
+    """GPT 6.1 Sol on the client configure_model installed.
+
+    Bedrock inference profiles are ``us.openai.*``. The mantle gateway is
+    ``openai.*``. A hardcoded id from the other host is rejected before any
+    GitHub call.
+    """
+    prefix = "us.openai." if _current.startswith("us.") else "openai."
+    return prefix + _SOL

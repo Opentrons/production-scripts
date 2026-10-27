@@ -304,7 +304,7 @@ async def release_change_agent(
         parts: list[str] = []
         async with github_mcp.server() as server:
             result = Runner.run_streamed(
-                agent_setup.build_release_change_agent(agent_model.RELEASE_CHANGE, server),
+                agent_setup.build_release_change_agent(agent_model.release_change_model(), server),
                 prompt,
                 run_config=RunConfig(workflow_name="Release-change analysis"),
                 max_turns=RELEASE_CHANGE_AGENT_MAX_TURNS,

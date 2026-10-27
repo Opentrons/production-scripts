@@ -17,9 +17,15 @@ def test_model_and_prompt():
     from abr_orchestrator.agent import STATIC
 
     fake_mcp = object()
-    agent = agent_setup.build_release_change_agent(agent_model.RELEASE_CHANGE, fake_mcp)
+    agent = agent_setup.build_release_change_agent(agent_model.release_change_model(), fake_mcp)
     assert agent.name == "Release-change agent"
     assert agent.model == "openai.gpt-6.1-sol"
+    previous = agent_model.get()
+    agent_model.use("us.openai.gpt-6.1-terra")
+    try:
+        assert agent_model.release_change_model() == "us.openai.gpt-6.1-sol"
+    finally:
+        agent_model.use(previous)
     assert agent.mcp_servers == [fake_mcp]
     assert agent.model_settings.reasoning.effort == "high"
     assert type(agent).__name__ == "Agent"
