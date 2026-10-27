@@ -17,9 +17,6 @@ export function useLiveFeed(enabled: boolean) {
     source.addEventListener("agents", (event) => {
       client.setQueryData(["agents-live"], JSON.parse((event as MessageEvent).data));
     });
-    source.addEventListener("approvals", (event) => {
-      client.setQueryData(["approvals"], JSON.parse((event as MessageEvent).data));
-    });
     source.addEventListener("heartbeat", (event) => {
       const body = JSON.parse((event as MessageEvent).data) as { t?: string };
       setHeartbeat(body.t || new Date().toISOString());

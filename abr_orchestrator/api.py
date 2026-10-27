@@ -274,30 +274,6 @@ def remove_conversation(conv_id: str, user: User = Depends(current_user)):
     return Response(status_code=204)
 
 
-@app.get("/api/approvals")
-def approvals(status: str = "pending", user: User = Depends(current_user)):
-    from abr_orchestrator import store
-
-    if status != "pending":
-        return store.pending_for(_state(), user, status=status)
-    return store.pending_for(_state(), user)
-
-
-@app.post("/api/approvals/{approval_id}")
-async def decide_approval(approval_id: str, request: Request, user: User = Depends(current_user)):
-    from abr_orchestrator import store
-
-    body = await request.json()
-    approved = bool(body.get("approve"))
-    row = store.decide(_state(), approval_id, user, approved)
-    if approved and row.get("tool_name") == "cancel_run" and not row.get("state_blob"):
-        target = row.get("tool_call_id") or row.get("input", {}).get("run_id")
-        if target:
-            abr_runner.request_cancel(_state(), target, requested_by=_user_label(user))
-            store.audit(_state(), user, "cancel_request", target, "approved")
-    return {"ok": True, "status": row.get("status")}
-
-
 @app.get("/api/fleet")
 def fleet(user: User = Depends(current_user)):
     del user
@@ -485,24 +461,17 @@ def run_stderr(run_id: str, tail: int = 200, user: User = Depends(current_user))
 
 
 @app.post("/api/runs/{run_id}/cancel")
-async def cancel_run(run_id: str, request: Request, user: User = Depends(current_user)):
+def cancel_run(run_id: str, user: User = Depends(current_user)):
     from abr_orchestrator import store
 
     _require(user, _CANCEL_ROLES)
-    body = {}
-    if request.headers.get("content-length") not in (None, "0"):
-        body = await request.json()
     try:
         abr_runner.get_run(_state(), run_id)
     except ValueError:
         raise HTTPException(404, "not found") from None
-    if body.get("confirm") is True:
-        abr_runner.request_cancel(_state(), run_id, requested_by=_user_label(user))
-        store.audit(_state(), user, "cancel_request", run_id, "auto")
-        store.record_auto_approval(_state(), user, run_id)
-        return {"status": "cancel_requested", "run_id": run_id}
-    approval_id = store.save_fleet_cancel(_state(), user, run_id)
-    return {"approval_id": approval_id, "status": "pending"}
+    abr_runner.request_cancel(_state(), run_id, requested_by=_user_label(user))
+    store.audit(_state(), user, "cancel_request", run_id, "direct")
+    return {"status": "cancel_requested", "run_id": run_id}
 
 
 @app.get("/api/summaries")
@@ -580,13 +549,14 @@ def agent_invocations(
 
 @app.get("/api/live")
 async def live(request: Request, user: User = Depends(current_user)):
+    del user
     from abr_orchestrator import live as live_mod
 
     async def disconnected() -> bool:
         return await request.is_disconnected()
 
     return StreamingResponse(
-        live_mod.live_frames(_state(), user, disconnected),
+        live_mod.live_frames(_state(), disconnected),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

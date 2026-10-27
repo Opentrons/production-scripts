@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, Approval, ArtifactDoc, ChatJobs, Conversation, DriverMode, DriverRobotRuns, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ChatJobs, Conversation, DriverMode, DriverRobotRuns, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -54,19 +54,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reason: "from the fleet page", params: { mode } }),
     }),
-  cancel: (runId: string, confirm: boolean) =>
-    read<{ approval_id?: string; status: string; run_id?: string }>(`/api/runs/${runId}/cancel`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(confirm ? { confirm: true } : {}),
-    }),
-  approvals: () => read<{ count: number; ids: string[]; items: Approval[] }>("/api/approvals?status=pending"),
-  decide: (id: string, approve: boolean) =>
-    read<{ ok: boolean; status: string }>(`/api/approvals/${id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approve }),
-    }),
+  cancel: (runId: string) => read<{ status: string; run_id: string }>(`/api/runs/${runId}/cancel`, { method: "POST" }),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
   artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
   conversations: () => read<Conversation[]>("/api/conversations"),

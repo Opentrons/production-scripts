@@ -152,18 +152,11 @@ def main():
         else:
             raise AssertionError("developer cancelled")
         assert store.decide(state, cancel_id, other, False)["status"] == "denied"
-        inbox = store.pending_for(state, other)
-        assert cancel_id not in inbox["ids"]
-        assert inbox["count"] == len(inbox["ids"]) == len(inbox["items"])
 
         dead = store.save_pending(state, again, owner, _Bad(), None, "c-dead", "file_ticket", {})
-        fleet = store.save_fleet_cancel(state, other, "run-9")
         assert store.expire_unrestorable(state) >= 1
         _state_json, dead_row = store.load_pending(state, dead, owner)
         assert dead_row["status"] == "expired"
-        _ignored, fleet_row = store.load_pending(state, fleet, other)
-        assert fleet_row["status"] == "pending"
-        assert not fleet_row["state_blob"]
 
         con = sqlite3.connect(state / "orchestrator.db")
         audits = con.execute("SELECT action, target FROM audit ORDER BY id").fetchall()

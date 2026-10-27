@@ -20,8 +20,6 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/chat", label: "Chat", icon: "chat" },
   { to: "/fleet", label: "Fleet", icon: "flex-robot" },
   { to: "/runs", label: "Runs", icon: "ot-run" },
-  { to: "/agents", label: "Agents", icon: "build" },
-  { to: "/approvals", label: "Approvals", icon: "check-circle" },
   { to: "/settings", label: "Settings", icon: "gear" },
 ];
 
@@ -32,7 +30,6 @@ export function Shell() {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const live = useLiveFeed(!!user);
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet, refetchInterval: live.connected === "open" ? false : 5000 });
-  const approvals = useQuery({ queryKey: ["approvals"], queryFn: api.approvals, refetchInterval: live.connected === "open" ? false : 5000 });
   const agents = useQuery({ queryKey: ["agents"], queryFn: api.agents, refetchInterval: live.connected === "open" ? false : 5000 });
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: api.conversations, enabled: !!user });
   const running = useQuery({ queryKey: ["agents-live"], queryFn: async () => [] as AgentInstance[], enabled: false });
@@ -44,7 +41,6 @@ export function Shell() {
   const liveDocked = tier === "wide" || tier === "desk";
   const [railOpen, setRailOpen] = useState(tier === "wide");
   useEffect(() => setRailOpen(tier === "wide"), [tier]);
-  const count = approvals.data?.count || 0;
   const liveAgents = (running.data?.length ? running.data : agents.data?.agents.flatMap((agent) => agent.instances.filter((item) => item.alive))) || [];
 
   function toggleLive() {
@@ -130,7 +126,6 @@ export function Shell() {
                         <span>{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
-                    {item.to === "/approvals" && count > 0 && <SidebarMenuBadge className="nums top-2.5 rounded-full bg-primary text-white">{count}</SidebarMenuBadge>}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
@@ -216,7 +211,7 @@ export function Shell() {
           </div>
         )}
         {phone && (
-          <nav aria-label="Primary" className="grid shrink-0 grid-cols-4 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+          <nav aria-label="Primary" className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
             {TABS.map((item) => {
               const active = path === item.to || path.startsWith(`${item.to}/`);
               return (
@@ -224,13 +219,10 @@ export function Shell() {
                   key={item.to}
                   to={item.to}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-[12px] ${active ? "font-semibold text-primary" : "text-muted-foreground"}`}
+                  className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[12px] ${active ? "font-semibold text-primary" : "text-muted-foreground"}`}
                 >
                   <Icon name={item.icon} size="1.25rem" />
                   {item.label}
-                  {item.to === "/approvals" && count > 0 && (
-                    <span className="nums absolute top-1.5 right-[calc(50%-20px)] rounded-full bg-primary px-1.5 text-[11px] leading-4 text-primary-foreground">{count}</span>
-                  )}
                 </Link>
               );
             })}

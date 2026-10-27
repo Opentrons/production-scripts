@@ -79,17 +79,6 @@ export type AgentInfo = {
   instances: AgentInstance[];
 };
 
-export type Approval = {
-  approval_id: string;
-  tool_name: string;
-  tool_call_id?: string;
-  input?: Record<string, unknown>;
-  requested_by?: string;
-  status: string;
-  decided_by?: string | null;
-  decided_at?: string | null;
-};
-
 export type Conversation = {
   id: string;
   title: string | null;

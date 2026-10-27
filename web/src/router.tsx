@@ -7,8 +7,6 @@ const FleetPage = lazy(() => import("./pages/Fleet").then((mod) => ({ default: m
 const RunsPage = lazy(() => import("./pages/Runs").then((mod) => ({ default: mod.RunsPage })));
 const RunDetailPage = lazy(() => import("./pages/RunDetail").then((mod) => ({ default: mod.RunDetailPage })));
 const RobotRunPage = lazy(() => import("./pages/RobotRun").then((mod) => ({ default: mod.RobotRunPage })));
-const AgentsPage = lazy(() => import("./pages/Agents").then((mod) => ({ default: mod.AgentsPage })));
-const ApprovalsPage = lazy(() => import("./pages/Approvals").then((mod) => ({ default: mod.ApprovalsPage })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((mod) => ({ default: mod.SettingsPage })));
 
 function Root() {
@@ -68,18 +66,6 @@ const robotRunRoute = createRoute({
   component: RobotRunPage,
 });
 
-const agentsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/agents",
-  component: AgentsPage,
-});
-
-const approvalsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/approvals",
-  component: ApprovalsPage,
-});
-
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
@@ -95,8 +81,6 @@ const routeTree = rootRoute.addChildren([
   runsRoute,
   runRoute,
   robotRunRoute,
-  agentsRoute,
-  approvalsRoute,
   settingsRoute,
 ]);
 

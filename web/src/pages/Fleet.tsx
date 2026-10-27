@@ -11,6 +11,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ProtocolDownload } from "../components/ProtocolDownload";
 import { RobotLive } from "../components/RobotLive";
 import { RunPlate } from "../components/RunPlate";
+import { StopDriver } from "../components/StopDriver";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { WELL_WORD, driverTone, robotStatus } from "../lib/status";
@@ -190,9 +191,7 @@ function RobotDrawer({ robot }: { robot: Robot }) {
             </PrimaryButton>
           ))}
         {canStop && robot.active_driver && (
-          <SecondaryButton isDangerous onClick={() => void api.cancel(robot.active_driver!.run_id, false).then(() => toast("Stop requested. An approval is waiting.")).catch((error: Error) => toast.error(`Could not stop: ${error.message}`))}>
-            Stop driver
-          </SecondaryButton>
+          <StopDriver runId={robot.active_driver.run_id} label={robotName(robot.robot)} onStopped={() => void client.invalidateQueries({ queryKey: ["fleet"] })} />
         )}
         <SecondaryButton
           onClick={() =>

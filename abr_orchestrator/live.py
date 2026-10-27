@@ -1,4 +1,4 @@
-"""SSE snapshots for fleet, running agents, and pending approvals."""
+"""SSE snapshots for fleet and running agents."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ def _frame(name: str, value) -> str:
     return f"event: {name}\ndata: {payload}\n\n"
 
 
-async def live_frames(state_dir, user, is_disconnected):
-    from abr_orchestrator import agents_catalog, fleet, store
+async def live_frames(state_dir, is_disconnected):
+    from abr_orchestrator import agents_catalog, fleet
     from abr_orchestrator.robots_api import active_snapshot
 
     last: dict[str, str] = {}
@@ -24,7 +24,6 @@ async def live_frames(state_dir, user, is_disconnected):
         snap = {
             "fleet": fleet.snapshot(state_dir, active_snapshot()),
             "agents": agents_catalog.running(state_dir),
-            "approvals": store.pending_for(state_dir, user),
         }
         for name, value in snap.items():
             raw = json.dumps(value, sort_keys=True, default=str)

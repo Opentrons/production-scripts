@@ -24,12 +24,12 @@ export function approvalCopy(tool: string, input: unknown): { body: string; verb
     const robot = typeof record.robot === "string" ? record.robot : "";
     return {
       body: `File a new Jira bug for ${robot ? `${robot}'s latest protocol run` : "this protocol run"}. It goes to project RQA under epic RQA-6052. The Jira agent may decide not to file if it is user error.`,
-      verb: "Approve and file",
+      verb: "File ticket",
     };
   }
   return {
     body: `Stop the ${script ? robotName(script) : "driver"}${run ? ` for run ${run}` : ""}. Stopping the driver does not stop the protocol on the robot.`,
-    verb: "Approve and stop driver",
+    verb: "Stop driver",
   };
 }
 
@@ -61,25 +61,25 @@ export function ApprovalCard({
       }}
     >
       <Confirmation approval={{ id: approvalId }} state="approval-requested">
-        <ConfirmationTitle>Approval needed</ConfirmationTitle>
+        <ConfirmationTitle>Are you sure?</ConfirmationTitle>
         <ConfirmationRequest>
           <p className="max-w-[68ch] text-[15px] leading-6">{copy.body}</p>
           <p className="text-[13px] text-muted-foreground">Requested by the orchestrator for {who}</p>
           {allowed ? (
             <ConfirmationActions>
               <ConfirmationAction variant="outline" className="h-11" onClick={() => onDecide(false)}>
-                Deny
+                No
               </ConfirmationAction>
               <ConfirmationAction className="h-11" onClick={() => onDecide(true)}>
                 {copy.verb}
               </ConfirmationAction>
             </ConfirmationActions>
           ) : (
-            <p className="text-[13px] text-muted-foreground">An operator or admin needs to approve this.</p>
+            <p className="text-[13px] text-muted-foreground">Only an operator or admin can confirm this.</p>
           )}
         </ConfirmationRequest>
-        <ConfirmationAccepted>Approved.</ConfirmationAccepted>
-        <ConfirmationRejected>Denied.</ConfirmationRejected>
+        <ConfirmationAccepted>Confirmed.</ConfirmationAccepted>
+        <ConfirmationRejected>Cancelled.</ConfirmationRejected>
       </Confirmation>
     </div>
   );

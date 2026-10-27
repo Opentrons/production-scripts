@@ -1,18 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { StackTrace, StackTraceContent, StackTraceError, StackTraceErrorMessage, StackTraceHeader } from "@/components/ai-elements/stack-trace";
 import { Terminal, TerminalContent } from "@/components/ai-elements/terminal";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import { Banner, InfoScreen, ListItem, SecondaryButton, StyledText, Tabs, Tag } from "@opentrons/components";
+import { Banner, InfoScreen, ListItem, StyledText, Tabs, Tag } from "@opentrons/components";
 import { AskAgent, type AskTarget } from "../components/AskAgent";
 import { DriverBadge } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
 import { RobotLive } from "../components/RobotLive";
 import { RunWell } from "../components/RunWell";
+import { StopDriver } from "../components/StopDriver";
 import { api } from "../lib/api";
 import { duration, words } from "../lib/commands";
 import { driverWord, WELL_WORD } from "../lib/status";
@@ -149,21 +149,14 @@ export function RunDetailPage() {
         actions={
           <>
             {canStop && live && (
-              <SecondaryButton
-                isDangerous
-                onClick={() =>
-                  void api
-                    .cancel(row.run_id, false)
-                    .then(() => {
-                      toast("Stop requested. An approval is waiting.");
-                      void client.invalidateQueries({ queryKey: ["run", runId] });
-                      void client.invalidateQueries({ queryKey: ["fleet"] });
-                    })
-                    .catch((error: Error) => toast.error(`Could not stop: ${error.message}`))
-                }
-              >
-                Stop driver
-              </SecondaryButton>
+              <StopDriver
+                runId={row.run_id}
+                label={robotLabel}
+                onStopped={() => {
+                  void client.invalidateQueries({ queryKey: ["run", runId] });
+                  void client.invalidateQueries({ queryKey: ["fleet"] });
+                }}
+              />
             )}
             <AskAgent subject={subject} target={tabAsk[tab]} />
           </>

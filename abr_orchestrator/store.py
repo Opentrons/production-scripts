@@ -617,41 +617,6 @@ def save_pending(state_dir, conv, user, result_or_state_json, item, call_id, nam
     return approval_id
 
 
-def save_fleet_cancel(state_dir, user, run_id: str) -> str:
-    """Pending cancel with a null state blob. api.py treats that as a direct cancel."""
-    return save_pending(state_dir, None, user, None, None, run_id, "cancel_run", {"run_id": run_id})
-
-
-def record_auto_approval(state_dir, user, run_id: str) -> str:
-    approval_id = uuid.uuid4().hex
-    now = _now()
-    con = _db(state_dir)
-    try:
-        con.execute(
-            """
-            INSERT INTO approvals (
-                approval_id, conversation_id, tool_call_id, tool_name, input_json,
-                requested_by, required_roles, state_blob, status, decided_by, decided_at, created_at
-            ) VALUES (?,?,?,?,?,?,?,NULL,'approved',?,?,?)
-            """,
-            (
-                approval_id,
-                None,
-                run_id,
-                "cancel_run",
-                json.dumps({"run_id": run_id}),
-                _label(user),
-                json.dumps(required_roles_for("cancel_run")),
-                _uid(user),
-                now,
-                now,
-            ),
-        )
-    finally:
-        con.close()
-    return approval_id
-
-
 def _approval_row(row) -> dict:
     found = _row(row)
     try:
@@ -720,37 +685,11 @@ def decide(state_dir, approval_id: str, user, approved: bool) -> dict:
     return row
 
 
-def pending_for(state_dir, user, status: str = "pending") -> dict:
-    con = _db(state_dir)
-    try:
-        rows = [
-            _approval_row(row)
-            for row in con.execute(
-                "SELECT * FROM approvals WHERE status=? ORDER BY created_at DESC, approval_id DESC",
-                (status,),
-            )
-        ]
-    finally:
-        con.close()
-    role = _role(user)
-    items = [row for row in rows if role in (row.get("required_roles") or [])]
-    return {"count": len(items), "ids": [row["approval_id"] for row in items], "items": items}
-
-
 def expire_unrestorable(state_dir) -> int:
-    """Pending rows that cannot be resumed become expired.
-
-    ``cancel_run`` with a null blob is still actionable: the run id is the
-    tool call id, and api.py cancels from that. Those rows stay pending.
-    """
+    """Pending rows that cannot be resumed become expired."""
     con = _db(state_dir)
     try:
-        cur = con.execute(
-            """
-            UPDATE approvals SET status='expired'
-            WHERE status='pending' AND state_blob IS NULL AND tool_name!='cancel_run'
-            """
-        )
+        cur = con.execute("UPDATE approvals SET status='expired' WHERE status='pending' AND state_blob IS NULL")
         return cur.rowcount
     finally:
         con.close()

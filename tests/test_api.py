@@ -116,20 +116,16 @@ def main():
                 run_id = started.json()["run_id"]
                 assert abr_runner.get_run(tmp, run_id)["requested_by"] == "maria (operator)"
 
-                pending = client.post(f"/api/runs/{run_id}/cancel", json={})
-                assert pending.status_code == 200, pending.text
-                approval_id = pending.json()["approval_id"]
-                assert pending.json()["status"] == "pending"
-
                 client.cookies.clear()
                 _login(client, "mgr-token")
-                denied = client.post(f"/api/approvals/{approval_id}", json={"approve": True})
+                denied = client.post(f"/api/runs/{run_id}/cancel")
                 assert denied.status_code == 403, denied.text
 
                 client.cookies.clear()
                 _login(client, "op-token")
-                allowed = client.post(f"/api/approvals/{approval_id}", json={"approve": True})
-                assert allowed.status_code == 200, allowed.text
+                stopped = client.post(f"/api/runs/{run_id}/cancel")
+                assert stopped.status_code == 200, stopped.text
+                assert stopped.json()["status"] == "cancel_requested"
                 assert abr_runner.get_run(tmp, run_id)["status"] == "cancelled"
 
                 from abr_orchestrator import store
