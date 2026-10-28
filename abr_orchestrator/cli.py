@@ -153,10 +153,15 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"error": "not found"})
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
+def serve(host: str | None = None, port: int = 8765) -> None:
     import uvicorn
 
-    uvicorn.run("abr_orchestrator.api:app", host=host, port=port, workers=1)
+    uvicorn.run(
+        "abr_orchestrator.api:app",
+        host=host or os.environ.get("ABR_WEB_HOST", "127.0.0.1"),
+        port=port,
+        workers=1,
+    )
 
 
 def chat() -> None:
