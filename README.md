@@ -65,7 +65,7 @@ returns `503 model is not configured` until `OPENAI_API_KEY` is set.
 
 While that server is up it also watches every IP on the fleet page. During a
 run, ffmpeg keeps a short buffer of the robot's camera (`:31950/hls/stream.m3u8`).
-An error saves the last two minutes as an mp4 in the state directory's `clips/`
+An error saves the last two minutes as an mp4 in this repo's `abr_videos/`
 folder and pulls that robot's logs. The robots are the fleet IPs in
 `abr_runner/runner.py`. If a robot's camera or live video is off, the log says
 so and no clip is saved. Set `ABR_VIDEO_MONITOR=0` to turn this off. `make monitor`

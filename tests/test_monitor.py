@@ -15,7 +15,7 @@ from abr_runner.runner import ROBOTS
 from monitor.client import RobotClient, video_disabled_reason
 from monitor.incident import prune_old_clips
 from monitor.recorder import STREAM_RETRY_BACKOFF, RecorderSupervisor, choose_segments
-from monitor.settings import ClipSettings, clip_settings, dashboard_robots, stream_url
+from monitor.settings import ClipSettings, clip_settings, dashboard_robots, stream_url, video_dirs
 from monitor.triggers import next_trigger, seed_state
 from monitor.watcher import RobotWatcher
 import monitor.incident as incident
@@ -195,9 +195,11 @@ def test_choose_and_prune():
         new.mkdir()
         os.utime(old, (1, 1))
         os.utime(new, (2, 2))
+        (root / "_recordings").mkdir()
         prune_old_clips(root, 1)
         assert not old.exists()
         assert new.exists()
+        assert (root / "_recordings").is_dir()
 
 
 def test_watcher_records_new_errors_only():
@@ -297,6 +299,23 @@ def test_save_clip():
         assert not old.exists()
 
 
+def test_clip_dir_is_under_repo():
+    old_repo = os.environ.get("ABR_REPO")
+    try:
+        with tempfile.TemporaryDirectory() as raw:
+            repo = Path(raw)
+            os.environ["ABR_REPO"] = str(repo)
+            saved, work = video_dirs()
+            assert saved == (repo / "abr_videos").resolve()
+            assert work == saved / "_recordings"
+            assert saved.is_absolute()
+    finally:
+        if old_repo is None:
+            os.environ.pop("ABR_REPO", None)
+        else:
+            os.environ["ABR_REPO"] = old_repo
+
+
 def test_clip_settings_and_missing_ffmpeg():
     old = os.environ.get("ABR_CLIP_PRE_S")
     os.environ["ABR_CLIP_PRE_S"] = "15"
@@ -376,6 +395,7 @@ def main():
     test_recovery_then_resume()
     test_stream_backoff()
     test_save_clip()
+    test_clip_dir_is_under_repo()
     test_clip_settings_and_missing_ffmpeg()
     test_server_starts_monitor()
     print("ok")

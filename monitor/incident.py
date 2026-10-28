@@ -28,7 +28,11 @@ def prune_old_clips(output_dir: Path, keep: int) -> None:
     """Keep the newest incident folders and delete the rest."""
     if keep <= 0 or not output_dir.is_dir():
         return
-    dirs = sorted((path for path in output_dir.iterdir() if path.is_dir()), key=lambda path: path.stat().st_mtime, reverse=True)
+    dirs = sorted(
+        (path for path in output_dir.iterdir() if path.is_dir() and path.name != "_recordings"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
     for path in dirs[keep:]:
         shutil.rmtree(path, ignore_errors=True)
 

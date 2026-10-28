@@ -11,7 +11,7 @@ from pathlib import Path
 from types import FrameType
 
 from abr_runner.runner import _load_env, _state
-from monitor.settings import clip_settings, dashboard_robots
+from monitor.settings import clip_settings, dashboard_robots, video_dirs
 from monitor.watcher import RobotWatcher
 
 log = logging.getLogger("monitor")
@@ -23,7 +23,7 @@ def serve(state: Path, stop: threading.Event, robots: list[tuple[str, str]] | No
         log.warning("ffmpeg is not on PATH; camera clips are off")
         return
     settings = clip_settings()
-    output_dir, work_dir = Path(state) / "clips", Path(state) / "recordings"
+    output_dir, work_dir = video_dirs()
     output_dir.mkdir(parents=True, exist_ok=True)
     work_dir.mkdir(parents=True, exist_ok=True)
     fleet = dashboard_robots() if robots is None else robots

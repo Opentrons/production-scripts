@@ -5,9 +5,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable
 
-from abr_runner.runner import ROBOTS
+from abr_runner.runner import ROBOTS, _repo
 
 ACTIVE_STATUSES = {
     "running", "paused", "finishing", "blocked-by-open-door", "awaiting-recovery",
@@ -32,6 +33,15 @@ def stream_url(ip: str) -> str:
 def dashboard_robots() -> list[tuple[str, str]]:
     """Name and IP for every robot on the fleet page."""
     return list(ROBOTS.items())
+
+
+def video_dirs() -> tuple[Path, Path]:
+    """Saved clips and the rolling buffer, both under this repo's abr_videos folder.
+
+    Path joins with the platform separator, so the same folder works on Windows and Mac.
+    """
+    saved = (_repo() / "abr_videos").resolve()
+    return saved, saved / "_recordings"
 
 
 @dataclass
