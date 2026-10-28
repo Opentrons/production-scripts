@@ -102,9 +102,28 @@ async def _lifespan(app: FastAPI):
         runner.start()
     # Touch the builder once so a missing import fails at startup, not mid-chat.
     del orchestrator, agents_catalog
+    # Same IPs as the fleet page. ABR_VIDEO_MONITOR=0 leaves the cameras alone.
+    monitor_stop = None
+    monitor = None
     try:
+        if os.environ.get("ABR_VIDEO_MONITOR", "1") != "0":
+            import threading
+
+            from monitor.service import serve as monitor_serve
+
+            monitor_stop = threading.Event()
+            monitor = threading.Thread(
+                target=monitor_serve,
+                args=(state, monitor_stop),
+                name="video-monitor",
+                daemon=True,
+            )
+            monitor.start()
         yield
     finally:
+        if monitor is not None:
+            monitor_stop.set()
+            monitor.join(timeout=20)
         if runner_stop is not None:
             runner_stop.set()
             runner.join(timeout=20)

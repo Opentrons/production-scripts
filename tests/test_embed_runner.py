@@ -16,7 +16,7 @@ from abr_orchestrator.api import app
 
 
 def main():
-    keys = ("ABR_STATE_DIR", "ABR_ROBOT_POLL", "ABR_EMBED_RUNNER", "OPENAI_API_KEY")
+    keys = ("ABR_STATE_DIR", "ABR_ROBOT_POLL", "ABR_EMBED_RUNNER", "ABR_VIDEO_MONITOR", "OPENAI_API_KEY")
     old = {key: os.environ.get(key) for key in keys}
     seen = threading.Event()
     previous = abr_runner.serve
@@ -33,6 +33,7 @@ def main():
             os.environ["ABR_STATE_DIR"] = raw
             os.environ["ABR_ROBOT_POLL"] = "0"
             os.environ["ABR_EMBED_RUNNER"] = "1"
+            os.environ["ABR_VIDEO_MONITOR"] = "0"
             os.environ["OPENAI_API_KEY"] = "test-not-a-secret"
             with TestClient(app) as client:
                 assert client.get("/api/health").status_code == 200

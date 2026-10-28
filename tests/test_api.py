@@ -80,12 +80,13 @@ def main():
         _users(users)
         old = {
             key: os.environ.get(key)
-            for key in ("ABR_STATE_DIR", "ABR_USERS", "ABR_ROBOT_POLL", "ABR_EMBED_RUNNER", "OPENAI_API_KEY")
+            for key in ("ABR_STATE_DIR", "ABR_USERS", "ABR_ROBOT_POLL", "ABR_EMBED_RUNNER", "ABR_VIDEO_MONITOR", "OPENAI_API_KEY")
         }
         os.environ["ABR_STATE_DIR"] = str(tmp)
         os.environ["ABR_USERS"] = str(users)
         os.environ["ABR_ROBOT_POLL"] = "0"
         os.environ["ABR_EMBED_RUNNER"] = "0"
+        os.environ["ABR_VIDEO_MONITOR"] = "0"
         os.environ["OPENAI_API_KEY"] = "test-not-a-secret"
         abr_runner.init(tmp)
 
