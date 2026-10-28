@@ -1,8 +1,14 @@
 PYTHON ?= python3
 
-.PHONY: setup setup-backend setup-frontend
+.PHONY: setup setup-backend setup-frontend frontend backend
 
 setup: setup-backend setup-frontend
+
+frontend: setup-frontend
+	npm run dev --prefix web
+
+backend: setup-backend
+	bash -c 'source .venv/bin/activate && python -m abr_orchestrator serve'
 
 setup-backend: .venv/.installed
 	@if [ ! -f .env ]; then \
