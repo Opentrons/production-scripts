@@ -1,0 +1,18 @@
+services:
+  abr:
+    build: .
+    ports:
+      - "8765:8765"
+    env_file:
+      - .env
+    volumes:
+      - abr-state:/var/lib/abr
+      - abr-logs:/app/sandbox/logs
+      - abr-summaries:/app/sandbox/summaries
+      - abr-workspaces:/app/sandbox/workspaces
+
+volumes:
+  abr-state:
+  abr-logs:
+  abr-summaries:
+  abr-workspaces:

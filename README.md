@@ -87,6 +87,14 @@ Collect logs without starting the loop:
 python3 logs/robot_logs.py <robot-ip> <storage-directory>
 ```
 
+## Docker
+
+```bash
+docker compose up --build
+```
+
+The UI is at http://127.0.0.1:8765. `.env` is read at runtime and is not copied into the image. Driver state, logs, summaries, and workspaces stay in Docker volumes. Mount the lab SSH key at `/home/abr/.ssh` when you need the Weston journal.
+
 ## Adding or changing a robot
 
 Each file in `protocol_runs/` is one robot. Copy an existing driver and set:
