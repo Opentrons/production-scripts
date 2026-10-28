@@ -52,11 +52,12 @@ make setup
 cp example.env .env
 ```
 
-`make setup` installs both sides. `make setup-backend` creates `.venv`, runs
-`source .venv/bin/activate`, and installs the Python dependencies and Playwright
-Chromium. `make setup-frontend` installs the web app in `web/` and needs Node 22
-or newer. Make's shell exits when setup finishes, so turn the virtualenv on in
-your own terminal before the commands below:
+`make setup` installs both sides. `make setup-backend` creates `.venv` with uv,
+runs `source .venv/bin/activate`, and installs the Python dependencies and
+Playwright Chromium. The backend needs [uv](https://docs.astral.sh/uv/getting-started/installation/).
+`make setup-frontend` installs the web app in `web/` and needs Node 22 or newer.
+Make's shell exits when setup finishes, so turn the virtualenv on in your own
+terminal before the commands below:
 
 ```bash
 source .venv/bin/activate

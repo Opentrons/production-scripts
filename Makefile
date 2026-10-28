@@ -12,10 +12,11 @@ setup-backend: .venv/.installed
 setup-frontend: web/node_modules/.installed
 
 .venv/bin/python:
-	$(PYTHON) -m venv .venv
+	@command -v uv >/dev/null || { printf '%s\n' 'uv is required. https://docs.astral.sh/uv/getting-started/installation/'; exit 1; }
+	uv venv --python $(PYTHON)
 
 .venv/.installed: requirements.txt .venv/bin/python
-	bash -c 'source .venv/bin/activate && pip install -r requirements.txt && playwright install chromium'
+	bash -c 'source .venv/bin/activate && uv pip install -r requirements.txt && playwright install chromium'
 	touch $@
 
 web/node_modules/.installed: web/package-lock.json web/package.json
