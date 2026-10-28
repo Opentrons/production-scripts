@@ -56,6 +56,13 @@ cp example.env .env
 runs `source .venv/bin/activate`, and installs the Python dependencies and
 Playwright Chromium. The backend needs [uv](https://docs.astral.sh/uv/getting-started/installation/).
 `make setup-frontend` installs the web app in `web/` and needs Node 22 or newer.
+
+Start the lab UI in two terminals. `make backend` activates `.venv` and runs
+`python -m abr_orchestrator serve` on port 8765. `make frontend` runs
+`npm run dev --prefix web`, which serves the app at http://127.0.0.1:5173 and
+proxies `/api` to that backend. The server starts without API keys. Chat
+returns `503 model is not configured` until `OPENAI_API_KEY` is set.
+
 Make's shell exits when setup finishes, so turn the virtualenv on in your own
 terminal before the commands below:
 
