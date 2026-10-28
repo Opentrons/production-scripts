@@ -48,24 +48,23 @@ For the runner, the orchestrator, and the agents, read
 ## Running a robot
 
 ```bash
-python3 -m venv .venv
+make setup
+cp example.env .env
+```
+
+`make setup` installs both sides. `make setup-backend` creates `.venv`, runs
+`source .venv/bin/activate`, and installs the Python dependencies and Playwright
+Chromium. `make setup-frontend` installs the web app in `web/` and needs Node 22
+or newer. Make's shell exits when setup finishes, so turn the virtualenv on in
+your own terminal before the commands below:
+
+```bash
 source .venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium
 ```
 
-Create a `.env` with:
-
-```
-OPENAI_API_KEY=...
-OPENAI_BASE_URL=...    # optional
-JIRA_EMAIL=...         # required for the error ticket
-JIRA_API_TOKEN=...     # required for the error ticket
-GITHUB_PERSONAL_ACCESS_TOKEN=...  # read access to Opentrons/opentrons for release analysis
-```
-
-The Release-change agent and the project `.cursor/mcp.json` use GitHub's hosted MCP server. Keep
-the token in the environment; do not add it to either MCP config.
+Fill in `.env`. `example.env` lists each variable. The Release-change agent and
+the project `.cursor/mcp.json` read `GITHUB_PERSONAL_ACCESS_TOKEN` from the
+environment.
 
 The ODD must be reachable on port `9223` (CDP). Log collection also uses the
 robot HTTP API on `31950`, and SSH as `root@<robot-ip>` for the Weston journal.
