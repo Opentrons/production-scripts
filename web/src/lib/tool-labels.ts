@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+
 function short(id: unknown): string {
   const text = typeof id === "string" ? id : "";
   return text.slice(0, 8);
@@ -15,6 +17,11 @@ function skillName(path: string): string {
   return idx > 0 ? parts[idx - 1] : "skill";
 }
 
+export function isSkillRead(input: unknown): boolean {
+  const path = field(input, "path") || field(input, "file") || field(input, "filename");
+  return path.includes("SKILL.md");
+}
+
 export function toolLabel(name: string, input: unknown, done: boolean): string {
   const script = field(input, "script_id");
   const run = field(input, "run_id");
@@ -23,50 +30,73 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
   const command = field(input, "command") || field(input, "cmd");
   if (path.includes("SKILL.md")) {
     const skill = skillName(path);
-    return done ? `Opened the ${skill} skill` : `Opening the ${skill} skill`;
+    return done ? i18n.t("tools.openedSkill", { skill }) : i18n.t("tools.openingSkill", { skill });
   }
   if (name === "shell" || name.includes("shell") || command) {
     const preview = (command || name).slice(0, 60);
-    return done ? `Ran \`${preview}\`` : "Running a command";
+    return done ? i18n.t("tools.ran", { command: preview }) : i18n.t("tools.runningCommand");
   }
-  if (path) return done ? `Read ${path.split("/").pop()}` : `Reading ${path.split("/").pop()}`;
+  if (path) {
+    const file = path.split("/").pop();
+    return done ? i18n.t("tools.read", { name: file }) : i18n.t("tools.reading", { name: file });
+  }
   switch (name) {
     case "list_scripts":
-      return done ? "Listed robot drivers" : "Listing robot drivers";
+      return done ? i18n.t("tools.listedDrivers") : i18n.t("tools.listingDrivers");
     case "query_runs":
-      return done ? `Looked up runs for ${script || "the fleet"}` : `Looking up runs for ${script || "the fleet"}`;
+      return done
+        ? i18n.t("tools.lookedUp", { target: script || i18n.t("tools.fleet") })
+        : i18n.t("tools.lookingUp", { target: script || i18n.t("tools.fleet") });
     case "get_run":
-      return done ? `Opened run ${short(run)}` : `Opening run ${short(run)}`;
+      return done ? i18n.t("tools.openedRun", { id: short(run) }) : i18n.t("tools.openingRun", { id: short(run) });
     case "find_similar_failures":
-      return done ? "Found similar failures" : "Checking for similar failures";
+      return done ? i18n.t("tools.foundSimilar") : i18n.t("tools.checkingSimilar");
     case "read_summary":
       return run
-        ? done ? `Read the summary for run ${short(run)}` : `Reading the summary for run ${short(run)}`
-        : done ? "Read a summary" : "Reading a summary";
+        ? done
+          ? i18n.t("tools.readSummaryRun", { id: short(run) })
+          : i18n.t("tools.readingSummaryRun", { id: short(run) })
+        : done
+          ? i18n.t("tools.readSummary")
+          : i18n.t("tools.readingSummary");
     case "summarize":
-      return done ? `Started the summary agent for ${robot || "the robot"}` : `Starting the summary agent for ${robot || "a robot"}`;
+      return done
+        ? i18n.t("tools.startedSummary", { robot: robot || i18n.t("tools.theRobot") })
+        : i18n.t("tools.startingSummary", { robot: robot || i18n.t("tools.aRobot") });
     case "create_artifact":
-      return done ? "Attached a document" : "Writing a document";
+      return done ? i18n.t("tools.attachedDoc") : i18n.t("tools.writingDoc");
     case "get_robot_protocol":
-      return done ? `Attached the ${robot || "robot"} protocol` : `Fetching the ${robot || "robot"} protocol`;
+      return done
+        ? i18n.t("tools.attachedProtocol", { robot: robot || i18n.t("tools.robot") })
+        : i18n.t("tools.fetchingProtocol", { robot: robot || i18n.t("tools.robot") });
     case "file_ticket":
-      return done ? `Started the Jira agent for ${robot || "the robot"}` : `Starting the Jira agent for ${robot || "a robot"}`;
+      return done
+        ? i18n.t("tools.startedJira", { robot: robot || i18n.t("tools.theRobot") })
+        : i18n.t("tools.startingJira", { robot: robot || i18n.t("tools.aRobot") });
     case "start_run":
-      return done ? `Queued ${script || "a driver"}` : `Starting ${script || "a driver"}`;
+      return done
+        ? i18n.t("tools.queued", { script: script || i18n.t("tools.aDriver") })
+        : i18n.t("tools.starting", { script: script || i18n.t("tools.aDriver") });
     case "cancel_run":
-      return done ? `Stop requested` : `Stopping the ${script || short(run) || "driver"} driver`;
+      return done ? i18n.t("tools.stopRequested") : i18n.t("tools.stopping", { script: script || short(run) || i18n.t("tools.aDriver") });
     case "driver_state":
-      return done ? `Checked where the ${robot || "robot"} driver stopped` : `Checking where the ${robot || "robot"} driver stopped`;
+      return done
+        ? i18n.t("tools.checkedStop", { robot: robot || i18n.t("tools.robot") })
+        : i18n.t("tools.checkingStop", { robot: robot || i18n.t("tools.robot") });
     case "fix_driver":
-      return done ? `Started the driver agent for ${robot || "the robot"}` : `Starting the driver agent for ${robot || "a robot"}`;
+      return done
+        ? i18n.t("tools.startedDriver", { robot: robot || i18n.t("tools.theRobot") })
+        : i18n.t("tools.startingDriver", { robot: robot || i18n.t("tools.aRobot") });
     case "apply_driver_fix":
-      return done ? "Applied the driver fix" : "Applying the driver fix";
+      return done ? i18n.t("tools.appliedFix") : i18n.t("tools.applyingFix");
     case "fix_screen":
-      return done ? `Started the screen agent for ${robot || "the robot"}` : `Starting the screen agent for ${robot || "a robot"}`;
+      return done
+        ? i18n.t("tools.startedScreen", { robot: robot || i18n.t("tools.theRobot") })
+        : i18n.t("tools.startingScreen", { robot: robot || i18n.t("tools.aRobot") });
     case "list_schedules":
-      return done ? "Checked schedules" : "Checking schedules";
+      return done ? i18n.t("tools.checkedSchedules") : i18n.t("tools.checkingSchedules");
     default:
-      return done ? `Used ${name}` : `Using ${name}`;
+      return done ? i18n.t("tools.used", { name }) : i18n.t("tools.using", { name });
   }
 }
 
@@ -76,33 +106,37 @@ export function isSubAgent(name: string): boolean {
 
 const SUB_AGENTS: Record<string, { agent: string; task: (input: unknown) => string; doing: (input: unknown) => string }> = {
   summarize: {
-    agent: "Summary agent",
-    task: (input) => `Summarize ${field(input, "robot") || "a robot"}`,
-    doing: () => "Reading the latest run logs and writing a summary",
+    agent: "tools.summaryAgent",
+    task: (input) => i18n.t("tools.summarize", { robot: field(input, "robot") || i18n.t("tools.aRobot") }),
+    doing: () => i18n.t("tools.summarizeDoing"),
   },
   file_ticket: {
-    agent: "Jira agent",
-    task: (input) => `File a bug for ${field(input, "robot") || "a robot"}`,
-    doing: () => "Reading the latest run logs and filing a Jira bug",
+    agent: "tools.jiraAgent",
+    task: (input) => i18n.t("tools.fileBug", { robot: field(input, "robot") || i18n.t("tools.aRobot") }),
+    doing: () => i18n.t("tools.jiraDoing"),
   },
   investigate_release_change: {
-    agent: "Release-change agent",
-    task: (input) => `Trace ${field(input, "release") || "release"} changes${field(input, "robot") ? ` for ${field(input, "robot")}` : ""}`,
-    doing: () => "Mapping the error to commits in the release",
+    agent: "tools.releaseAgent",
+    task: (input) => {
+      const release = field(input, "release") || i18n.t("tools.release");
+      const robot = field(input, "robot");
+      return robot ? i18n.t("tools.traceFor", { release, robot }) : i18n.t("tools.trace", { release });
+    },
+    doing: () => i18n.t("tools.releaseDoing"),
   },
   fix_driver: {
-    agent: "Driver agent",
-    task: (input) => `Fix the ${field(input, "robot") || "robot"} driver`,
-    doing: () => "Diagnosing the error and drafting a fix",
+    agent: "tools.driverAgent",
+    task: (input) => i18n.t("tools.fixDriver", { robot: field(input, "robot") || i18n.t("tools.robot") }),
+    doing: () => i18n.t("tools.driverDoing"),
   },
   fix_screen: {
-    agent: "Screen agent",
-    task: (input) => `Fix the ${field(input, "robot") || "robot"} screen`,
-    doing: (input) => field(input, "goal") || "Working the touchscreen",
+    agent: "tools.screenAgent",
+    task: (input) => i18n.t("tools.fixScreen", { robot: field(input, "robot") || i18n.t("tools.robot") }),
+    doing: (input) => field(input, "goal") || i18n.t("tools.screenDoing"),
   },
 };
 
 export function subAgent(name: string, input: unknown) {
   const info = SUB_AGENTS[name];
-  return { agent: info.agent, task: info.task(input), doing: info.doing(input) };
+  return { agent: i18n.t(info.agent), task: info.task(input), doing: info.doing(input) };
 }

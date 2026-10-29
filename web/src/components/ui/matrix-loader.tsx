@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { useTranslation } from "react-i18next";
 import type { CSSProperties } from "react";
 
 const CORNERS = [0, 3, 12, 15];
@@ -25,9 +26,10 @@ function dot(idx: number, variant: Variant, rounded: boolean, cycle: number): { 
 }
 
 export function MatrixLoader({ variant = "scan", rounded = false, className }: { variant?: Variant; rounded?: boolean; className?: string }) {
+  const { t } = useTranslation();
   const cycle = cycleMs();
   return (
-    <div className={cn("t-matrix shrink-0", className)} data-variant={variant} data-rounded={rounded} role="status" aria-label="Working">
+    <div className={cn("t-matrix shrink-0", className)} data-variant={variant} data-rounded={rounded} role="status" aria-label={t("common.working")}>
       {Array.from({ length: 16 }, (_, idx) => (
         <i key={idx} {...dot(idx, variant, rounded, cycle)} />
       ))}

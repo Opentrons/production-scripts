@@ -7,6 +7,8 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { roleLabel } from "../i18n";
 import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/ai-elements/chain-of-thought";
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
@@ -24,13 +26,6 @@ import type { ArtifactRef, Role, UiPart } from "../lib/types";
 import { useSession } from "../session";
 
 const COLUMN = "mx-auto w-full max-w-3xl px-4 md:px-6";
-
-const SUGGESTIONS: Record<Role, string[]> = {
-  manager: ["How did the fleet do this week?", "Which robots stopped in the last 24 hours?", "What tickets were filed this week?"],
-  developer: ["Why did the most recent run fail?", "Which failures keep repeating?", "What's running right now?"],
-  operator: ["Which robots need attention?", "Which robots are idle?", "What's running right now?"],
-  admin: ["Show agent activity for today", "Why did the most recent run fail?", "What's running right now?"],
-};
 
 function toolName(part: UiPart) {
   return part.toolName || part.type.replace(/^tool-/, "");
@@ -65,6 +60,8 @@ function hasVisibleContent(parts: UiPart[]) {
 }
 
 function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: string) => void }) {
+  const { t } = useTranslation();
+  const suggestions = t(`chat.suggestions.${role}`, { returnObjects: true }) as string[];
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {show && (
@@ -78,11 +75,11 @@ function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: 
             <span className="flex size-14 items-center justify-center rounded-2xl bg-sidebar text-white">
               <Icon name="ot-logo" size="2rem" />
             </span>
-            <StyledText desktopStyle="displayBold" as="h1">ABR Dashboard</StyledText>
-            <StyledText desktopStyle="bodyLargeRegular" className="text-muted-foreground">Ask about any robot, run, or ticket.</StyledText>
+            <StyledText desktopStyle="displayBold" as="h1">{t("chat.title")}</StyledText>
+            <StyledText desktopStyle="bodyLargeRegular" className="text-muted-foreground">{t("chat.subtitle")}</StyledText>
           </div>
           <Suggestions className="mx-auto">
-            {SUGGESTIONS[role].map((item) => (
+            {suggestions.map((item) => (
               <Suggestion key={item} suggestion={item} onClick={onAsk} />
             ))}
           </Suggestions>
@@ -103,6 +100,7 @@ function Composer({
   onSubmit: (text: string) => void;
   onStop?: () => void;
 }) {
+  const { t } = useTranslation();
   const busy = status === "submitted" || status === "streaming";
   return (
     <div className="border-t bg-card py-3">
@@ -111,13 +109,13 @@ function Composer({
           <PromptInputTextarea
             id="composer"
             className="min-h-11 px-3.5 pt-3 pb-1 text-[15px] leading-6"
-            placeholder={holding ? "Waiting for the agents to finish…" : "Ask about the fleet…"}
+            placeholder={holding ? t("chat.holding") : t("chat.placeholder")}
             disabled={holding}
             onKeyDown={(event) => event.key === "Escape" && busy && onStop?.()}
           />
           <PromptInputFooter className="justify-end px-2 pt-0 pb-2">
             <PromptInputSubmit status={status} onStop={onStop} disabled={holding} size="sm" className="h-8 rounded-md px-3">
-              {busy ? "Stop" : "Send"}
+              {busy ? t("common.stop") : t("common.send")}
             </PromptInputSubmit>
           </PromptInputFooter>
         </PromptInput>
@@ -135,6 +133,7 @@ function Thread({
   draft: string;
   initial: Array<{ id: string; role: string; parts: UiPart[] }>;
 }) {
+  const { t } = useTranslation();
   const { user } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -213,8 +212,8 @@ function Thread({
 
   function agentState(part: UiPart, live: boolean): SubagentState {
     if (part.state === "output-error") return { status: "failed", error: part.errorText };
-    if (part.state === "output-denied") return { status: "failed", error: "Not approved" };
-    if (part.state !== "output-available") return live ? { status: "starting" } : { status: "failed", error: "Stopped before it started" };
+    if (part.state === "output-denied") return { status: "failed", error: t("chat.notApproved") };
+    if (part.state !== "output-available") return live ? { status: "starting" } : { status: "failed", error: t("chat.stoppedEarly") };
     const output = (part.output || {}) as { job_id?: string; error?: string };
     if (output.error) return { status: "failed", error: output.error };
     if (!output.job_id) return { status: "done" };
@@ -236,7 +235,7 @@ function Thread({
     if (part.type === "reasoning") {
       return (
         <ChainOfThought key={key}>
-          <ChainOfThoughtHeader>Reasoning</ChainOfThoughtHeader>
+          <ChainOfThoughtHeader>{t("chat.reasoning")}</ChainOfThoughtHeader>
           <ChainOfThoughtContent className="border-l pl-3 text-[13px] text-muted-foreground">
             <MessageResponse>{part.text}</MessageResponse>
           </ChainOfThoughtContent>
@@ -253,9 +252,9 @@ function Thread({
     if (part.type === "data-turn-limit") {
       return (
         <p key={key} className="text-[13px] text-muted-foreground">
-          I ran out of steps for this question. Ask a narrower question or continue.{" "}
-          <Button variant="link" className="h-auto p-0" onClick={() => void chat.sendMessage({ text: "Continue" })}>
-            Continue
+          {t("chat.turnLimit")}{" "}
+          <Button variant="link" className="h-auto p-0" onClick={() => void chat.sendMessage({ text: t("chat.continue") })}>
+            {t("chat.continue")}
           </Button>
         </p>
       );
@@ -284,7 +283,7 @@ function Thread({
             <div className={`${COLUMN} flex h-14 items-center`}>
               {editing ? (
                 <Input
-                  aria-label="Conversation title"
+                  aria-label={t("chat.conversationTitle")}
                   className="h-8 max-w-md text-[16px] font-semibold"
                   value={shownTitle}
                   autoFocus
@@ -298,7 +297,7 @@ function Thread({
                 />
               ) : (
                 <Button variant="ghost" className="-ml-3 min-w-0 truncate text-[17px] font-bold" onClick={() => setEditing(true)}>
-                  {shownTitle || "New conversation"}
+                  {shownTitle || t("chat.newConversation")}
                 </Button>
               )}
             </div>
@@ -330,7 +329,7 @@ function Thread({
           {waiting && (
             <Message from="assistant">
               <MessageContent>
-                <Shimmer>Thinking…</Shimmer>
+                <Shimmer>{t("chat.thinking")}</Shimmer>
               </MessageContent>
             </Message>
           )}
@@ -344,7 +343,7 @@ function Thread({
             )}
           </AnimatePresence>
           {chat.status === "error" && (
-            <InlineNotification type="error" heading="The request failed" message={chat.error?.message} linkText="Retry" onLinkClick={() => void chat.regenerate()} />
+            <InlineNotification type="error" heading={t("chat.failed")} message={chat.error?.message} linkText={t("common.retry")} onLinkClick={() => void chat.regenerate()} />
           )}
         </ConversationContent>
         <ConversationScrollButton />
@@ -358,7 +357,7 @@ function Thread({
                 tool={part.toolName || part.type.replace(/^tool-/, "")}
                 input={part.input}
                 role={role}
-                who={`${user?.name || "you"} (${role})`}
+                who={t("approval.who", { name: user?.name || t("common.you"), role: roleLabel(role) })}
                 approvalId={part.approval?.id || ""}
                 onDecide={(approved) => void chat.addToolApprovalResponse({ id: part.approval?.id || "", approved })}
               />
@@ -395,6 +394,11 @@ export function ChatPage() {
   return <HistoryGate key={id} conversationId={id} draft={draft} />;
 }
 
+function LoadingConversation() {
+  const { t } = useTranslation();
+  return <p className="p-6 text-muted-foreground">{t("chat.loading")}</p>;
+}
+
 function HistoryGate({ conversationId, draft }: { conversationId: string; draft: string }) {
   const [fresh] = useState(!!draft);
   const history = useQuery({
@@ -402,7 +406,7 @@ function HistoryGate({ conversationId, draft }: { conversationId: string; draft:
     queryFn: () => api.messages(conversationId),
     enabled: !fresh,
   });
-  if (!fresh && !history.isFetchedAfterMount) return <p className="p-6 text-muted-foreground">Loading conversation…</p>;
+  if (!fresh && !history.isFetchedAfterMount) return <LoadingConversation />;
   return <Thread key={conversationId} conversationId={conversationId} draft={draft} initial={fresh ? [] : history.data || []} />;
 }
 

@@ -1,5 +1,6 @@
+import i18n from "../i18n";
 import type { WellStatus } from "../lib/types";
-import { WELL_WORD } from "../lib/status";
+import { wellWord } from "../lib/status";
 
 const FILL: Record<WellStatus, string> = {
   completed: "var(--completed)",
@@ -56,5 +57,10 @@ export function RunWell({
 }
 
 export function wellLabel(robot: string, protocol: string | null | undefined, status: WellStatus, when: string): string {
-  return `${robot}, ${protocol || "Unknown protocol"}, ${WELL_WORD[status].toLowerCase()}, ${when}`;
+  return i18n.t("robot.wellLabel", {
+    robot,
+    protocol: protocol || i18n.t("common.unknownProtocol"),
+    status: wellWord(status),
+    when,
+  });
 }

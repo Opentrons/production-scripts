@@ -1,4 +1,5 @@
 import { Chip } from "@opentrons/components";
+import { useTranslation } from "react-i18next";
 import { driverTone, driverWord } from "../lib/status";
 import { localTime } from "../lib/time";
 
@@ -20,6 +21,7 @@ export function DriverBadge({
   runId?: string;
   started?: string | null;
 }) {
+  useTranslation();
   const tone = driverTone(status);
   const word = driverWord(status);
   const title = [runId, started ? localTime(started) : ""].filter(Boolean).join(" ");

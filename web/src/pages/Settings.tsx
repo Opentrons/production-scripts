@@ -1,22 +1,33 @@
 import { ListItem, StyledText } from "@opentrons/components";
+import { useTranslation } from "react-i18next";
+import { LanguageSwitch } from "../components/LanguageSwitch";
 import { PageHeader } from "../components/PageHeader";
+import { roleLabel } from "../i18n";
 import { zoneName } from "../lib/time";
 import { useSession } from "../session";
 
 export function SettingsPage() {
+  const { t } = useTranslation();
   const { user } = useSession();
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title="Settings" />
+      <PageHeader title={t("settings.title")} />
       <div className="grid max-w-2xl gap-2 px-6 py-5">
         <ListItem type="default" padding="1rem">
           <div>
             <StyledText desktopStyle="bodyDefaultSemiBold">{user?.name}</StyledText>
-            <StyledText desktopStyle="bodyDefaultRegular" className="capitalize text-muted-foreground">{user?.role}</StyledText>
+            <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{roleLabel(user?.role)}</StyledText>
           </div>
         </ListItem>
         <ListItem type="default" padding="1rem">
-          <StyledText desktopStyle="bodyDefaultRegular">Times are shown in {zoneName()}. The API sends UTC.</StyledText>
+          <div className="grid w-full gap-2">
+            <StyledText desktopStyle="bodyDefaultSemiBold">{t("settings.language")}</StyledText>
+            <LanguageSwitch className="w-48 bg-card" />
+            <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("settings.languageHelp")}</StyledText>
+          </div>
+        </ListItem>
+        <ListItem type="default" padding="1rem">
+          <StyledText desktopStyle="bodyDefaultRegular">{t("settings.timeZone", { zone: zoneName() })}</StyledText>
         </ListItem>
       </div>
     </div>

@@ -1,11 +1,12 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { useTranslation } from "react-i18next";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 
-const config = {
-  count: { label: "Runs", color: "var(--chart-4)" },
-} satisfies ChartConfig;
-
 export function RunChart({ rows }: { rows: Array<{ status: string }> }) {
+  const { t } = useTranslation();
+  const config = {
+    count: { label: t("runs.chart"), color: "var(--chart-4)" },
+  } satisfies ChartConfig;
   const data = Object.entries(
     rows.reduce<Record<string, number>>((acc, row) => {
       acc[row.status] = (acc[row.status] || 0) + 1;

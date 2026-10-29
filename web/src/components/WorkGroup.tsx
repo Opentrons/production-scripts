@@ -3,7 +3,8 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/components/ai-elements/tool";
 import type { ToolUIPart } from "ai";
 import { useState } from "react";
-import { isSubAgent, toolLabel } from "../lib/tool-labels";
+import { useTranslation } from "react-i18next";
+import { isSkillRead, isSubAgent, toolLabel } from "../lib/tool-labels";
 import type { UiPart } from "../lib/types";
 
 function toolState(part: UiPart): ToolUIPart["state"] {
@@ -23,6 +24,7 @@ function toolState(part: UiPart): ToolUIPart["state"] {
 }
 
 export function WorkGroup({ parts, streaming }: { parts: UiPart[]; streaming: boolean }) {
+  const { t } = useTranslation();
   const failed = parts.filter((part) => part.state === "output-error").length;
   const [open, setOpen] = useState(false);
   const labels = parts.map((part) =>
@@ -30,7 +32,8 @@ export function WorkGroup({ parts, streaming }: { parts: UiPart[]; streaming: bo
   );
   const activeIndex = parts.findIndex((part) => part.state === "input-streaming" || part.state === "input-available");
   const working = streaming && activeIndex >= 0;
-  const summary = `${parts.length} ${parts.length === 1 ? "step" : "steps"}${failed ? `, ${failed} failed` : ""}`;
+  const steps = parts.length === 1 ? t("common.oneStep", { count: parts.length }) : t("common.stepsCount", { count: parts.length });
+  const summary = failed ? t("common.stepsFailed", { steps, failed }) : steps;
 
   return (
     <ChainOfThought open={open} onOpenChange={setOpen} className="space-y-0 rounded-lg border bg-card px-3 py-2">
@@ -48,7 +51,7 @@ export function WorkGroup({ parts, streaming }: { parts: UiPart[]; streaming: bo
           const label = toolLabel(name, part.input, done);
           const active = state === "input-streaming" || state === "input-available";
           const type = (part.type.startsWith("tool-") ? part.type : `tool-${name}`) as ToolUIPart["type"];
-          const skill = label.startsWith("Opened the") || label.startsWith("Opening the");
+          const skill = isSkillRead(part.input);
           return (
             <ChainOfThoughtStep key={part.toolCallId || label} label={active ? <Shimmer>{label}</Shimmer> : label} status={active ? "active" : "complete"} description={isSubAgent(name) ? part.type : undefined}>
               {!skill && (

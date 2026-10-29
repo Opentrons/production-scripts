@@ -7,6 +7,8 @@ import {
   ConfirmationRequest,
   ConfirmationTitle,
 } from "@/components/ai-elements/confirmation";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import type { Role } from "../lib/types";
 import { robotName } from "../lib/robot";
 
@@ -23,13 +25,16 @@ export function approvalCopy(tool: string, input: unknown): { body: string; verb
   if (tool === "file_ticket") {
     const robot = typeof record.robot === "string" ? record.robot : "";
     return {
-      body: `File a new Jira bug for ${robot ? `${robot}'s latest protocol run` : "this protocol run"}. It goes to project RQA under epic RQA-6052. The Jira agent may decide not to file if it is user error.`,
-      verb: "File ticket",
+      body: i18n.t("approval.fileBody", { target: robot ? i18n.t("approval.latestRun", { robot }) : i18n.t("approval.thisRun") }),
+      verb: i18n.t("approval.file"),
     };
   }
   return {
-    body: `Stop the ${script ? robotName(script) : "driver"}${run ? ` for run ${run}` : ""}. Stopping the driver does not stop the protocol on the robot.`,
-    verb: "Stop driver",
+    body: i18n.t("approval.stopBody", {
+      target: script ? robotName(script) : i18n.t("common.driver"),
+      run: run ? i18n.t("approval.forRun", { id: run }) : "",
+    }),
+    verb: i18n.t("stop.button"),
   };
 }
 
@@ -48,6 +53,7 @@ export function ApprovalCard({
   approvalId: string;
   onDecide: (approved: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const allowed = canApprove(role, tool);
   const copy = approvalCopy(tool, input);
   return (
@@ -61,25 +67,25 @@ export function ApprovalCard({
       }}
     >
       <Confirmation approval={{ id: approvalId }} state="approval-requested">
-        <ConfirmationTitle>Are you sure?</ConfirmationTitle>
+        <ConfirmationTitle>{t("approval.title")}</ConfirmationTitle>
         <ConfirmationRequest>
           <p className="max-w-[68ch] text-[15px] leading-6">{copy.body}</p>
-          <p className="text-[13px] text-muted-foreground">Requested by the orchestrator for {who}</p>
+          <p className="text-[13px] text-muted-foreground">{t("approval.requested", { who })}</p>
           {allowed ? (
             <ConfirmationActions>
               <ConfirmationAction variant="outline" className="h-11" onClick={() => onDecide(false)}>
-                No
+                {t("common.no")}
               </ConfirmationAction>
               <ConfirmationAction className="h-11" onClick={() => onDecide(true)}>
                 {copy.verb}
               </ConfirmationAction>
             </ConfirmationActions>
           ) : (
-            <p className="text-[13px] text-muted-foreground">Only an operator or admin can confirm this.</p>
+            <p className="text-[13px] text-muted-foreground">{t("approval.onlyOperator")}</p>
           )}
         </ConfirmationRequest>
-        <ConfirmationAccepted>Confirmed.</ConfirmationAccepted>
-        <ConfirmationRejected>Cancelled.</ConfirmationRejected>
+        <ConfirmationAccepted>{t("approval.confirmed")}</ConfirmationAccepted>
+        <ConfirmationRejected>{t("approval.cancelled")}</ConfirmationRejected>
       </Confirmation>
     </div>
   );

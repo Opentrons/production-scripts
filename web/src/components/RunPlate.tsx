@@ -1,8 +1,9 @@
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ProtocolRun } from "../lib/types";
 import { localTime } from "../lib/time";
-import { WELL_WORD } from "../lib/status";
+import { wellWord } from "../lib/status";
 import { RunWell, wellLabel } from "./RunWell";
 
 function isReverse(name: string | null | undefined): boolean {
@@ -26,6 +27,7 @@ export function RunPlate({
   count?: number;
   size?: number;
 }) {
+  const { t } = useTranslation();
   const wells = plateWells(runs, count);
   const [focus, setFocus] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -49,7 +51,7 @@ export function RunPlate({
     <div className="relative w-max">
       <div
         role="grid"
-        aria-label={`${robot} protocol runs`}
+        aria-label={t("shell.protocolRuns", { robot })}
         className="flex flex-nowrap gap-0.5 max-lg:gap-0"
         tabIndex={0}
         onKeyDown={move}
@@ -80,8 +82,8 @@ export function RunPlate({
                 </button>
               </HoverCardTrigger>
               <HoverCardContent className="w-64 text-[13px] leading-[18px]">
-                <div className="font-medium">{run?.protocolName || "Unknown protocol"}</div>
-                <div>{WELL_WORD[status]}</div>
+                <div className="font-medium">{run?.protocolName || t("common.unknownProtocol")}</div>
+                <div>{wellWord(status)}</div>
                 <div className="nums text-muted-foreground">{when}</div>
               </HoverCardContent>
             </HoverCard>
@@ -91,7 +93,7 @@ export function RunPlate({
       <p className="mt-1 h-4 w-0 min-w-full truncate text-[12px] leading-4 text-muted-foreground" title={current?.protocolName || undefined}>
         {current ? (
           <>
-            {current.protocolName || "Unknown protocol"} · {WELL_WORD[current.status || "unknown"]} ·{" "}
+            {current.protocolName || t("common.unknownProtocol")} · {wellWord(current.status || "unknown")} ·{" "}
             <span className="nums">{localTime(current.completedAt || current.startedAt || current.createdAt)}</span>
           </>
         ) : (
