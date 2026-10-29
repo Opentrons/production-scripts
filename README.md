@@ -152,3 +152,4 @@ confirm, offsets, or the proceed screen set the matching flag to `False`.
 | `ticketing/` | Create a Jira bug and attach files |
 | `database/` | SQLite history for agent chats |
 | `sandbox/skills/` | Instructions the agents open while triaging logs, filing Jira, or driving the ODD |
+| `web/src/locales/` | Interface strings. See [`how_to_update_translations.md`](how_to_update_translations.md) |

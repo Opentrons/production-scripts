@@ -1,32 +1,40 @@
+import i18n from "../i18n";
 import type { WellStatus } from "./types";
 
-export const WELL_WORD: Record<WellStatus, string> = {
-  completed: "Completed",
-  error: "Error",
-  recovered: "Recovered",
-  live: "Running",
-  idle: "Stopped",
-  unknown: "Unknown",
+export const WELL_STATUSES: WellStatus[] = ["completed", "error", "recovered", "live", "idle", "unknown"];
+
+const WELL_KEY: Record<WellStatus, string> = {
+  completed: "status.completed",
+  error: "status.error",
+  recovered: "status.recovered",
+  live: "status.live",
+  idle: "status.idle",
+  unknown: "status.unknown",
 };
+
+export function wellWord(status: string | undefined): string {
+  if (status && status in WELL_KEY) return i18n.t(WELL_KEY[status as WellStatus]);
+  return i18n.t("status.unknown");
+}
 
 export function driverWord(status: string | undefined): string {
   switch (status) {
     case "running":
-      return "Running";
+      return i18n.t("status.running");
     case "queued":
-      return "Queued";
+      return i18n.t("status.queued");
     case "failed":
-      return "Stopped after error";
+      return i18n.t("status.failed");
     case "cancelled":
-      return "Cancelled";
+      return i18n.t("status.cancelled");
     case "crashed":
-      return "Crashed";
+      return i18n.t("status.crashed");
     case "timed_out":
-      return "Timed out";
+      return i18n.t("status.timedOut");
     case "succeeded":
-      return "Stopped";
+      return i18n.t("status.succeeded");
     default:
-      return "Stopped";
+      return i18n.t("status.stopped");
   }
 }
 

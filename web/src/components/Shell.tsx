@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Icon, ListItem, SecondaryButton, StyledText, type IconName } from "@opentrons/components";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -12,20 +13,23 @@ import { elapsed } from "../lib/time";
 import type { AgentInstance } from "../lib/types";
 import { useLiveFeed } from "../live";
 import { useSession } from "../session";
-import { RunWell } from "./RunWell";
+import { roleLabel } from "../i18n";
+import { LanguageSwitch } from "./LanguageSwitch";
+import { RunWell, wellLabel } from "./RunWell";
 import { plateWells } from "./RunPlate";
 import { robotName } from "../lib/robot";
 
 const NAV: Array<{ to: string; label: string; icon: IconName }> = [
-  { to: "/chat", label: "Chat", icon: "chat" },
-  { to: "/fleet", label: "Fleet", icon: "flex-robot" },
-  { to: "/runs", label: "Runs", icon: "ot-run" },
-  { to: "/settings", label: "Settings", icon: "gear" },
+  { to: "/chat", label: "nav.chat", icon: "chat" },
+  { to: "/fleet", label: "nav.fleet", icon: "flex-robot" },
+  { to: "/runs", label: "nav.runs", icon: "ot-run" },
+  { to: "/settings", label: "nav.settings", icon: "gear" },
 ];
 
 const TABS = NAV.filter((item) => item.to !== "/runs" && item.to !== "/settings");
 
 export function Shell() {
+  const { t } = useTranslation();
   const { user } = useSession();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const live = useLiveFeed(!!user);
@@ -67,17 +71,17 @@ export function Shell() {
   const livePanel = (
     <div className="h-full overflow-auto bg-card p-4">
       <div className="flex items-center justify-between">
-        <StyledText desktopStyle="headingSmallBold" as="h2">Live</StyledText>
+        <StyledText desktopStyle="headingSmallBold" as="h2">{t("shell.live")}</StyledText>
         {liveDocked && (
-          <button type="button" aria-label="Close live panel" className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={toggleLive}>
+          <button type="button" aria-label={t("shell.closeLive")} className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={toggleLive}>
             <Icon name="close" size="1rem" />
           </button>
         )}
       </div>
-      {live.connected === "down" && <StyledText desktopStyle="captionRegular" className="text-muted-foreground">Reconnecting…</StyledText>}
-      <StyledText desktopStyle="captionSemiBold" as="h3" className="mt-4 mb-2 block text-muted-foreground uppercase">Agents</StyledText>
+      {live.connected === "down" && <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("shell.reconnecting")}</StyledText>}
+      <StyledText desktopStyle="captionSemiBold" as="h3" className="mt-4 mb-2 block text-muted-foreground uppercase">{t("shell.agents")}</StyledText>
       <div className="grid gap-1">
-        {liveAgents.length === 0 && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">No agent is running.</StyledText>}
+        {liveAgents.length === 0 && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("shell.noAgent")}</StyledText>}
         {liveAgents.map((item) => (
           <ListItem key={`${item.agent}-${item.id}`} type="default" padding="0.5rem 0.75rem" justifyContent="space-between">
             <StyledText desktopStyle="bodyDefaultSemiBold">{item.agent}</StyledText>
@@ -85,14 +89,14 @@ export function Shell() {
           </ListItem>
         ))}
       </div>
-      <StyledText desktopStyle="captionSemiBold" as="h3" className="mt-5 mb-2 block text-muted-foreground uppercase">Fleet</StyledText>
+      <StyledText desktopStyle="captionSemiBold" as="h3" className="mt-5 mb-2 block text-muted-foreground uppercase">{t("shell.fleet")}</StyledText>
       <ul className="grid gap-2">
         {(fleet.data || []).map((robot) => (
           <li key={robot.ip} className="flex items-center gap-2">
             <StyledText desktopStyle="captionSemiBold" className="w-14">{robotName(robot.robot)}</StyledText>
             <span className="flex gap-0.5">
               {plateWells(robot.protocol_runs || [], Math.min(8, plateCount(tier))).map((run, index) => (
-                <RunWell key={run?.id || index} status={run?.status || "unknown"} size={16} label={`${robotName(robot.robot)} ${run?.status || "unknown"}`} />
+                <RunWell key={run?.id || index} status={run?.status || "unknown"} size={16} label={wellLabel(robotName(robot.robot), run?.protocolName, run?.status || "unknown", "")} />
               ))}
             </span>
           </li>
@@ -123,7 +127,7 @@ export function Shell() {
                     <SidebarMenuButton asChild isActive={path === item.to || path.startsWith(`${item.to}/`)} className="h-10 data-[active=true]:font-semibold data-[active=true]:text-white">
                       <Link to={item.to}>
                         <Icon name={item.icon} size="1.25rem" />
-                        <span>{item.label}</span>
+                        <span>{t(item.label)}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -132,23 +136,23 @@ export function Shell() {
             </SidebarGroupContent>
           </SidebarGroup>
           <SidebarGroup className="min-h-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel className="text-sidebar-foreground/70">Chats</SidebarGroupLabel>
-            <SidebarGroupAction asChild title="New chat" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
-              <Link to="/chat" aria-label="New chat">
+            <SidebarGroupLabel className="text-sidebar-foreground/70">{t("shell.chats")}</SidebarGroupLabel>
+            <SidebarGroupAction asChild title={t("shell.newChat")} className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
+              <Link to="/chat" aria-label={t("shell.newChat")}>
                 <Icon name="plus" size="1rem" />
               </Link>
             </SidebarGroupAction>
             <SidebarGroupContent className="min-h-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <SidebarMenu>
                 {conversations.data?.length === 0 && (
-                  <StyledText desktopStyle="captionRegular" className="px-2 py-1 text-sidebar-foreground/70">No chats yet.</StyledText>
+                  <StyledText desktopStyle="captionRegular" className="px-2 py-1 text-sidebar-foreground/70">{t("shell.noChats")}</StyledText>
                 )}
                 {(conversations.data || []).map((item) => (
                   <SidebarMenuItem key={item.id}>
                     <SidebarMenuButton asChild isActive={path === `/chat/${item.id}`} className="h-8 data-[active=true]:font-semibold data-[active=true]:text-white">
-                      <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={item.title || "Untitled conversation"}>
+                      <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={item.title || t("shell.untitled")}>
                         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-60" />
-                        <span className="truncate">{item.title || "Untitled conversation"}</span>
+                        <span className="truncate">{item.title || t("shell.untitled")}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -163,7 +167,7 @@ export function Shell() {
                   <SidebarMenuItem>
                     <SidebarMenuButton isActive={liveOpen} aria-pressed={liveOpen} onClick={toggleLive} className="h-10 data-[active=true]:font-semibold data-[active=true]:text-white">
                       <Icon name="connection-status" size="1.25rem" />
-                      <span>{liveOpen ? "Hide live panel" : "Show live panel"}</span>
+                      <span>{liveOpen ? t("shell.hideLive") : t("shell.showLive")}</span>
                     </SidebarMenuButton>
                     {liveAgents.length > 0 && <SidebarMenuBadge className="nums top-2.5 rounded-full bg-primary text-white">{liveAgents.length}</SidebarMenuBadge>}
                   </SidebarMenuItem>
@@ -174,7 +178,8 @@ export function Shell() {
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:hidden">
           <StyledText desktopStyle="bodyDefaultSemiBold" className="text-white">{user?.name}</StyledText>
-          <StyledText desktopStyle="captionRegular" className="capitalize text-sidebar-foreground">{user?.role}</StyledText>
+          <StyledText desktopStyle="captionRegular" className="text-sidebar-foreground">{roleLabel(user?.role)}</StyledText>
+          <LanguageSwitch className="mt-3 h-8 w-full border-sidebar-border bg-transparent text-white" />
         </SidebarFooter>
       </Sidebar>}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -182,26 +187,27 @@ export function Shell() {
         <div className="flex h-12 shrink-0 items-center gap-2 bg-sidebar px-3 text-white">
           <Icon name="ot-logo" size="1.25rem" />
           <StyledText desktopStyle="bodyLargeSemiBold">ABR</StyledText>
-          <SecondaryButton className="ml-auto" onClick={() => setSheetOpen(true)}>
-            Live
+          <LanguageSwitch className="ml-auto h-8 w-28 border-white/20 bg-transparent text-white" />
+          <SecondaryButton onClick={() => setSheetOpen(true)}>
+            {t("shell.live")}
           </SecondaryButton>
         </div>
         )}
         {!liveDocked ? (
           <main className="min-h-0 flex-1 overflow-auto">
-            <Suspense fallback={<p className="p-6 text-muted-foreground">Loading…</p>}>
+            <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
               <Outlet />
             </Suspense>
           </main>
         ) : (
           <div className="flex min-h-0 flex-1">
             <main className="h-full min-h-0 min-w-0 flex-1 overflow-auto">
-              <Suspense fallback={<p className="p-6 text-muted-foreground">Loading…</p>}>
+              <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
                 <Outlet />
               </Suspense>
             </main>
             <aside
-              aria-label="Live"
+              aria-label={t("shell.live")}
               aria-hidden={!liveOpen}
               inert={!liveOpen}
               className={`shrink-0 overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none ${liveOpen ? "w-[340px] border-l" : "w-0"}`}
@@ -211,7 +217,7 @@ export function Shell() {
           </div>
         )}
         {phone && (
-          <nav aria-label="Primary" className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+          <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
             {TABS.map((item) => {
               const active = path === item.to || path.startsWith(`${item.to}/`);
               return (
@@ -222,7 +228,7 @@ export function Shell() {
                   className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[12px] ${active ? "font-semibold text-primary" : "text-muted-foreground"}`}
                 >
                   <Icon name={item.icon} size="1.25rem" />
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             })}
@@ -232,7 +238,7 @@ export function Shell() {
       <Sheet open={sheetOpen && !liveDocked} onOpenChange={setSheetOpen}>
         <SheetContent className={phone ? "w-full max-w-none sm:max-w-none" : "w-[min(100%,420px)]"}>
           <SheetHeader className="sr-only">
-            <SheetTitle>Live</SheetTitle>
+            <SheetTitle>{t("shell.live")}</SheetTitle>
           </SheetHeader>
           {livePanel}
         </SheetContent>
@@ -243,6 +249,7 @@ export function Shell() {
 }
 
 function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet });
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: api.conversations });
@@ -254,20 +261,20 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Jump to a robot, run, or conversation" />
+      <CommandInput placeholder={t("shell.jump")} />
       <CommandList>
-        <CommandEmpty>No matches.</CommandEmpty>
-        <CommandGroup heading="Actions">
-          <CommandItem onSelect={() => go("/chat")}>New conversation</CommandItem>
+        <CommandEmpty>{t("shell.noMatches")}</CommandEmpty>
+        <CommandGroup heading={t("shell.actions")}>
+          <CommandItem onSelect={() => go("/chat")}>{t("shell.newConversation")}</CommandItem>
         </CommandGroup>
-        <CommandGroup heading="Robots">
+        <CommandGroup heading={t("shell.robots")}>
           {(fleet.data || []).map((robot) => robot.robot).map((id) => (
             <CommandItem key={id} onSelect={() => go(`/fleet/${id}`)}>{robotName(id)}</CommandItem>
           ))}
         </CommandGroup>
-        <CommandGroup heading="Conversations">
+        <CommandGroup heading={t("shell.conversations")}>
           {(conversations.data || []).map((item) => (
-            <CommandItem key={item.id} onSelect={() => go(`/chat/${item.id}`)}>{item.title || "Untitled conversation"}</CommandItem>
+            <CommandItem key={item.id} onSelect={() => go(`/chat/${item.id}`)}>{item.title || t("shell.untitled")}</CommandItem>
           ))}
         </CommandGroup>
       </CommandList>

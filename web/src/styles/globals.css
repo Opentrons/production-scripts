@@ -76,7 +76,7 @@
   --color-live-text: var(--live-text);
   --color-idle: var(--idle);
   --color-idle-text: var(--idle-text);
-  --font-sans: "Public Sans", sans-serif;
+  --font-sans: "Public Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);

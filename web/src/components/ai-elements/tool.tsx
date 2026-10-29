@@ -18,6 +18,8 @@ import {
   XCircleIcon,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { isValidElement } from "react";
 
 import { CodeBlock } from "./code-block";
@@ -45,14 +47,14 @@ export type ToolHeaderProps = {
     }
 );
 
-const statusLabels: Record<ToolPart["state"], string> = {
-  "approval-requested": "Awaiting Approval",
-  "approval-responded": "Responded",
-  "input-available": "Running",
-  "input-streaming": "Pending",
-  "output-available": "Completed",
-  "output-denied": "Denied",
-  "output-error": "Error",
+const STATUS_KEY: Record<ToolPart["state"], string> = {
+  "approval-requested": "common.awaitingApproval",
+  "approval-responded": "common.responded",
+  "input-available": "status.running",
+  "input-streaming": "common.pending",
+  "output-available": "common.completed",
+  "output-denied": "common.denied",
+  "output-error": "common.error",
 };
 
 const statusIcons: Record<ToolPart["state"], ReactNode> = {
@@ -68,7 +70,7 @@ const statusIcons: Record<ToolPart["state"], ReactNode> = {
 export const getStatusBadge = (status: ToolPart["state"]) => (
   <Badge className="gap-1.5 rounded-full text-xs" variant="secondary">
     {statusIcons[status]}
-    {statusLabels[status]}
+    {i18n.t(STATUS_KEY[status])}
   </Badge>
 );
 
@@ -80,6 +82,7 @@ export const ToolHeader = ({
   toolName,
   ...props
 }: ToolHeaderProps) => {
+  useTranslation();
   const derivedName =
     type === "dynamic-tool" ? toolName : type.split("-").slice(1).join("-");
 
@@ -122,14 +125,17 @@ export type ToolInputProps = ComponentProps<"div"> & {
   input: ToolPart["input"];
 };
 
-export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
+export const ToolInput = ({ className, input, ...props }: ToolInputProps) => {
+  const { t } = useTranslation();
+  return (
   <div className={cn("space-y-2 overflow-hidden", className)} {...props}>
-    <h4 className="font-medium text-muted-foreground text-[13px]">Input</h4>
+    <h4 className="font-medium text-muted-foreground text-[13px]">{t("common.input")}</h4>
     <div className="rounded-md bg-muted/50">
       <CodeBlock code={JSON.stringify(input, null, 2)} language="json" />
     </div>
   </div>
-);
+  );
+};
 
 export type ToolOutputProps = ComponentProps<"div"> & {
   output: ToolPart["output"];
@@ -142,6 +148,7 @@ export const ToolOutput = ({
   errorText,
   ...props
 }: ToolOutputProps) => {
+  const { t } = useTranslation();
   if (!(output || errorText)) {
     return null;
   }
@@ -159,7 +166,7 @@ export const ToolOutput = ({
   return (
     <div className={cn("space-y-2", className)} {...props}>
       <h4 className="font-medium text-muted-foreground text-[13px]">
-        {errorText ? "Error" : "Output"}
+        {errorText ? t("common.error") : t("common.outputLabel")}
       </h4>
       <div
         className={cn(

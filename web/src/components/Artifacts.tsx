@@ -4,6 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { CheckIcon, CopyIcon, DownloadIcon, FileCodeIcon, FileTextIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { api } from "../lib/api";
@@ -15,8 +16,8 @@ function extension(filename: string): string {
   return filename.includes(".") ? filename.split(".").pop()!.toLowerCase() : "";
 }
 
-function kind(artifact: ArtifactRef): string {
-  return artifact.filename ? `File · ${extension(artifact.filename).toUpperCase() || "TXT"}` : "Document · MD";
+function kind(artifact: ArtifactRef, fileLabel: string, documentLabel: string): string {
+  return artifact.filename ? fileLabel : documentLabel;
 }
 
 function asCodeBlock(source: string, filename: string): string {
@@ -26,7 +27,13 @@ function asCodeBlock(source: string, filename: string): string {
 }
 
 export function ArtifactCard({ artifact, active, onOpen }: { artifact: ArtifactRef; active: boolean; onOpen: (artifact: ArtifactRef) => void }) {
+  const { t } = useTranslation();
   const Icon = artifact.filename ? FileCodeIcon : FileTextIcon;
+  const label = kind(
+    artifact,
+    t("artifact.file", { ext: (artifact.filename ? extension(artifact.filename).toUpperCase() : "") || "TXT" }),
+    t("artifact.document"),
+  );
   return (
     <button
       type="button"
@@ -42,7 +49,7 @@ export function ArtifactCard({ artifact, active, onOpen }: { artifact: ArtifactR
       </span>
       <span className="min-w-0">
         <span className="block truncate text-[14px] font-medium">{artifact.title}</span>
-        <span className="block text-[12px] text-muted-foreground">{kind(artifact)}</span>
+        <span className="block text-[12px] text-muted-foreground">{label}</span>
       </span>
     </button>
   );
@@ -81,6 +88,7 @@ async function printAsPdf(title: string, source: HTMLElement) {
 }
 
 export function ArtifactPanel({ artifact, onClose }: { artifact: ArtifactRef; onClose: () => void }) {
+  const { t } = useTranslation();
   const doc = useQuery({ queryKey: ["artifact", artifact.id], queryFn: () => api.artifact(artifact.id) });
   const [copied, setCopied] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -98,20 +106,20 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: ArtifactRef; on
       <ArtifactHeader>
         <div className="min-w-0">
           <ArtifactTitle>{artifact.title}</ArtifactTitle>
-          <ArtifactDescription className="text-[12px]">{filename || kind(artifact)}</ArtifactDescription>
+          <ArtifactDescription className="text-[12px]">{filename || kind(artifact, t("artifact.file", { ext: (filename ? extension(filename).toUpperCase() : "") || "TXT" }), t("artifact.document"))}</ArtifactDescription>
         </div>
         <ArtifactActions>
-          <ArtifactAction tooltip={copied ? "Copied" : "Copy"} icon={copied ? CheckIcon : CopyIcon} disabled={!doc.data} onClick={() => void copy()} />
+          <ArtifactAction tooltip={copied ? t("common.copied") : t("common.copy")} icon={copied ? CheckIcon : CopyIcon} disabled={!doc.data} onClick={() => void copy()} />
           {filename ? (
-            <ArtifactAction tooltip={`Download ${filename}`} icon={DownloadIcon} disabled={!doc.data} onClick={() => window.location.assign(api.artifactDownloadUrl(artifact.id))} />
+            <ArtifactAction tooltip={t("artifact.downloadName", { filename })} icon={DownloadIcon} disabled={!doc.data} onClick={() => window.location.assign(api.artifactDownloadUrl(artifact.id))} />
           ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <ArtifactAction tooltip="Download" icon={DownloadIcon} disabled={!doc.data} />
+              <ArtifactAction tooltip={t("common.download")} icon={DownloadIcon} disabled={!doc.data} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => window.location.assign(api.artifactDownloadUrl(artifact.id))}>Markdown (.md)</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => content.current && void printAsPdf(artifact.title, content.current)}>PDF document (.pdf)</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => window.location.assign(api.artifactDownloadUrl(artifact.id))}>{t("artifact.markdown")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => content.current && void printAsPdf(artifact.title, content.current)}>{t("artifact.pdf")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           )}
@@ -119,8 +127,8 @@ export function ArtifactPanel({ artifact, onClose }: { artifact: ArtifactRef; on
         </ArtifactActions>
       </ArtifactHeader>
       <ArtifactContent>
-        {doc.isLoading && <Shimmer>Loading…</Shimmer>}
-        {doc.isError && <p className="text-[13px] text-muted-foreground">Could not load this document.</p>}
+        {doc.isLoading && <Shimmer>{t("common.loading")}</Shimmer>}
+        {doc.isError && <p className="text-[13px] text-muted-foreground">{t("artifact.couldNotLoad")}</p>}
         {doc.data && (
           <div ref={content}>
             {filename ? (

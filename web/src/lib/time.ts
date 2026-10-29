@@ -1,8 +1,10 @@
+import i18n from "../i18n";
+
 export function localTime(iso: string | null | undefined): string {
-  if (!iso) return "Unknown";
+  if (!iso) return i18n.t("common.unknown");
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Unknown";
-  return new Intl.DateTimeFormat(undefined, {
+  if (Number.isNaN(date.getTime())) return i18n.t("common.unknown");
+  return new Intl.DateTimeFormat(i18n.language, {
     month: "short",
     day: "numeric",
     hour: "2-digit",

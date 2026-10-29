@@ -1,10 +1,12 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "../lib/api";
 
 export function ProtocolDownload({ robot, runId }: { robot: string; runId: string }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -15,12 +17,12 @@ export function ProtocolDownload({ robot, runId }: { robot: string; runId: strin
         setBusy(true);
         api
           .downloadProtocol(robot, runId)
-          .catch((error: Error) => toast.error(`Could not download the protocol: ${error.message}`))
+          .catch((error: Error) => toast.error(t("protocol.couldNot", { message: error.message })))
           .finally(() => setBusy(false));
       }}
     >
       <Download data-icon="inline-start" />
-      {busy ? "Downloading…" : "Download protocol"}
+      {busy ? t("protocol.downloading") : t("protocol.download")}
     </Button>
   );
 }

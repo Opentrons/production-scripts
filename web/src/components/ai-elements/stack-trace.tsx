@@ -15,8 +15,9 @@ import {
   ChevronDownIcon,
   CopyIcon,
 } from "lucide-react";
-import type { ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
 import {
+  type ComponentProps,
   createContext,
   memo,
   useCallback,
@@ -471,6 +472,7 @@ export const StackTraceFrames = memo(
     ...props
   }: StackTraceFramesProps) => {
     const { trace, onFilePathClick } = useStackTrace();
+    const { t } = useTranslation();
 
     const framesToShow = showInternalFrames
       ? trace.frames
@@ -510,7 +512,7 @@ export const StackTraceFrames = memo(
           </div>
         ))}
         {framesToShow.length === 0 && (
-          <div className="text-muted-foreground text-xs">No stack frames</div>
+          <div className="text-muted-foreground text-xs">{t("common.noStackFrames")}</div>
         )}
       </div>
     );

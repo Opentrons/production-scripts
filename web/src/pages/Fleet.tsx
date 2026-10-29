@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -14,7 +15,7 @@ import { RunPlate } from "../components/RunPlate";
 import { StopDriver } from "../components/StopDriver";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
-import { WELL_WORD, driverTone, robotStatus } from "../lib/status";
+import { driverTone, robotStatus, wellWord } from "../lib/status";
 import { localTime } from "../lib/time";
 import type { DriverMode, Robot } from "../lib/types";
 import { useSession } from "../session";
@@ -35,6 +36,7 @@ function counts(robots: Robot[]) {
 }
 
 export function FleetPage() {
+  const { t } = useTranslation();
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet, refetchInterval: 5000 });
   const robots = fleet.data || [];
   const tally = counts(robots);
@@ -44,13 +46,13 @@ export function FleetPage() {
   const params = useParams({ strict: false }) as { robot?: string };
   const selected = robots.find((robot) => robot.robot === params.robot || robot.drivers.includes(params.robot || "") || robot.ip === params.robot);
   const navigate = useNavigate();
-  const extras = [tally.failed ? `${tally.failed} stopped after errors` : "", tally.queued ? `${tally.queued} queued` : ""].filter(Boolean);
+  const extras = [tally.failed ? t("fleet.stoppedAfterErrors", { count: tally.failed }) : "", tally.queued ? t("fleet.queued", { count: tally.queued }) : ""].filter(Boolean);
 
   return (
     <div className="h-full overflow-auto">
       <PageHeader
-        title={fleet.isLoading ? "Loading the fleet…" : fleet.isError ? "Fleet list did not load" : <><span className="nums">{tally.running} of {tally.total}</span> robots running</>}
-        subtitle={fleet.isError ? undefined : extras.join(", ") || "No exceptions right now"}
+        title={fleet.isLoading ? t("fleet.loading") : fleet.isError ? t("fleet.loadError") : t("fleet.runningTitle", { running: tally.running, total: tally.total })}
+        subtitle={fleet.isError ? undefined : extras.join(", ") || t("fleet.noExceptions")}
       />
       {fleet.isError && (
         <div className="px-4 pt-4 md:px-6">
@@ -69,7 +71,7 @@ export function FleetPage() {
                     <Link to="/fleet/$robot" params={{ robot: robot.robot }} className="font-semibold text-primary">
                       {name}
                     </Link>
-                    {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-error-text">Robot not reachable</StyledText>}
+                    {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-error-text">{t("fleet.notReachable")}</StyledText>}
                   </div>
                   <DriverBadge status={status} runId={robot.active_driver?.run_id || robot.last_finished?.run_id} started={robot.active_driver?.started_at} />
                 </div>
@@ -85,11 +87,11 @@ export function FleetPage() {
       <Table>
         <TableHeader className="[&_th]:text-[12px] [&_th]:font-semibold [&_th]:text-muted-foreground">
           <TableRow>
-            <TableHead>Robot</TableHead>
-            {tier === "wide" && <TableHead>Reachable</TableHead>}
-            <TableHead>Driver</TableHead>
-            <TableHead>Last {wells} protocol runs</TableHead>
-            <TableHead>Tickets, 7 days</TableHead>
+            <TableHead>{t("common.robot")}</TableHead>
+            {tier === "wide" && <TableHead>{t("fleet.reachable")}</TableHead>}
+            <TableHead>{t("common.driver")}</TableHead>
+            <TableHead>{t("fleet.lastRuns", { count: wells })}</TableHead>
+            <TableHead>{t("fleet.tickets7d")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -102,9 +104,9 @@ export function FleetPage() {
                   <Link to="/fleet/$robot" params={{ robot: robot.robot }} className="font-semibold text-primary">
                     {name}
                   </Link>
-                  {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-error-text">Robot not reachable</StyledText>}
+                  {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-error-text">{t("fleet.notReachable")}</StyledText>}
                 </TableCell>
-                {tier === "wide" && <TableCell>{robot.reachable ? "Yes" : "No"}</TableCell>}
+                {tier === "wide" && <TableCell>{robot.reachable ? t("common.yes") : t("common.no")}</TableCell>}
                 <TableCell>
                   <DriverBadge status={status} runId={robot.active_driver?.run_id || robot.last_finished?.run_id} started={robot.active_driver?.started_at} />
                 </TableCell>
@@ -115,7 +117,7 @@ export function FleetPage() {
                   {robot.tickets_7d.length ? (
                     <span className="flex flex-wrap gap-1">{robot.tickets_7d.map((key) => <Tag key={key} type="default" text={key} />)}</span>
                   ) : (
-                    <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">None</StyledText>
+                    <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("common.none")}</StyledText>
                   )}
                 </TableCell>
               </TableRow>
@@ -144,6 +146,7 @@ export function FleetPage() {
 }
 
 function RobotDrawer({ robot }: { robot: Robot }) {
+  const { t } = useTranslation();
   const { user } = useSession();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -167,12 +170,12 @@ function RobotDrawer({ robot }: { robot: Robot }) {
       <div className="mt-4 flex flex-wrap gap-2">
         {canStart && robot.drivers.length > 0 && (
           <Select value={mode} onValueChange={(value) => setMode(value as DriverMode)}>
-            <SelectTrigger className="w-56 bg-card" aria-label="Run schedule">
+            <SelectTrigger className="w-56 bg-card" aria-label={t("fleet.schedule")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="24/7">24/7, until stopped</SelectItem>
-              <SelectItem value="12/7">12/7, stop after 12 hours</SelectItem>
+              <SelectItem value="24/7">{t("fleet.allDay")}</SelectItem>
+              <SelectItem value="12/7">{t("fleet.twelveHours")}</SelectItem>
             </SelectContent>
           </Select>
         )}
@@ -182,12 +185,12 @@ function RobotDrawer({ robot }: { robot: Robot }) {
               key={script}
               onClick={() =>
                 void api.start(script, mode).then(() => {
-                  toast(`Started ${robotName(script)} (${mode})`);
+                  toast(t("fleet.started", { name: robotName(script), mode }));
                   void client.invalidateQueries({ queryKey: ["fleet"] });
-                }).catch((error: Error) => toast.error(`Could not start ${robotName(script)}: ${error.message}`))
+                }).catch((error: Error) => toast.error(t("fleet.couldNotStart", { name: robotName(script), message: error.message })))
               }
             >
-              Start {robotName(script)}
+              {t("fleet.start", { name: robotName(script) })}
             </PrimaryButton>
           ))}
         {canStop && robot.active_driver && (
@@ -198,33 +201,33 @@ function RobotDrawer({ robot }: { robot: Robot }) {
             void navigate({
               to: "/chat/$conversationId",
               params: { conversationId: newId() },
-              search: { draft: `How is ${robotName(robot.robot)} doing?` },
+              search: { draft: t("fleet.askDraft", { name: robotName(robot.robot) }) },
             })
           }
         >
-          Ask about this
+          {t("fleet.askAbout")}
         </SecondaryButton>
       </div>
-      <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">Protocol runs</StyledText>
+      <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">{t("fleet.protocolRuns")}</StyledText>
       <div className="grid gap-1">
         {protocolRuns.map((run) => (
           <ListItem key={run.id} type={run.status === "error" ? "error" : "default"} padding="0.75rem 1rem" justifyContent="space-between" alignItems="center">
             <div className="min-w-0">
               <Link to="/runs/robot/$robot/$runId" params={{ robot: robot.robot, runId: run.id! }} className="line-clamp-2 break-words font-semibold text-primary">
-                {run.protocolName || "Unknown protocol"}
+                {run.protocolName || t("common.unknownProtocol")}
               </Link>
               <StyledText desktopStyle="captionRegular" className="nums text-muted-foreground">
-                {WELL_WORD[run.status]} · {localTime(run.startedAt || run.createdAt)}
+                {wellWord(run.status)} · {localTime(run.startedAt || run.createdAt)}
               </StyledText>
             </div>
             {run.protocolId && <ProtocolDownload robot={robot.robot} runId={run.id!} />}
           </ListItem>
         ))}
-        {!protocolRuns.length && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">No protocol runs seen on this robot.</StyledText>}
+        {!protocolRuns.length && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("fleet.noProtocolRuns")}</StyledText>}
       </div>
-      <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">Driver runs</StyledText>
+      <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">{t("fleet.driverRuns")}</StyledText>
       {robot.drivers.length === 0 ? (
-        <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">No driver script for this robot.</StyledText>
+        <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("fleet.noDriverScript")}</StyledText>
       ) : (
       <div className="grid gap-1">
         {(runs.data?.runs || []).map((run) => (
@@ -238,7 +241,7 @@ function RobotDrawer({ robot }: { robot: Robot }) {
             <DriverBadge status={run.status} runId={run.run_id} started={run.started_at} />
           </ListItem>
         ))}
-        {!runs.data?.runs.length && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">No driver runs yet.</StyledText>}
+        {!runs.data?.runs.length && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("fleet.noDriverRuns")}</StyledText>}
       </div>
       )}
     </div>
