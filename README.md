@@ -55,7 +55,8 @@ cp example.env .env
 `make setup` installs both sides. `make setup-backend` creates `.venv` with uv,
 runs `source .venv/bin/activate`, and installs the Python dependencies and
 Playwright Chromium. The backend needs [uv](https://docs.astral.sh/uv/getting-started/installation/).
-`make setup-frontend` installs the web app in `web/` and needs Node 22 or newer.
+`make setup-frontend` installs the web app in `web/`. It needs Node 22; if the
+system Node is older, make downloads 22 into `.node/` and uses that.
 
 Start the lab UI with `make app`. That installs both sides if needed, then runs
 the backend and the frontend together; Ctrl-C stops both. `make backend` alone
