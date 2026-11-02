@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: setup setup-backend setup-frontend frontend backend monitor
+.PHONY: setup setup-backend setup-frontend frontend backend app monitor
 
 setup: setup-backend setup-frontend
 
@@ -9,6 +9,10 @@ frontend: setup-frontend
 
 backend: setup-backend
 	bash -c 'source .venv/bin/activate && python -m abr_orchestrator serve'
+
+# Installs both sides, then runs them. Ctrl-C stops both.
+app: setup
+	$(MAKE) -j2 backend frontend
 
 # Standalone camera watcher. The dashboard server already runs this; use it
 # only when that server has ABR_VIDEO_MONITOR=0.
