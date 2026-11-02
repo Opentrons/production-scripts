@@ -31,8 +31,8 @@ function toolName(part: UiPart) {
   return part.toolName || part.type.replace(/^tool-/, "");
 }
 
-// Parts that render nothing (step boundaries, hidden reasoning) are skipped so they do not split a run of tool calls.
-function blocks(parts: UiPart[], showReasoning: boolean) {
+// Parts that render nothing (step boundaries, empty text) are skipped so they do not split a run of tool calls.
+function blocks(parts: UiPart[]) {
   const out: Array<{ kind: "text" | "tools" | "agent" | "other"; parts: UiPart[] }> = [];
   for (const part of parts) {
     const tool = part.type.startsWith("tool-") || part.type === "dynamic-tool";
@@ -42,10 +42,8 @@ function blocks(parts: UiPart[], showReasoning: boolean) {
       const last = out.at(-1);
       if (last?.kind === "tools") last.parts.push(part);
       else out.push({ kind: "tools", parts: [part] });
-    } else if (part.type === "text") {
+    } else if (part.type === "text" || part.type === "reasoning") {
       if (part.text) out.push({ kind: "text", parts: [part] });
-    } else if (part.type === "reasoning") {
-      if (showReasoning && part.text) out.push({ kind: "text", parts: [part] });
     } else if (part.type === "data-turn-limit") {
       out.push({ kind: "other", parts: [part] });
     }
@@ -56,7 +54,7 @@ function blocks(parts: UiPart[], showReasoning: boolean) {
 type Block = ReturnType<typeof blocks>[number];
 
 function hasVisibleContent(parts: UiPart[]) {
-  return parts.some((part) => (part.type === "text" && !!part.text) || part.type.startsWith("tool-") || part.type === "dynamic-tool");
+  return parts.some((part) => ((part.type === "text" || part.type === "reasoning") && !!part.text) || part.type.startsWith("tool-") || part.type === "dynamic-tool");
 }
 
 function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: string) => void }) {
@@ -144,7 +142,6 @@ function Thread({
   const [editing, setEditing] = useState(false);
   const [openArtifact, setOpenArtifact] = useState<ArtifactRef | null>(null);
   const role = user?.role || "operator";
-  const showReasoning = role === "developer" || role === "admin";
   const refreshList = () => void queryClient.invalidateQueries({ queryKey: ["conversations"] });
   const [resume] = useState(!draft);
   const chat = useChat({
@@ -234,10 +231,10 @@ function Thread({
     }
     if (part.type === "reasoning") {
       return (
-        <ChainOfThought key={key}>
+        <ChainOfThought key={key} defaultOpen={live}>
           <ChainOfThoughtHeader>{t("chat.reasoning")}</ChainOfThoughtHeader>
           <ChainOfThoughtContent className="border-l pl-3 text-[13px] text-muted-foreground">
-            <MessageResponse>{part.text}</MessageResponse>
+            <MessageResponse isAnimating={live}>{part.text}</MessageResponse>
           </ChainOfThoughtContent>
         </ChainOfThought>
       );
@@ -315,7 +312,7 @@ function Thread({
             return (
               <Message key={message.id} from={message.role}>
                 <MessageContent>
-                  {blocks(parts, showReasoning).map((block, blockIndex) => renderBlock(block, `${message.id}-${blockIndex}`, live))}
+                  {blocks(parts).map((block, blockIndex) => renderBlock(block, `${message.id}-${blockIndex}`, live))}
                   {parts
                     .filter((part) => part.type === "data-artifact")
                     .map((part) => part.data as ArtifactRef)

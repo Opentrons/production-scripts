@@ -230,5 +230,5 @@ def orchestrator(user_id: str, role: str) -> SandboxAgent:
         default_manifest=build_manifest(scratch, logs, runs),
         capabilities=capabilities(),
         tools=tools_for(role),
-        model_settings=ModelSettings(reasoning={"effort": cfg.reasoning_effort}),
+        model_settings=ModelSettings(reasoning={"effort": cfg.reasoning_effort, "summary": "auto"}),
     )

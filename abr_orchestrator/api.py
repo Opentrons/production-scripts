@@ -589,9 +589,10 @@ def frontend(path: str):
     target = (root / path).resolve() if path else root / "index.html"
     if not str(target).startswith(str(root.resolve())):
         raise HTTPException(404, "not found")
-    if target.is_file():
-        return FileResponse(target)
     index = root / "index.html"
+    if target.is_file() and target.resolve() != index.resolve():
+        return FileResponse(target)
+    # index.html names the hashed bundles, so a cached copy keeps loading the old app after a rebuild.
     if index.is_file():
-        return FileResponse(index)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
     raise HTTPException(404, "not found")
