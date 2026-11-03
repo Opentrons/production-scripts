@@ -72,6 +72,42 @@ def main():
     asyncio.run(_poll())
     asyncio.run(_detail())
     asyncio.run(_stats())
+    asyncio.run(_odd_devtools())
+
+
+class CdpClient:
+    def __init__(self, targets):
+        self.targets = targets
+        self.urls = []
+
+    async def get(self, url, headers=None, timeout=None):
+        self.urls.append(url)
+        return Resp(self.targets)
+
+
+async def _odd_devtools():
+    from abr_orchestrator.robots_api import odd_devtools
+
+    client = CdpClient([
+        {"id": "w", "type": "service_worker", "title": "sw", "url": "file:///sw.js"},
+        {"id": "p1", "type": "page", "title": "Opentrons", "url": "file:///opt/app/index.html#/dashboard",
+         "webSocketDebuggerUrl": "ws://127.0.0.1:9223/devtools/page/p1"},
+    ])
+    found = await odd_devtools("10.14.19.66", client)
+    assert client.urls == ["http://10.14.19.66:9223/json/list"]
+    assert found == {
+        "url": "http://10.14.19.66:9223/devtools/inspector.html?ws=10.14.19.66:9223/devtools/page/p1",
+        "title": "Opentrons",
+        "screen": "/dashboard",
+    }
+    bare = await odd_devtools("10.0.0.9", CdpClient([{"id": "only", "type": "page", "url": "about:blank"}]))
+    assert bare["url"].endswith("?ws=10.0.0.9:9223/devtools/page/only") and bare["screen"] is None
+    try:
+        await odd_devtools("10.0.0.9", CdpClient([]))
+    except LookupError:
+        pass
+    else:
+        raise AssertionError("no CDP target is a LookupError")
 
 
 class StatsClient:

@@ -316,6 +316,25 @@ async def robot_live(robot: str, user: User = Depends(current_user)):
         return await app.state.robots.live(ip, client)
 
 
+@app.get("/api/fleet/{robot}/odd-devtools")
+async def robot_odd_devtools(robot: str, user: User = Depends(current_user)):
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api, store
+
+    _require(user, _START_ROLES)
+    ip = _robot_ip_or_404(robot)
+    try:
+        async with httpx.AsyncClient() as client:
+            found = await robots_api.odd_devtools(ip, client)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except Exception:
+        raise HTTPException(502, f"the touchscreen did not answer on port {robots_api.ODD_CDP_PORT}") from None
+    store.audit(_state(), user, "open_odd_devtools", robot, found["screen"])
+    return found
+
+
 def _robot_ip_or_404(robot: str) -> str:
     from abr_runner.runner import ROBOTS
 

@@ -107,11 +107,13 @@ def main():
                 _login(client, "mgr-token")
                 assert client.get("/api/me").json()["role"] == "manager"
                 assert client.post("/api/fleet/abr1/start", json={"reason": "no"}).status_code == 403
+                assert client.get("/api/fleet/abr1/odd-devtools").status_code == 403
 
                 client.cookies.clear()
                 _login(client, "op-token")
                 me = client.get("/api/me").json()
                 assert me == {"id": "maria", "name": "Maria", "role": "operator"}
+                assert client.get("/api/fleet/nope/odd-devtools").status_code == 404
                 started = client.post("/api/fleet/abr1/start", json={"reason": "bench"})
                 assert started.status_code == 200, started.text
                 run_id = started.json()["run_id"]
