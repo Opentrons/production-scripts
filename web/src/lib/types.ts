@@ -34,6 +34,8 @@ export type RobotLive = {
     | null;
 };
 
+export type OddDevtools = { url: string; title: string | null; screen: string | null };
+
 export type DriverBrief = {
   run_id: string;
   script_id: string;
