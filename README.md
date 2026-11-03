@@ -94,6 +94,12 @@ environment.
 The ODD must be reachable on port `9223` (CDP). Log collection also uses the
 robot HTTP API on `31950`, and SSH as `root@<robot-ip>` for the Weston journal.
 
+To inspect or tap a robot's touchscreen yourself, click the robot on the Fleet
+page and use **Touchscreen DevTools**. It opens Chrome DevTools served by the
+robot on `9223`, like the [devtool-helper](https://github.com/Opentrons/devtool-helper)
+extension. Turn on the screencast to see and tap the screen. Close the tab before
+you push code to that robot.
+
 Start the loop for a robot that already has a driver:
 
 ```bash
