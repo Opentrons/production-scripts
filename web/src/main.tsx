@@ -9,6 +9,7 @@ import "@fontsource/public-sans/400.css";
 import "@fontsource/public-sans/600.css";
 import "@fontsource/public-sans/700.css";
 import "@fontsource-variable/jetbrains-mono";
+import { PanelProvider } from "./panel";
 import { router } from "./router";
 import { SessionProvider } from "./session";
 import "./styles/globals.css";
@@ -20,8 +21,10 @@ createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <SessionProvider>
-          <RouterProvider router={router} />
-          <Toaster />
+          <PanelProvider>
+            <RouterProvider router={router} />
+            <Toaster />
+          </PanelProvider>
         </SessionProvider>
       </TooltipProvider>
     </QueryClientProvider>

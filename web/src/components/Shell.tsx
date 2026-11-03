@@ -12,7 +12,11 @@ import { api } from "../lib/api";
 import { elapsed } from "../lib/time";
 import type { AgentInstance } from "../lib/types";
 import { useLiveFeed } from "../live";
+import { LIVE_TAB, usePanel } from "../panel";
 import { useSession } from "../session";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { usePanelRef } from "react-resizable-panels";
+import { SidePanel } from "./SidePanel";
 import { roleLabel } from "../i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { RunWell, wellLabel } from "./RunWell";
@@ -25,6 +29,8 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
   { to: "/settings", label: "nav.settings", icon: "gear" },
 ];
+
+const ODD_WIDTH = 620;
 
 const TABS = NAV.filter((item) => item.to !== "/runs" && item.to !== "/settings");
 
@@ -39,7 +45,9 @@ export function Shell() {
   const running = useQuery({ queryKey: ["agents-live"], queryFn: async () => [] as AgentInstance[], enabled: false });
   const [palette, setPalette] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [liveOpen, setLiveOpen] = useState(() => localStorage.getItem("abr-live-open") === "1");
+  const panel = usePanel();
+  const liveOpen = panel.open;
+  const side = usePanelRef();
   const tier = useTier();
   const phone = tier === "phone";
   const liveDocked = tier === "wide" || tier === "desk";
@@ -48,10 +56,22 @@ export function Shell() {
   const liveAgents = (running.data?.length ? running.data : agents.data?.agents.flatMap((agent) => agent.instances.filter((item) => item.alive))) || [];
 
   function toggleLive() {
-    const next = !liveOpen;
-    setLiveOpen(next);
-    localStorage.setItem("abr-live-open", next ? "1" : "0");
+    panel.setOpen(!liveOpen);
   }
+
+  useEffect(() => {
+    if (!panel.revealed) return;
+    if (!liveDocked) {
+      setSheetOpen(true);
+      return;
+    }
+    // A touchscreen tab needs room; the panel may only just have mounted, so wait a frame.
+    const frame = requestAnimationFrame(() => {
+      const size = side.current?.getSize();
+      if (size && size.inPixels < ODD_WIDTH) side.current?.resize(ODD_WIDTH);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel.revealed, liveDocked, side]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -70,16 +90,9 @@ export function Shell() {
 
   const livePanel = (
     <div className="h-full overflow-auto bg-card p-4">
-      <div className="flex items-center justify-between">
-        <StyledText desktopStyle="headingSmallBold" as="h2">{t("shell.live")}</StyledText>
-        {liveDocked && (
-          <button type="button" aria-label={t("shell.closeLive")} className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={toggleLive}>
-            <Icon name="close" size="1rem" />
-          </button>
-        )}
-      </div>
+      <StyledText desktopStyle="headingSmallBold" as="h2" className="sr-only">{t("shell.live")}</StyledText>
       {live.connected === "down" && <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("shell.reconnecting")}</StyledText>}
-      <StyledText desktopStyle="captionSemiBold" as="h3" className="mt-4 mb-2 block text-muted-foreground uppercase">{t("shell.agents")}</StyledText>
+      <StyledText desktopStyle="captionSemiBold" as="h3" className="mb-2 block text-muted-foreground uppercase">{t("shell.agents")}</StyledText>
       <div className="grid gap-1">
         {liveAgents.length === 0 && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("shell.noAgent")}</StyledText>}
         {liveAgents.map((item) => (
@@ -200,21 +213,25 @@ export function Shell() {
             </Suspense>
           </main>
         ) : (
-          <div className="flex min-h-0 flex-1">
-            <main className="h-full min-h-0 min-w-0 flex-1 overflow-auto">
-              <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
-                <Outlet />
-              </Suspense>
-            </main>
-            <aside
-              aria-label={t("shell.live")}
-              aria-hidden={!liveOpen}
-              inert={!liveOpen}
-              className={`shrink-0 overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none ${liveOpen ? "w-[340px] border-l" : "w-0"}`}
-            >
-              <div className="h-full w-[340px]">{livePanel}</div>
-            </aside>
-          </div>
+          <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+            <ResizablePanel id="main" minSize={420}>
+              <main className="h-full min-h-0 min-w-0 overflow-auto">
+                <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
+                  <Outlet />
+                </Suspense>
+              </main>
+            </ResizablePanel>
+            {liveOpen && (
+              <>
+                <ResizableHandle className="hover:bg-primary/40" />
+                <ResizablePanel id="side" panelRef={side} defaultSize={panel.active === LIVE_TAB ? 340 : ODD_WIDTH} minSize={300} maxSize="75">
+                  <aside aria-label={t("panel.tabs")} className="h-full">
+                    <SidePanel live={livePanel} onClose={toggleLive} />
+                  </aside>
+                </ResizablePanel>
+              </>
+            )}
+          </ResizablePanelGroup>
         )}
         {phone && (
           <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
@@ -238,9 +255,9 @@ export function Shell() {
       <Sheet open={sheetOpen && !liveDocked} onOpenChange={setSheetOpen}>
         <SheetContent className={phone ? "w-full max-w-none sm:max-w-none" : "w-[min(100%,420px)]"}>
           <SheetHeader className="sr-only">
-            <SheetTitle>{t("shell.live")}</SheetTitle>
+            <SheetTitle>{t("panel.tabs")}</SheetTitle>
           </SheetHeader>
-          {livePanel}
+          <SidePanel live={livePanel} onClose={() => setSheetOpen(false)} />
         </SheetContent>
       </Sheet>
       <Palette open={palette} onOpenChange={setPalette} />
