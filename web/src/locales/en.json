@@ -336,6 +336,8 @@
     "notApproved": "Not approved",
     "stoppedEarly": "Stopped before it started",
     "reasoning": "Reasoning",
+    "thoughtFor_one": "Thought for {{count}} second",
+    "thoughtFor_other": "Thought for {{count}} seconds",
     "turnLimit": "I ran out of steps for this question. Ask a narrower question or continue.",
     "continue": "Continue",
     "conversationTitle": "Conversation title",

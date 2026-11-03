@@ -460,6 +460,10 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
                 if isinstance(ev, Exception):
                     raise ev
                 for part in translate(ev, text_open, call_of_item, inputs_sent):
+                    if part["type"] == "text-start":
+                        # The UI reads the stamp before the answer's text as "Thought for N seconds".
+                        ms = round((time.monotonic() - began) * 1000)
+                        yield emit({"type": "data-elapsed", "data": {"ms": ms}})
                     yield emit(part)
             if not await _disconnected(request):
                 for item in getattr(result, "interruptions", None) or []:

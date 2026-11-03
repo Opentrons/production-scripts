@@ -42,11 +42,17 @@ function isWork(part: UiPart) {
 // model wrote between steps; the text after it is the answer. Parts that render nothing
 // (step boundaries, empty text) are skipped so they do not split the block.
 function blocks(parts: UiPart[]) {
-  const out: Array<{ kind: "work" | "text" | "agent" | "other"; parts: UiPart[] }> = [];
+  const out: Array<{ kind: "work" | "text" | "agent" | "other"; parts: UiPart[]; ms?: number }> = [];
   let lastWork = -1;
   parts.forEach((part, index) => {
     if (isWork(part)) lastWork = index;
   });
+  let thought: number | undefined;
+  for (const part of parts.slice(lastWork + 1)) {
+    if (part.type === "data-elapsed") thought = (part.data as { ms: number }).ms;
+    if (part.type === "text" && part.text) break;
+    if (part.type === "data-timing") thought ??= (part.data as { ms: number }).ms;
+  }
   parts.forEach((part, index) => {
     if (isTool(part) && isSubAgent(toolName(part))) {
       out.push({ kind: "agent", parts: [part] });
@@ -60,10 +66,13 @@ function blocks(parts: UiPart[]) {
       out.push({ kind: "other", parts: [part] });
     }
   });
+  const work = out.filter((block) => block.kind === "work").at(-1);
+  if (work) work.ms = thought;
   return out;
 }
 
 type Block = ReturnType<typeof blocks>[number];
+
 function hasVisibleContent(parts: UiPart[]) {
   return parts.some((part) => ((part.type === "text" || part.type === "reasoning") && !!part.text) || part.type.startsWith("tool-") || part.type === "dynamic-tool");
 }
@@ -232,7 +241,7 @@ function Thread({
 
   function renderBlock(block: Block, key: string, live: boolean, final: boolean) {
     if (block.kind === "work") {
-      return <Thinking key={key} parts={block.parts} active={live && final} />;
+      return <Thinking key={key} parts={block.parts} active={live && final} ms={block.ms} />;
     }
     const part = block.parts[0];
     if (block.kind === "agent") {

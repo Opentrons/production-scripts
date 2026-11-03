@@ -336,6 +336,7 @@
     "notApproved": "未批准",
     "stoppedEarly": "在开始前已停止",
     "reasoning": "推理",
+    "thoughtFor_other": "思考了 {{count}} 秒",
     "turnLimit": "这个问题的步骤用完了。换一个更具体的问题，或继续。",
     "continue": "继续",
     "conversationTitle": "对话标题",

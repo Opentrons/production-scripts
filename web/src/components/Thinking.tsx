@@ -69,7 +69,7 @@ function ToolStep({ part, active }: { part: UiPart; active: boolean }) {
 
 // One block for everything the model does before its answer. Open while it works,
 // closed once it stops; a click toggles it either way.
-export function Thinking({ parts, active }: { parts: UiPart[]; active: boolean }) {
+export function Thinking({ parts, active, ms }: { parts: UiPart[]; active: boolean; ms?: number }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(active);
   const wasActive = useRef(active);
@@ -89,7 +89,8 @@ export function Thinking({ parts, active }: { parts: UiPart[]; active: boolean }
   const failed = tools.filter((part) => part.state === "output-error").length;
   const last = parts.at(-1);
   const runningTool = active && last && isTool(last) && (last.state === "input-streaming" || last.state === "input-available");
-  const title = runningTool ? toolLabel(nameOf(last), last.input, false) : headings(parts).at(-1) || t("chat.reasoning");
+  const heading = runningTool ? toolLabel(nameOf(last), last.input, false) : headings(parts).at(-1) || t("chat.reasoning");
+  const title = !active && ms !== undefined ? t("chat.thoughtFor", { count: Math.max(1, Math.round(ms / 1000)) }) : heading;
   const steps = tools.length === 1 ? t("common.oneStep", { count: 1 }) : t("common.stepsCount", { count: tools.length });
   const summary = failed ? t("common.stepsFailed", { steps, failed }) : steps;
 
