@@ -12,7 +12,7 @@ import contextlib
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 import abr_runner
@@ -363,10 +363,12 @@ async def robot_odd_screen(robot: str, ws: WebSocket):
         await ws.close(1011)
         return
     store.audit(_state(), user, "open_odd_screen", robot, "control" if control else "view")
-    await ws.send_json({"type": "hello", "control": control, "route": target["screen"]})
     try:
         async with cdp:
+            await ws.send_json({"type": "hello", "control": control, "route": target["screen"]})
             await odd_screen.relay(cdp, ws, control)
+    except WebSocketDisconnect:
+        pass
     finally:
         with contextlib.suppress(Exception):
             await ws.close()
