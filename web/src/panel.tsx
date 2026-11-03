@@ -2,29 +2,47 @@ import { createContext, useContext, useState } from "react";
 
 export const LIVE_TAB = "live";
 
-/** `tabs` holds LIVE_TAB and robot ids (touchscreen tabs). `active: null` shows the launcher. The panel opens on every load; hiding it lasts until reload. */
-type Saved = { open: boolean; tabs: string[]; active: string | null };
+/** A live tab's id is LIVE_TAB and an odd tab's id is its robot, so each has one tab; terminal ids are unique. */
+export type PanelTab = { id: string; kind: "live" | "odd" | "terminal"; robot: string };
+
+/** `active: null` shows the launcher. The panel opens on every load; hiding it lasts until reload. */
+type Saved = { open: boolean; tabs: PanelTab[]; active: string | null };
 
 type Panel = Saved & {
   setOpen: (open: boolean) => void;
-  select: (tab: string | null) => void;
-  openTab: (tab: string) => void;
-  closeTab: (tab: string) => void;
+  select: (id: string | null) => void;
+  /** LIVE_TAB, or a robot id for its touchscreen. */
+  openTab: (id: string) => void;
+  openTerminal: (robot: string) => void;
+  closeTab: (id: string) => void;
   revealed: number;
 };
 
 const KEY = "abr-panel";
 
+/** Terminal tabs saved before this page loaded. Their shells ended with the old page. */
+export const restoredTabs = new Set<string>();
+
+function parseTab(raw: unknown): PanelTab | null {
+  if (typeof raw === "string") return { id: raw, kind: raw === LIVE_TAB ? "live" : "odd", robot: raw };
+  const tab = raw as Partial<PanelTab> | null;
+  if (typeof tab?.id !== "string" || typeof tab.robot !== "string" || !["live", "odd", "terminal"].includes(tab.kind as string)) return null;
+  return tab as PanelTab;
+}
+
 function load(): Saved {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "null") as Partial<Saved> | null;
-    const tabs = Array.isArray(saved?.tabs) ? saved.tabs.filter((tab) => typeof tab === "string") : [];
-    const active = saved?.active && tabs.includes(saved.active) ? saved.active : null;
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null") as { tabs?: unknown[]; active?: string } | null;
+    const tabs = (Array.isArray(saved?.tabs) ? saved.tabs : []).map(parseTab).filter((tab) => tab !== null);
+    for (const tab of tabs) if (tab.kind === "terminal") restoredTabs.add(tab.id);
+    const active = saved?.active && tabs.some((tab) => tab.id === saved.active) ? saved.active : null;
     return { open: true, tabs, active };
   } catch {
     return { open: true, tabs: [], active: null };
   }
 }
+
+let terminals = 0;
 
 const PanelContext = createContext<Panel | null>(null);
 
@@ -40,20 +58,23 @@ export function PanelProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
+  function open(tab: PanelTab) {
+    update((s) => ({ open: true, tabs: s.tabs.some((item) => item.id === tab.id) ? s.tabs : [...s.tabs, tab], active: tab.id }));
+    if (tab.kind !== "live") setRevealed((count) => count + 1);
+  }
+
   const value: Panel = {
     ...state,
     revealed,
-    setOpen: (open) => update((s) => ({ ...s, open })),
+    setOpen: (isOpen) => update((s) => ({ ...s, open: isOpen })),
     select: (active) => update((s) => ({ ...s, active })),
-    openTab: (tab) => {
-      update((s) => ({ open: true, tabs: s.tabs.includes(tab) ? s.tabs : [...s.tabs, tab], active: tab }));
-      if (tab !== LIVE_TAB) setRevealed((count) => count + 1);
-    },
-    closeTab: (tab) =>
+    openTab: (id) => open({ id, kind: id === LIVE_TAB ? "live" : "odd", robot: id }),
+    openTerminal: (robot) => open({ id: `term-${Date.now().toString(36)}-${++terminals}`, kind: "terminal", robot }),
+    closeTab: (id) =>
       update((s) => {
-        const index = s.tabs.indexOf(tab);
-        const tabs = s.tabs.filter((item) => item !== tab);
-        const active = s.active !== tab ? s.active : tabs[Math.min(index, tabs.length - 1)] ?? null;
+        const index = s.tabs.findIndex((tab) => tab.id === id);
+        const tabs = s.tabs.filter((tab) => tab.id !== id);
+        const active = s.active !== id ? s.active : tabs[Math.min(index, tabs.length - 1)]?.id ?? null;
         return { ...s, tabs, active };
       }),
   };
