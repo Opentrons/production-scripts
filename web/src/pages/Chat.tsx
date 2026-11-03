@@ -9,7 +9,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { roleLabel } from "../i18n";
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader } from "@/components/ai-elements/chain-of-thought";
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { PromptInput, PromptInputFooter, PromptInputSubmit, PromptInputTextarea } from "@/components/ai-elements/prompt-input";
@@ -18,7 +17,7 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ApprovalCard } from "../components/ApprovalCard";
 import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
 import { SubagentCard, SubagentHold, type SubagentState } from "../components/SubagentHold";
-import { WorkGroup } from "../components/WorkGroup";
+import { Thinking } from "../components/Thinking";
 import { api } from "../lib/api";
 import { newId } from "../lib/id";
 import { isSubAgent } from "../lib/tool-labels";
@@ -31,28 +30,40 @@ function toolName(part: UiPart) {
   return part.toolName || part.type.replace(/^tool-/, "");
 }
 
-// Parts that render nothing (step boundaries, empty text) are skipped so they do not split a run of tool calls.
+function isTool(part: UiPart) {
+  return part.type.startsWith("tool-") || part.type === "dynamic-tool";
+}
+
+function isWork(part: UiPart) {
+  return (isTool(part) && !isSubAgent(toolName(part))) || (part.type === "reasoning" && !!part.text);
+}
+
+// Everything up to the last reasoning or tool part is one "work" block, including text the
+// model wrote between steps; the text after it is the answer. Parts that render nothing
+// (step boundaries, empty text) are skipped so they do not split the block.
 function blocks(parts: UiPart[]) {
-  const out: Array<{ kind: "text" | "tools" | "agent" | "other"; parts: UiPart[] }> = [];
-  for (const part of parts) {
-    const tool = part.type.startsWith("tool-") || part.type === "dynamic-tool";
-    if (tool && isSubAgent(toolName(part))) {
+  const out: Array<{ kind: "work" | "text" | "agent" | "other"; parts: UiPart[] }> = [];
+  let lastWork = -1;
+  parts.forEach((part, index) => {
+    if (isWork(part)) lastWork = index;
+  });
+  parts.forEach((part, index) => {
+    if (isTool(part) && isSubAgent(toolName(part))) {
       out.push({ kind: "agent", parts: [part] });
-    } else if (tool) {
+    } else if (index <= lastWork && (isWork(part) || (part.type === "text" && !!part.text))) {
       const last = out.at(-1);
-      if (last?.kind === "tools") last.parts.push(part);
-      else out.push({ kind: "tools", parts: [part] });
-    } else if (part.type === "text" || part.type === "reasoning") {
+      if (last?.kind === "work") last.parts.push(part);
+      else out.push({ kind: "work", parts: [part] });
+    } else if (part.type === "text") {
       if (part.text) out.push({ kind: "text", parts: [part] });
     } else if (part.type === "data-turn-limit") {
       out.push({ kind: "other", parts: [part] });
     }
-  }
+  });
   return out;
 }
 
 type Block = ReturnType<typeof blocks>[number];
-
 function hasVisibleContent(parts: UiPart[]) {
   return parts.some((part) => ((part.type === "text" || part.type === "reasoning") && !!part.text) || part.type.startsWith("tool-") || part.type === "dynamic-tool");
 }
@@ -219,25 +230,13 @@ function Thread({
     return { status: live ? "running" : "done" };
   }
 
-  function renderBlock(block: Block, key: string, live: boolean) {
-    if (block.kind === "tools") {
-      return (
-        <WorkGroup key={key} parts={block.parts} streaming={live} />
-      );
+  function renderBlock(block: Block, key: string, live: boolean, final: boolean) {
+    if (block.kind === "work") {
+      return <Thinking key={key} parts={block.parts} active={live && final} />;
     }
     const part = block.parts[0];
     if (block.kind === "agent") {
       return <SubagentCard key={key} name={toolName(part)} input={part.input} state={agentState(part, live)} />;
-    }
-    if (part.type === "reasoning") {
-      return (
-        <ChainOfThought key={key} defaultOpen={live}>
-          <ChainOfThoughtHeader>{t("chat.reasoning")}</ChainOfThoughtHeader>
-          <ChainOfThoughtContent className="border-l pl-3 text-[13px] text-muted-foreground">
-            <MessageResponse isAnimating={live}>{part.text}</MessageResponse>
-          </ChainOfThoughtContent>
-        </ChainOfThought>
-      );
     }
     if (part.type === "text") {
       return (
@@ -312,7 +311,9 @@ function Thread({
             return (
               <Message key={message.id} from={message.role}>
                 <MessageContent>
-                  {blocks(parts).map((block, blockIndex) => renderBlock(block, `${message.id}-${blockIndex}`, live))}
+                  {blocks(parts).map((block, blockIndex, all) =>
+                    renderBlock(block, `${message.id}-${blockIndex}`, live, blockIndex === all.length - 1),
+                  )}
                   {parts
                     .filter((part) => part.type === "data-artifact")
                     .map((part) => part.data as ArtifactRef)
