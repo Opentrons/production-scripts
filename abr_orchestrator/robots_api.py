@@ -144,7 +144,7 @@ ODD_CDP_PORT = 9223
 
 
 async def odd_devtools(ip: str, client) -> dict:
-    """A Chrome DevTools link to the touchscreen app, served by the robot's own CDP port."""
+    """The touchscreen app's CDP socket, and a Chrome DevTools link to it served by the robot's own CDP port."""
     origin = f"{ip}:{ODD_CDP_PORT}"
     response = await client.get(f"http://{origin}/json/list", timeout=3)
     response.raise_for_status()
@@ -161,6 +161,7 @@ async def odd_devtools(ip: str, client) -> dict:
     page = str(target.get("url") or "")
     return {
         "url": f"http://{origin}/devtools/inspector.html?ws={origin}{path}",
+        "ws": f"ws://{origin}{path}",
         "title": target.get("title") or None,
         "screen": page.split("#", 1)[1] if "#" in page else None,
     }

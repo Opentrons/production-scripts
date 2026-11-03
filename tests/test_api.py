@@ -114,6 +114,15 @@ def main():
                 me = client.get("/api/me").json()
                 assert me == {"id": "maria", "name": "Maria", "role": "operator"}
                 assert client.get("/api/fleet/nope/odd-devtools").status_code == 404
+                from starlette.websockets import WebSocketDisconnect
+
+                with client.websocket_connect("/api/fleet/nope/odd-screen") as screen:
+                    try:
+                        screen.receive_json()
+                    except WebSocketDisconnect as closed:
+                        assert closed.code == 4404
+                    else:
+                        raise AssertionError("an unknown robot closes the screen socket")
                 started = client.post("/api/fleet/abr1/start", json={"reason": "bench"})
                 assert started.status_code == 200, started.text
                 run_id = started.json()["run_id"]

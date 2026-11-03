@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import os
+import contextlib
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 import abr_runner
@@ -46,7 +47,10 @@ def _local_user() -> User:
 
 
 async def current_user(request: Request) -> User:
-    token = request.cookies.get("abr_session")
+    return _session_user(request.cookies.get("abr_session"))
+
+
+def _session_user(token: str | None) -> User:
     if token:
         from abr_orchestrator import store
 
@@ -333,6 +337,39 @@ async def robot_odd_devtools(robot: str, user: User = Depends(current_user)):
         raise HTTPException(502, f"the touchscreen did not answer on port {robots_api.ODD_CDP_PORT}") from None
     store.audit(_state(), user, "open_odd_devtools", robot, found["screen"])
     return found
+
+
+@app.websocket("/api/fleet/{robot}/odd-screen")
+async def robot_odd_screen(robot: str, ws: WebSocket):
+    import httpx2 as httpx
+    import websockets
+
+    from abr_orchestrator import odd_screen, robots_api, store
+    from abr_runner.runner import ROBOTS
+
+    user = _session_user(ws.cookies.get("abr_session"))
+    control = user.role in _START_ROLES
+    await ws.accept()
+    ip = ROBOTS.get(robot)
+    if not ip:
+        await ws.close(4404, "unknown robot")
+        return
+    try:
+        async with httpx.AsyncClient() as client:
+            target = await robots_api.odd_devtools(ip, client)
+        cdp = await websockets.connect(target["ws"], max_size=None, open_timeout=5)
+    except Exception:
+        await ws.send_json({"type": "error", "message": f"the touchscreen did not answer on port {robots_api.ODD_CDP_PORT}"})
+        await ws.close(1011)
+        return
+    store.audit(_state(), user, "open_odd_screen", robot, "control" if control else "view")
+    await ws.send_json({"type": "hello", "control": control, "route": target["screen"]})
+    try:
+        async with cdp:
+            await odd_screen.relay(cdp, ws, control)
+    finally:
+        with contextlib.suppress(Exception):
+            await ws.close()
 
 
 def _robot_ip_or_404(robot: str) -> str:

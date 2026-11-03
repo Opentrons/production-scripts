@@ -97,6 +97,7 @@ async def _odd_devtools():
     assert client.urls == ["http://10.14.19.66:9223/json/list"]
     assert found == {
         "url": "http://10.14.19.66:9223/devtools/inspector.html?ws=10.14.19.66:9223/devtools/page/p1",
+        "ws": "ws://10.14.19.66:9223/devtools/page/p1",
         "title": "Opentrons",
         "screen": "/dashboard",
     }
