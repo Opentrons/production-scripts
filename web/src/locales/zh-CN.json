@@ -185,17 +185,34 @@
     "noDriverRuns": "还没有驱动运行记录。"
   },
   "odd": {
-    "title": "触摸屏 DevTools",
-    "description": "在 Chrome DevTools 中检查机器人触摸屏。打开屏幕投射（顶部栏的手机图标）即可在此查看并点按屏幕。需要 Chrome 或 Edge。",
-    "driverRunning": "{{name}} 上正在运行驱动。通过 DevTools 点按可能会打断它的运行。",
-    "open": "打开 DevTools",
-    "copy": "复制链接",
+    "title": "触摸屏",
+    "description": "在侧边面板中实时查看机器人屏幕，并可在此点按。",
+    "open": "打开屏幕",
     "connecting": "正在连接…",
-    "copied": "已复制 DevTools 链接",
+    "live": "实时",
+    "closed": "已断开",
+    "reconnect": "重新连接",
+    "takeControl": "接管控制",
+    "controlling": "控制中",
+    "devtools": "在 Chrome DevTools 中打开",
+    "driverRunning": "{{name}} 上正在运行驱动。在此点按可能会打断它的运行，因此屏幕默认仅查看。",
     "couldNotOpen": "无法连接 {{name}} 的触摸屏：{{message}}",
-    "onScreen": "触摸屏当前在 {{screen}}",
-    "attached": "已连接到 {{title}}",
-    "closeBeforePush": "向此机器人推送代码前，请先关闭 DevTools 标签页。"
+    "screenOf": "{{name}} 触摸屏",
+    "waiting": "正在等待 {{name}} 的屏幕…",
+    "lost": "与 {{name}} 屏幕的连接已断开。",
+    "hintControl": "单击即点按，拖动即滑动，滚轮即滚动。请用屏幕键盘输入。",
+    "hintView": "仅查看。点击「接管控制」即可点按屏幕。",
+    "viewOnly": "仅查看。你的角色可以观看屏幕，但不能点按。"
+  },
+  "panel": {
+    "tabs": "侧边面板",
+    "newTab": "新建标签页",
+    "terminal": "终端",
+    "soon": "即将推出",
+    "odd": "ODD",
+    "isOpen": "已打开",
+    "closeTab": "关闭 {{name}}",
+    "hide": "隐藏面板"
   },
   "runs": {
     "title": "运行",
