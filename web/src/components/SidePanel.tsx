@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, MonitorSmartphone, PanelRightClose, Plus, SquareTerminal, X } from "lucide-react";
+import { Activity, ChevronRight, MonitorSmartphone, Plus, SquareTerminal, X } from "lucide-react";
 import { forwardRef, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -9,7 +9,7 @@ import { robotName } from "../lib/robot";
 import { LIVE_TAB, usePanel } from "../panel";
 import { OddScreen } from "./OddScreen";
 
-function tabIcon(tab: string, className: string) {
+function tabIcon(tab: string, className?: string) {
   return tab === LIVE_TAB ? <Activity className={className} /> : <MonitorSmartphone className={className} />;
 }
 
@@ -39,76 +39,107 @@ function Tab({ active, icon, label, onSelect, onClose, closeLabel }: { active: b
   );
 }
 
-type TileProps = ComponentProps<"button"> & { icon: ReactNode; label: string; detail?: string };
+type RowProps = ComponentProps<"button"> & { icon: ReactNode; label: string; detail?: string; chevron?: boolean };
 
-const Tile = forwardRef<HTMLButtonElement, TileProps>(function Tile({ icon, label, detail, className, ...props }, ref) {
+const Row = forwardRef<HTMLButtonElement, RowProps>(function Row({ icon, label, detail, chevron, className, ...props }, ref) {
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
-        "flex h-28 w-36 flex-col items-center justify-center gap-1.5 rounded-lg border bg-card text-[14px] text-foreground shadow-xs transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-55 data-[state=open]:bg-secondary [&_svg]:size-5 [&_svg]:text-muted-foreground",
+        "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[14px] text-foreground hover:bg-secondary disabled:pointer-events-none disabled:text-muted-foreground data-[state=open]:bg-secondary [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
         className,
       )}
       {...props}
     >
       {icon}
-      <span className="mt-1">{label}</span>
-      <span className="h-4 text-[12px] text-muted-foreground">{detail}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {detail && <span className="text-[12px] text-muted-foreground">{detail}</span>}
+      {chevron && <ChevronRight />}
     </button>
   );
 });
 
-function Launcher({ liveCount }: { liveCount: number }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mb-5">
+      <h3 className="mb-1 px-2 text-[12px] text-muted-foreground">{title}</h3>
+      <div className="grid">{children}</div>
+    </section>
+  );
+}
+
+function Home({ liveCount }: { liveCount: number }) {
   const { t } = useTranslation();
   const panel = usePanel();
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet });
   const robots = fleet.data || [];
+  const label = (tab: string) => (tab === LIVE_TAB ? t("panel.activity") : robotName(tab));
 
   return (
-    <div className="flex min-h-full flex-wrap content-center items-center justify-center gap-3 p-6">
-      <Tile
-        icon={<Activity />}
-        label={t("panel.activity")}
-        detail={liveCount ? t("panel.agentsRunning", { count: liveCount }) : undefined}
-        onClick={() => panel.openTab(LIVE_TAB)}
-      />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Tile
-            icon={<MonitorSmartphone />}
-            label={t("panel.touchscreens")}
-            detail={fleet.data ? t("panel.reachable", { count: robots.filter((robot) => robot.reachable).length }) : undefined}
-          />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" className="max-h-80 w-52 overflow-y-auto">
-          <DropdownMenuLabel className="text-xs text-muted-foreground">{t("panel.pickRobot")}</DropdownMenuLabel>
-          {robots.map((robot) => (
-            <DropdownMenuItem key={robot.robot} onSelect={() => panel.openTab(robot.robot)}>
-              <span className={cn("size-2 shrink-0 rounded-full", robot.reachable ? "bg-[var(--green-50)]" : "bg-[var(--grey-40)]")} aria-hidden />
-              {robotName(robot.robot)}
-              <span className="ml-auto text-xs text-muted-foreground">
-                {panel.tabs.includes(robot.robot) ? t("panel.isOpen") : robot.reachable ? "" : t("panel.unreachable")}
-              </span>
-            </DropdownMenuItem>
+    <div className="px-3 py-4">
+      {panel.tabs.length > 0 && (
+        <Section title={t("panel.openTabs")}>
+          {panel.tabs.map((tab) => (
+            <div key={tab} className="group relative">
+              <Row icon={tabIcon(tab)} label={label(tab)} onClick={() => panel.select(tab)} className="pr-8" />
+              <button
+                type="button"
+                aria-label={t("panel.closeTab", { name: label(tab) })}
+                onClick={() => panel.closeTab(tab)}
+                className="absolute top-1.5 right-1.5 rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-card hover:text-foreground focus-visible:opacity-100"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
           ))}
-          {!robots.length && <DropdownMenuItem disabled>{t("fleet.loading")}</DropdownMenuItem>}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Tile icon={<SquareTerminal />} label={t("panel.terminal")} detail={t("panel.soon")} disabled />
+        </Section>
+      )}
+      <Section title={t("panel.onFleet")}>
+        <Row
+          icon={<Activity />}
+          label={t("panel.activity")}
+          detail={liveCount ? t("panel.agentsRunning", { count: liveCount }) : undefined}
+          onClick={() => panel.openTab(LIVE_TAB)}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Row
+              icon={<MonitorSmartphone />}
+              label={t("panel.touchscreens")}
+              detail={fleet.data ? t("panel.reachable", { count: robots.filter((robot) => robot.reachable).length }) : undefined}
+              chevron
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-80 w-52 overflow-y-auto">
+            <DropdownMenuLabel className="text-xs text-muted-foreground">{t("panel.pickRobot")}</DropdownMenuLabel>
+            {robots.map((robot) => (
+              <DropdownMenuItem key={robot.robot} onSelect={() => panel.openTab(robot.robot)}>
+                <span className={cn("size-2 shrink-0 rounded-full", robot.reachable ? "bg-[var(--green-50)]" : "bg-[var(--grey-40)]")} aria-hidden />
+                {robotName(robot.robot)}
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {panel.tabs.includes(robot.robot) ? t("panel.isOpen") : robot.reachable ? "" : t("panel.unreachable")}
+                </span>
+              </DropdownMenuItem>
+            ))}
+            {!robots.length && <DropdownMenuItem disabled>{t("fleet.loading")}</DropdownMenuItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Row icon={<SquareTerminal />} label={t("panel.terminal")} detail={t("panel.soon")} disabled />
+      </Section>
     </div>
   );
 }
 
-export function SidePanel({ live, liveCount, onClose }: { live: ReactNode; liveCount: number; onClose: () => void }) {
+export function SidePanel({ live, liveCount }: { live: ReactNode; liveCount: number }) {
   const { t } = useTranslation();
   const panel = usePanel();
   const label = (tab: string) => (tab === LIVE_TAB ? t("panel.activity") : robotName(tab));
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
-      <div role="tablist" aria-label={t("panel.tabs")} className="flex h-10 shrink-0 items-stretch border-b bg-secondary/60">
-        <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
+      {panel.active !== null && (
+        <div role="tablist" aria-label={t("panel.tabs")} className="flex h-10 shrink-0 items-stretch overflow-x-auto border-b bg-secondary/60 [scrollbar-width:none]">
           {panel.tabs.map((tab) => (
             <Tab
               key={tab}
@@ -124,19 +155,15 @@ export function SidePanel({ live, liveCount, onClose }: { live: ReactNode; liveC
             type="button"
             aria-label={t("panel.newTab")}
             title={t("panel.newTab")}
-            aria-pressed={panel.active === null}
             onClick={() => panel.select(null)}
-            className={cn("mx-1 my-auto grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground", panel.active === null && "bg-card text-foreground")}
+            className="mx-1 my-auto grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground"
           >
             <Plus className="size-4" />
           </button>
         </div>
-        <button type="button" aria-label={t("panel.hide")} title={t("panel.hide")} className="mx-1 my-auto grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground" onClick={onClose}>
-          <PanelRightClose className="size-4" />
-        </button>
-      </div>
+      )}
       <div role="tabpanel" className="min-h-0 flex-1 overflow-auto">
-        {panel.active === null ? <Launcher liveCount={liveCount} /> : panel.active === LIVE_TAB ? live : <OddScreen key={panel.active} robot={panel.active} />}
+        {panel.active === null ? <Home liveCount={liveCount} /> : panel.active === LIVE_TAB ? live : <OddScreen key={panel.active} robot={panel.active} />}
       </div>
     </div>
   );

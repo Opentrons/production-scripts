@@ -206,8 +206,9 @@
   },
   "panel": {
     "tabs": "侧边面板",
-    "short": "面板",
     "newTab": "新建标签页",
+    "openTabs": "已打开的标签页",
+    "onFleet": "ABR 机队",
     "activity": "动态",
     "agentsRunning_other": "{{count}} 个代理运行中",
     "touchscreens": "触摸屏",
@@ -217,8 +218,7 @@
     "terminal": "终端",
     "soon": "即将推出",
     "isOpen": "已打开",
-    "closeTab": "关闭 {{name}}",
-    "hide": "隐藏面板"
+    "closeTab": "关闭 {{name}}"
   },
   "runs": {
     "title": "运行",

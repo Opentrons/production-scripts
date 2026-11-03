@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Icon, ListItem, SecondaryButton, StyledText, type IconName } from "@opentrons/components";
+import { Icon, ListItem, StyledText, type IconName } from "@opentrons/components";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PanelRight, PanelRightClose } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { elapsed } from "../lib/time";
@@ -58,6 +59,25 @@ export function Shell() {
   function toggleLive() {
     panel.setOpen(!liveOpen);
   }
+
+  const conversationId = path.startsWith("/chat/") ? path.split("/")[2] : null;
+  const title = conversationId
+    ? conversations.data?.find((item) => item.id === conversationId)?.title || t("shell.untitled")
+    : t(NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`))?.label || "nav.chat");
+
+  const panelToggle = (
+    <button
+      type="button"
+      aria-label={liveOpen ? t("shell.hideLive") : t("shell.showLive")}
+      title={liveOpen ? t("shell.hideLive") : t("shell.showLive")}
+      aria-pressed={liveOpen}
+      onClick={liveDocked ? toggleLive : () => setSheetOpen(true)}
+      className="relative grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+    >
+      {liveDocked && liveOpen ? <PanelRightClose className="size-[18px]" /> : <PanelRight className="size-[18px]" />}
+      {liveAgents.length > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />}
+    </button>
+  );
 
   useEffect(() => {
     if (!panel.revealed) return;
@@ -173,21 +193,6 @@ export function Shell() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          {liveDocked && (
-            <SidebarGroup className="mt-auto shrink-0">
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton isActive={liveOpen} aria-pressed={liveOpen} onClick={toggleLive} className="h-10 data-[active=true]:font-semibold data-[active=true]:text-white">
-                      <Icon name="connection-status" size="1.25rem" />
-                      <span>{liveOpen ? t("shell.hideLive") : t("shell.showLive")}</span>
-                    </SidebarMenuButton>
-                    {liveAgents.length > 0 && <SidebarMenuBadge className="nums top-2.5 rounded-full bg-primary text-white">{liveAgents.length}</SidebarMenuBadge>}
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:hidden">
           <StyledText desktopStyle="bodyDefaultSemiBold" className="text-white">{user?.name}</StyledText>
@@ -201,9 +206,7 @@ export function Shell() {
           <Icon name="ot-logo" size="1.25rem" />
           <StyledText desktopStyle="bodyLargeSemiBold">ABR</StyledText>
           <LanguageSwitch className="ml-auto h-8 w-28 border-white/20 bg-transparent text-white" />
-          <SecondaryButton onClick={() => setSheetOpen(true)}>
-            {t("panel.short")}
-          </SecondaryButton>
+          <div className="text-white [&_button]:text-white/80 [&_button:hover]:bg-white/10 [&_button:hover]:text-white">{panelToggle}</div>
         </div>
         )}
         {!liveDocked ? (
@@ -213,6 +216,11 @@ export function Shell() {
             </Suspense>
           </main>
         ) : (
+          <>
+          <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-card pr-2 pl-4">
+            <StyledText desktopStyle="bodyDefaultSemiBold" as="h2" className="min-w-0 truncate">{title}</StyledText>
+            <div className="ml-auto">{panelToggle}</div>
+          </header>
           <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
             <ResizablePanel id="main" minSize={420}>
               <main className="h-full min-h-0 min-w-0 overflow-auto">
@@ -224,14 +232,15 @@ export function Shell() {
             {liveOpen && (
               <>
                 <ResizableHandle className="hover:bg-primary/40" />
-                <ResizablePanel id="side" panelRef={side} defaultSize={panel.active === null || panel.active === LIVE_TAB ? "40" : ODD_WIDTH} minSize={300} maxSize="75">
+                <ResizablePanel id="side" panelRef={side} defaultSize={panel.active === null || panel.active === LIVE_TAB ? 320 : ODD_WIDTH} minSize={260} maxSize="75">
                   <aside aria-label={t("panel.tabs")} className="h-full">
-                    <SidePanel live={livePanel} liveCount={liveAgents.length} onClose={toggleLive} />
+                    <SidePanel live={livePanel} liveCount={liveAgents.length} />
                   </aside>
                 </ResizablePanel>
               </>
             )}
           </ResizablePanelGroup>
+          </>
         )}
         {phone && (
           <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
@@ -257,7 +266,7 @@ export function Shell() {
           <SheetHeader className="sr-only">
             <SheetTitle>{t("panel.tabs")}</SheetTitle>
           </SheetHeader>
-          <SidePanel live={livePanel} liveCount={liveAgents.length} onClose={() => setSheetOpen(false)} />
+          <SidePanel live={livePanel} liveCount={liveAgents.length} />
         </SheetContent>
       </Sheet>
       <Palette open={palette} onOpenChange={setPalette} />

@@ -206,8 +206,9 @@
   },
   "panel": {
     "tabs": "Side panel",
-    "short": "Panel",
     "newTab": "New tab",
+    "openTabs": "Open tabs",
+    "onFleet": "On the ABR fleet",
     "activity": "Activity",
     "agentsRunning_one": "{{count}} agent running",
     "agentsRunning_other": "{{count}} agents running",
@@ -218,8 +219,7 @@
     "terminal": "Terminal",
     "soon": "Soon",
     "isOpen": "Open",
-    "closeTab": "Close {{name}}",
-    "hide": "Hide panel"
+    "closeTab": "Close {{name}}"
   },
   "runs": {
     "title": "Runs",
