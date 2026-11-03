@@ -184,6 +184,19 @@
     "noDriverScript": "No driver script for this robot.",
     "noDriverRuns": "No driver runs yet."
   },
+  "odd": {
+    "title": "Touchscreen DevTools",
+    "description": "Inspect the on-device display in Chrome DevTools. Turn on the screencast (the phone icon in the top bar) to see the screen and tap it from here. Needs Chrome or Edge.",
+    "driverRunning": "A driver is running on {{name}}. Taps from DevTools can derail its run.",
+    "open": "Open DevTools",
+    "copy": "Copy link",
+    "connecting": "Connecting…",
+    "copied": "DevTools link copied",
+    "couldNotOpen": "Could not reach {{name}}'s touchscreen: {{message}}",
+    "onScreen": "Touchscreen is on {{screen}}",
+    "attached": "Attached to {{title}}",
+    "closeBeforePush": "Close the DevTools tab before you push code to this robot."
+  },
   "runs": {
     "title": "Runs",
     "subtitle": "Every run on the fleet, newest first. Runs started by an ABR driver are tagged.",

@@ -184,6 +184,19 @@
     "noDriverScript": "这台机器人没有驱动脚本。",
     "noDriverRuns": "还没有驱动运行记录。"
   },
+  "odd": {
+    "title": "触摸屏 DevTools",
+    "description": "在 Chrome DevTools 中检查机器人触摸屏。打开屏幕投射（顶部栏的手机图标）即可在此查看并点按屏幕。需要 Chrome 或 Edge。",
+    "driverRunning": "{{name}} 上正在运行驱动。通过 DevTools 点按可能会打断它的运行。",
+    "open": "打开 DevTools",
+    "copy": "复制链接",
+    "connecting": "正在连接…",
+    "copied": "已复制 DevTools 链接",
+    "couldNotOpen": "无法连接 {{name}} 的触摸屏：{{message}}",
+    "onScreen": "触摸屏当前在 {{screen}}",
+    "attached": "已连接到 {{title}}",
+    "closeBeforePush": "向此机器人推送代码前，请先关闭 DevTools 标签页。"
+  },
   "runs": {
     "title": "运行",
     "subtitle": "机队上的每次运行，最新的在前。由 ABR 驱动启动的运行会带标记。",
