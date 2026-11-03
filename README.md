@@ -95,7 +95,8 @@ The ODD must be reachable on port `9223` (CDP). Log collection also uses the
 robot HTTP API on `31950`, and SSH as `root@<robot-ip>` for the Weston journal.
 
 To watch or tap a robot's touchscreen yourself, click the robot on the Fleet
-page and choose **Open screen**, or use **+ → ODD** in the side panel. The panel
+page and choose **Open screen**, or pick it from **Touchscreens** on the side
+panel's new-tab screen. The panel
 streams the screen over CDP on `9223` and sends your clicks back as taps.
 Managers watch only; when a driver is running the screen starts view only until
 you take control. The toolbar can also open Chrome DevTools served by the robot,

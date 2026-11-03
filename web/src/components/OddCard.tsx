@@ -19,7 +19,7 @@ export function OddCard({ robot }: { robot: string }) {
       <Button
         size="sm"
         onClick={() => {
-          panel.openOdd(robot);
+          panel.openTab(robot);
           void navigate({ to: "/fleet" });
         }}
       >

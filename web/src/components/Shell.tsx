@@ -202,7 +202,7 @@ export function Shell() {
           <StyledText desktopStyle="bodyLargeSemiBold">ABR</StyledText>
           <LanguageSwitch className="ml-auto h-8 w-28 border-white/20 bg-transparent text-white" />
           <SecondaryButton onClick={() => setSheetOpen(true)}>
-            {t("shell.live")}
+            {t("panel.short")}
           </SecondaryButton>
         </div>
         )}
@@ -224,9 +224,9 @@ export function Shell() {
             {liveOpen && (
               <>
                 <ResizableHandle className="hover:bg-primary/40" />
-                <ResizablePanel id="side" panelRef={side} defaultSize={panel.active === LIVE_TAB ? 340 : ODD_WIDTH} minSize={300} maxSize="75">
+                <ResizablePanel id="side" panelRef={side} defaultSize={panel.active === null || panel.active === LIVE_TAB ? "40" : ODD_WIDTH} minSize={300} maxSize="75">
                   <aside aria-label={t("panel.tabs")} className="h-full">
-                    <SidePanel live={livePanel} onClose={toggleLive} />
+                    <SidePanel live={livePanel} liveCount={liveAgents.length} onClose={toggleLive} />
                   </aside>
                 </ResizablePanel>
               </>
@@ -257,7 +257,7 @@ export function Shell() {
           <SheetHeader className="sr-only">
             <SheetTitle>{t("panel.tabs")}</SheetTitle>
           </SheetHeader>
-          <SidePanel live={livePanel} onClose={() => setSheetOpen(false)} />
+          <SidePanel live={livePanel} liveCount={liveAgents.length} onClose={() => setSheetOpen(false)} />
         </SheetContent>
       </Sheet>
       <Palette open={palette} onOpenChange={setPalette} />
