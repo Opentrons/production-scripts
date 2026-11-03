@@ -7,7 +7,11 @@ export PATH := $(CURDIR)/.node/bin:$(PATH)
 NODE_DEP := .node/bin/node
 endif
 
-.PHONY: setup setup-backend setup-frontend frontend backend app monitor
+# Set on a host where systemd runs the app (the Pi). There, port 8765 belongs to
+# abr-orchestrator.service, so a second backend from this Makefile cannot bind it.
+SERVICE := $(shell systemctl cat abr-orchestrator.service >/dev/null 2>&1 && echo yes)
+
+.PHONY: setup setup-backend setup-frontend frontend backend build app dev deploy monitor
 
 setup: setup-backend setup-frontend
 
@@ -17,9 +21,29 @@ frontend: setup-frontend
 backend: setup-backend
 	bash -c 'source .venv/bin/activate && python -m abr_orchestrator serve'
 
+build: setup-frontend
+	npm run build --prefix web
+
+ifeq ($(SERVICE),yes)
+app: deploy
+else
+app: dev
+endif
+
 # Installs both sides, then runs them. Ctrl-C stops both.
-app: setup
+dev: setup
 	$(MAKE) -j2 backend frontend
+
+# Restarting abr-runner stops the drivers it supervises, so it only happens with RUNNER=1.
+deploy: setup build
+	sudo systemctl restart abr-orchestrator
+	@if [ "$(RUNNER)" = 1 ]; then sudo systemctl restart abr-runner; \
+	else printf '%s\n' 'abr-runner not restarted. Run make app RUNNER=1 once no soaks are running.'; fi
+	@for i in $$(seq 30); do \
+		curl -fs http://127.0.0.1:8765/api/health >/dev/null && { printf '%s\n' 'Orchestrator is up on port 8765.'; exit 0; }; \
+		sleep 1; \
+	done; \
+	printf '%s\n' 'Orchestrator did not answer /api/health. See journalctl -u abr-orchestrator.'; exit 1
 
 # Standalone camera watcher. The dashboard server already runs this; use it
 # only when that server has ABR_VIDEO_MONITOR=0.

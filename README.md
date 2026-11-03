@@ -58,8 +58,13 @@ Playwright Chromium. The backend needs [uv](https://docs.astral.sh/uv/getting-st
 `make setup-frontend` installs the web app in `web/`. It needs Node 22; if the
 system Node is older, make downloads 22 into `.node/` and uses that.
 
-Start the lab UI with `make app`. That installs both sides if needed, then runs
-the backend and the frontend together; Ctrl-C stops both. `make backend` alone
+Start the lab UI with `make app`. On a dev machine that installs both sides if
+needed, then runs the backend and the frontend together; Ctrl-C stops both
+(`make dev` does the same anywhere). On a host where systemd runs
+`abr-orchestrator.service` (the Pi), `make app` instead builds `web/dist` and
+restarts that service, which serves the UI on port 8765. `abr-runner` restarts
+too only with `make app RUNNER=1`, because a restart stops the drivers it
+supervises. Pull first; `make app` does not fetch code. `make backend` alone
 activates `.venv` and runs `python -m abr_orchestrator serve` on port 8765.
 `make frontend` alone runs `npm run dev --prefix web`, which serves the app at
 http://127.0.0.1:5173 and proxies `/api` to that backend. The server starts
