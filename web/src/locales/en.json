@@ -204,6 +204,12 @@
     "hintView": "View only. Click Take control to tap the screen.",
     "viewOnly": "View only. Your role can watch the screen but not tap it."
   },
+  "terminal": {
+    "open": "Open terminal",
+    "ended": "Session ended",
+    "newSession": "New shell. The previous session ended.",
+    "driverRunning": "A driver is running on this robot. Commands here can disturb the run."
+  },
   "panel": {
     "tabs": "Side panel",
     "newTab": "New tab",
@@ -217,7 +223,6 @@
     "unreachable": "Not reachable",
     "pickRobot": "Open a robot's screen",
     "terminal": "Terminal",
-    "soon": "Soon",
     "isOpen": "Open",
     "closeTab": "Close {{name}}"
   },

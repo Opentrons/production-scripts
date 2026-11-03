@@ -204,6 +204,12 @@
     "hintView": "仅查看。点击「接管控制」即可点按屏幕。",
     "viewOnly": "仅查看。你的角色可以观看屏幕，但不能点按。"
   },
+  "terminal": {
+    "open": "打开终端",
+    "ended": "会话已结束",
+    "newSession": "新的 shell。之前的会话已结束。",
+    "driverRunning": "这台机器人上有驱动正在运行。在这里执行的命令可能会干扰运行。"
+  },
   "panel": {
     "tabs": "侧边面板",
     "newTab": "新建标签页",
@@ -216,7 +222,6 @@
     "unreachable": "无法连接",
     "pickRobot": "打开机器人屏幕",
     "terminal": "终端",
-    "soon": "即将推出",
     "isOpen": "已打开",
     "closeTab": "关闭 {{name}}"
   },

@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { MonitorSmartphone } from "lucide-react";
+import { MonitorSmartphone, SquareTerminal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { StyledText } from "@opentrons/components";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,17 @@ export function OddCard({ robot }: { robot: string }) {
         <StyledText desktopStyle="bodyDefaultSemiBold" as="h3">{t("odd.title")}</StyledText>
         <StyledText desktopStyle="captionRegular" className="block text-muted-foreground">{t("odd.description")}</StyledText>
       </div>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          panel.openTerminal(robot);
+          void navigate({ to: "/fleet" });
+        }}
+      >
+        <SquareTerminal data-icon="inline-start" />
+        {t("terminal.open")}
+      </Button>
       <Button
         size="sm"
         onClick={() => {
