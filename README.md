@@ -102,6 +102,13 @@ Managers watch only; when a driver is running the screen starts view only until
 you take control. The toolbar can also open Chrome DevTools served by the robot,
 like the [devtool-helper](https://github.com/Opentrons/devtool-helper) extension.
 
+**Terminal** on the same new-tab screen (or **Open terminal** on the robot's
+card) opens a shell on the robot as `root@<robot-ip>`. The server runs the
+system `ssh` with the same lab key and `~/.ssh/config` as the rest of the app,
+so a robot that refuses the key shows `Permission denied (publickey)` in the
+tab. You can open several terminals per robot. Switching tabs keeps each shell
+running; closing a tab or reloading the page ends it.
+
 Start the loop for a robot that already has a driver:
 
 ```bash
