@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DriverBadge } from "../components/DriverBadge";
+import { OddCard } from "../components/OddCard";
 import { PageHeader } from "../components/PageHeader";
 import { ProtocolDownload } from "../components/ProtocolDownload";
 import { RobotLive } from "../components/RobotLive";
@@ -167,6 +168,7 @@ function RobotDrawer({ robot }: { robot: Robot }) {
     <div className="px-4 pb-6">
       <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{robot.ip}</StyledText>
       <RobotLive robot={robot.robot} ip={robot.ip} />
+      <OddCard robot={robot.robot} />
       <div className="mt-4 flex flex-wrap gap-2">
         {canStart && robot.drivers.length > 0 && (
           <Select value={mode} onValueChange={(value) => setMode(value as DriverMode)}>

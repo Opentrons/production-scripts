@@ -1,18 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Icon, ListItem, SecondaryButton, StyledText, type IconName } from "@opentrons/components";
+import { Icon, ListItem, StyledText, type IconName } from "@opentrons/components";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PanelRight, PanelRightClose } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { elapsed } from "../lib/time";
 import type { AgentInstance } from "../lib/types";
 import { useLiveFeed } from "../live";
+import { LIVE_TAB, usePanel } from "../panel";
 import { useSession } from "../session";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { usePanelRef } from "react-resizable-panels";
+import { SidePanel } from "./SidePanel";
 import { roleLabel } from "../i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { RunWell, wellLabel } from "./RunWell";
@@ -25,6 +30,8 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
   { to: "/settings", label: "nav.settings", icon: "gear" },
 ];
+
+const ODD_WIDTH = 620;
 
 const TABS = NAV.filter((item) => item.to !== "/runs" && item.to !== "/settings");
 
@@ -39,7 +46,9 @@ export function Shell() {
   const running = useQuery({ queryKey: ["agents-live"], queryFn: async () => [] as AgentInstance[], enabled: false });
   const [palette, setPalette] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [liveOpen, setLiveOpen] = useState(() => localStorage.getItem("abr-live-open") === "1");
+  const panel = usePanel();
+  const liveOpen = panel.open;
+  const side = usePanelRef();
   const tier = useTier();
   const phone = tier === "phone";
   const liveDocked = tier === "wide" || tier === "desk";
@@ -48,10 +57,41 @@ export function Shell() {
   const liveAgents = (running.data?.length ? running.data : agents.data?.agents.flatMap((agent) => agent.instances.filter((item) => item.alive))) || [];
 
   function toggleLive() {
-    const next = !liveOpen;
-    setLiveOpen(next);
-    localStorage.setItem("abr-live-open", next ? "1" : "0");
+    panel.setOpen(!liveOpen);
   }
+
+  const conversationId = path.startsWith("/chat/") ? path.split("/")[2] : null;
+  const title = conversationId
+    ? conversations.data?.find((item) => item.id === conversationId)?.title || t("shell.untitled")
+    : t(NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`))?.label || "nav.chat");
+
+  const panelToggle = (
+    <button
+      type="button"
+      aria-label={liveOpen ? t("shell.hideLive") : t("shell.showLive")}
+      title={liveOpen ? t("shell.hideLive") : t("shell.showLive")}
+      aria-pressed={liveOpen}
+      onClick={liveDocked ? toggleLive : () => setSheetOpen(true)}
+      className="relative grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+    >
+      {liveDocked && liveOpen ? <PanelRightClose className="size-[18px]" /> : <PanelRight className="size-[18px]" />}
+      {liveAgents.length > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />}
+    </button>
+  );
+
+  useEffect(() => {
+    if (!panel.revealed) return;
+    if (!liveDocked) {
+      setSheetOpen(true);
+      return;
+    }
+    // A touchscreen tab needs room; the panel may only just have mounted, so wait a frame.
+    const frame = requestAnimationFrame(() => {
+      const size = side.current?.getSize();
+      if (size && size.inPixels < ODD_WIDTH) side.current?.resize(ODD_WIDTH);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel.revealed, liveDocked, side]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -70,16 +110,9 @@ export function Shell() {
 
   const livePanel = (
     <div className="h-full overflow-auto bg-card p-4">
-      <div className="flex items-center justify-between">
-        <StyledText desktopStyle="headingSmallBold" as="h2">{t("shell.live")}</StyledText>
-        {liveDocked && (
-          <button type="button" aria-label={t("shell.closeLive")} className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={toggleLive}>
-            <Icon name="close" size="1rem" />
-          </button>
-        )}
-      </div>
+      <StyledText desktopStyle="headingSmallBold" as="h2" className="sr-only">{t("shell.live")}</StyledText>
       {live.connected === "down" && <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("shell.reconnecting")}</StyledText>}
-      <StyledText desktopStyle="captionSemiBold" as="h3" className="mt-4 mb-2 block text-muted-foreground uppercase">{t("shell.agents")}</StyledText>
+      <StyledText desktopStyle="captionSemiBold" as="h3" className="mb-2 block text-muted-foreground uppercase">{t("shell.agents")}</StyledText>
       <div className="grid gap-1">
         {liveAgents.length === 0 && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("shell.noAgent")}</StyledText>}
         {liveAgents.map((item) => (
@@ -160,21 +193,6 @@ export function Shell() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          {liveDocked && (
-            <SidebarGroup className="mt-auto shrink-0">
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton isActive={liveOpen} aria-pressed={liveOpen} onClick={toggleLive} className="h-10 data-[active=true]:font-semibold data-[active=true]:text-white">
-                      <Icon name="connection-status" size="1.25rem" />
-                      <span>{liveOpen ? t("shell.hideLive") : t("shell.showLive")}</span>
-                    </SidebarMenuButton>
-                    {liveAgents.length > 0 && <SidebarMenuBadge className="nums top-2.5 rounded-full bg-primary text-white">{liveAgents.length}</SidebarMenuBadge>}
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:hidden">
           <StyledText desktopStyle="bodyDefaultSemiBold" className="text-white">{user?.name}</StyledText>
@@ -188,9 +206,7 @@ export function Shell() {
           <Icon name="ot-logo" size="1.25rem" />
           <StyledText desktopStyle="bodyLargeSemiBold">ABR</StyledText>
           <LanguageSwitch className="ml-auto h-8 w-28 border-white/20 bg-transparent text-white" />
-          <SecondaryButton onClick={() => setSheetOpen(true)}>
-            {t("shell.live")}
-          </SecondaryButton>
+          <div className="text-white [&_button]:text-white/80 [&_button:hover]:bg-white/10 [&_button:hover]:text-white">{panelToggle}</div>
         </div>
         )}
         {!liveDocked ? (
@@ -200,21 +216,31 @@ export function Shell() {
             </Suspense>
           </main>
         ) : (
-          <div className="flex min-h-0 flex-1">
-            <main className="h-full min-h-0 min-w-0 flex-1 overflow-auto">
-              <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
-                <Outlet />
-              </Suspense>
-            </main>
-            <aside
-              aria-label={t("shell.live")}
-              aria-hidden={!liveOpen}
-              inert={!liveOpen}
-              className={`shrink-0 overflow-hidden transition-[width] duration-200 ease-out motion-reduce:transition-none ${liveOpen ? "w-[340px] border-l" : "w-0"}`}
-            >
-              <div className="h-full w-[340px]">{livePanel}</div>
-            </aside>
-          </div>
+          <>
+          <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-card pr-2 pl-4">
+            <StyledText desktopStyle="bodyDefaultSemiBold" as="h2" className="min-w-0 truncate">{title}</StyledText>
+            <div className="ml-auto">{panelToggle}</div>
+          </header>
+          <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+            <ResizablePanel id="main" minSize={420}>
+              <main className="h-full min-h-0 min-w-0 overflow-auto">
+                <Suspense fallback={<p className="p-6 text-muted-foreground">{t("common.loading")}</p>}>
+                  <Outlet />
+                </Suspense>
+              </main>
+            </ResizablePanel>
+            {liveOpen && (
+              <>
+                <ResizableHandle className="hover:bg-primary/40" />
+                <ResizablePanel id="side" panelRef={side} defaultSize={panel.active === null || panel.active === LIVE_TAB ? 320 : ODD_WIDTH} minSize={260} maxSize="75">
+                  <aside aria-label={t("panel.tabs")} className="h-full">
+                    <SidePanel live={livePanel} liveCount={liveAgents.length} />
+                  </aside>
+                </ResizablePanel>
+              </>
+            )}
+          </ResizablePanelGroup>
+          </>
         )}
         {phone && (
           <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
@@ -238,9 +264,9 @@ export function Shell() {
       <Sheet open={sheetOpen && !liveDocked} onOpenChange={setSheetOpen}>
         <SheetContent className={phone ? "w-full max-w-none sm:max-w-none" : "w-[min(100%,420px)]"}>
           <SheetHeader className="sr-only">
-            <SheetTitle>{t("shell.live")}</SheetTitle>
+            <SheetTitle>{t("panel.tabs")}</SheetTitle>
           </SheetHeader>
-          {livePanel}
+          <SidePanel live={livePanel} liveCount={liveAgents.length} />
         </SheetContent>
       </Sheet>
       <Palette open={palette} onOpenChange={setPalette} />

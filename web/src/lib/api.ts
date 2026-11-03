@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, ArtifactDoc, ChatJobs, Conversation, DriverMode, DriverRobotRuns, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ChatJobs, Conversation, DriverMode, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -33,6 +33,7 @@ export const api = {
   me: () => read<User>("/api/me"),
   fleet: () => read<Robot[]>("/api/fleet"),
   robotLive: (robot: string) => read<RobotLive>(`/api/fleet/${encodeURIComponent(robot)}/live`),
+  oddDevtools: (robot: string) => read<OddDevtools>(`/api/fleet/${encodeURIComponent(robot)}/odd-devtools`),
   agents: () => read<{ agents: AgentInfo[] }>("/api/agents"),
   runs: (query: string) => read<{ runs: RunRow[]; cursor: string | null }>(`/api/runs${query}`),
   allRuns: () => read<AnyRun[]>("/api/runs/all"),

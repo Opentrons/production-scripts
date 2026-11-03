@@ -94,6 +94,21 @@ environment.
 The ODD must be reachable on port `9223` (CDP). Log collection also uses the
 robot HTTP API on `31950`, and SSH as `root@<robot-ip>` for the Weston journal.
 
+To watch or tap a robot's touchscreen yourself, click the robot on the Fleet
+page and choose **Open screen**, or pick it from **Touchscreens** on the side
+panel's new-tab screen. The panel
+streams the screen over CDP on `9223` and sends your clicks back as taps.
+Managers watch only; when a driver is running the screen starts view only until
+you take control. The toolbar can also open Chrome DevTools served by the robot,
+like the [devtool-helper](https://github.com/Opentrons/devtool-helper) extension.
+
+**Terminal** on the same new-tab screen (or **Open terminal** on the robot's
+card) opens a shell on the robot as `root@<robot-ip>`. The server runs the
+system `ssh` with the same lab key and `~/.ssh/config` as the rest of the app,
+so a robot that refuses the key shows `Permission denied (publickey)` in the
+tab. You can open several terminals per robot. Switching tabs keeps each shell
+running; closing a tab or reloading the page ends it.
+
 Start the loop for a robot that already has a driver:
 
 ```bash

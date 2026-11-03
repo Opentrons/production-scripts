@@ -10,6 +10,7 @@ import shlex
 import subprocess
 import time
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from abr_runner import runner
 from abr_runner.runner import ROBOTS
@@ -137,6 +138,33 @@ def read_protocol_file(ip: str, protocol_id: str, name: str) -> bytes:
         reason = (done.stderr.decode(errors="replace").strip().splitlines() or ["no output"])[-1]
         raise OSError(f"SSH to the robot failed: {reason}")
     return done.stdout
+
+
+ODD_CDP_PORT = 9223
+
+
+async def odd_devtools(ip: str, client) -> dict:
+    """The touchscreen app's CDP socket, and a Chrome DevTools link to it served by the robot's own CDP port."""
+    origin = f"{ip}:{ODD_CDP_PORT}"
+    response = await client.get(f"http://{origin}/json/list", timeout=3)
+    response.raise_for_status()
+    targets = [t for t in response.json() or [] if isinstance(t, dict)]
+    target = (
+        next((t for t in targets if "opentrons" in str(t.get("title") or "").lower()), None)
+        or next((t for t in targets if t.get("type") == "page"), None)
+        or next(iter(targets), None)
+    )
+    if target is None or not (target.get("webSocketDebuggerUrl") or target.get("id")):
+        raise LookupError("the touchscreen lists no page to inspect")
+    # The robot may name itself localhost in the socket URL, so the path is re-homed on its IP.
+    path = urlparse(str(target.get("webSocketDebuggerUrl") or "")).path or f"/devtools/page/{target['id']}"
+    page = str(target.get("url") or "")
+    return {
+        "url": f"http://{origin}/devtools/inspector.html?ws={origin}{path}",
+        "ws": f"ws://{origin}{path}",
+        "title": target.get("title") or None,
+        "screen": page.split("#", 1)[1] if "#" in page else None,
+    }
 
 
 class RobotCache:
