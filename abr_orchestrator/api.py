@@ -374,6 +374,30 @@ async def robot_odd_screen(robot: str, ws: WebSocket):
             await ws.close()
 
 
+@app.websocket("/api/fleet/{robot}/terminal")
+async def robot_terminal_socket(robot: str, ws: WebSocket):
+    from abr_orchestrator import fleet, robot_terminal, store
+    from abr_runner.runner import ROBOTS
+
+    user = _session_user(ws.cookies.get("abr_session"))
+    await ws.accept()
+    ip = ROBOTS.get(robot)
+    if not ip:
+        await ws.close(4404, "unknown robot")
+        return
+    store.audit(_state(), user, "open_robot_terminal", robot, None)
+    drivers = fleet._drivers_by_robot(_state()).get(robot, [])
+    running = any(run["status"] == "running" for run in fleet._driver_runs(_state(), drivers))
+    try:
+        await ws.send_json({"type": "hello", "driverRunning": running})
+        await robot_terminal.relay(robot_terminal.ssh_argv(ip), ws)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        with contextlib.suppress(Exception):
+            await ws.close()
+
+
 def _robot_ip_or_404(robot: str) -> str:
     from abr_runner.runner import ROBOTS
 

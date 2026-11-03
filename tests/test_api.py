@@ -123,6 +123,28 @@ def main():
                         assert closed.code == 4404
                     else:
                         raise AssertionError("an unknown robot closes the screen socket")
+                with client.websocket_connect("/api/fleet/nope/terminal") as term:
+                    try:
+                        term.receive_json()
+                    except WebSocketDisconnect as closed:
+                        assert closed.code == 4404
+                    else:
+                        raise AssertionError("an unknown robot closes the terminal socket")
+                from abr_orchestrator import robot_terminal
+
+                old_argv = robot_terminal.ssh_argv
+                robot_terminal.ssh_argv = lambda ip: ["sh", "-c", "read line; echo got-$line; exit 4"]
+                try:
+                    with client.websocket_connect("/api/fleet/abr1/terminal") as term:
+                        assert term.receive_json() == {"type": "hello", "driverRunning": False}
+                        term.send_json({"type": "input", "data": "ping\n"})
+                        seen = []
+                        while not seen or seen[-1]["type"] != "exit":
+                            seen.append(term.receive_json())
+                        assert "got-ping" in "".join(m.get("data", "") for m in seen), seen
+                        assert seen[-1] == {"type": "exit", "code": 4}
+                finally:
+                    robot_terminal.ssh_argv = old_argv
                 started = client.post("/api/fleet/abr1/start", json={"reason": "bench"})
                 assert started.status_code == 200, started.text
                 run_id = started.json()["run_id"]
