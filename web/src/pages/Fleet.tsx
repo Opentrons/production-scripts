@@ -28,9 +28,9 @@ function counts(robots: Robot[]) {
   let queued = 0;
   let failed = 0;
   for (const robot of robots) {
+    if ((robot.protocol_runs || []).some((run) => run.status === "live")) running += 1;
     const status = robotStatus(robot);
-    if (status === "running") running += 1;
-    else if (status === "queued") queued += 1;
+    if (status === "queued") queued += 1;
     else if (status === "failed" || status === "crashed" || status === "timed_out") failed += 1;
   }
   return { running, queued, failed, total: robots.length };
