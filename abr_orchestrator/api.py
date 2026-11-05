@@ -630,6 +630,14 @@ def summary_file(name: str, user: User = Depends(current_user)):
     return PlainTextResponse(text)
 
 
+@app.get("/api/artifacts")
+def artifacts(q: str = "", user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import store
+
+    return store.list_artifacts(_state(), q)
+
+
 @app.get("/api/artifacts/{artifact_id}")
 def artifact(artifact_id: str, user: User = Depends(current_user)):
     del user

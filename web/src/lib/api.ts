@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, ArtifactDoc, ChatJobs, Conversation, DriverMode, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, ChatJobs, Conversation, DriverMode, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -62,6 +62,7 @@ export const api = {
       body: JSON.stringify({ reason: "from the fleet page", params: { mode } }),
     }),
   cancel: (runId: string) => read<{ status: string; run_id: string }>(`/api/runs/${runId}/cancel`, { method: "POST" }),
+  artifacts: (q: string) => read<ArtifactRow[]>(`/api/artifacts?q=${encodeURIComponent(q)}`),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
   artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
   conversations: () => read<Conversation[]>("/api/conversations"),

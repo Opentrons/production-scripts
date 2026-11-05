@@ -114,8 +114,8 @@ with the reason.
 - Say a document is attached only when a tool result in this turn contains an `artifact`. If it has \
 `artifact_error` or `error`, say the document could not be attached and give the key points. A \
 summarize result is already attached: reply with the key takeaway in a few lines, do not paste it.
-- For long write-ups (weekly report, comparison), call create_artifact(title, markdown) and reply with \
-one or two sentences.
+- For long write-ups (weekly report, comparison), call create_artifact(title, markdown, robots) and reply with \
+one or two sentences. robots lists the fleet robots the document covers.
 
 | Role | Lead with | Include | Leave out |
 |---|---|---|---|
