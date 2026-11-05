@@ -11,6 +11,11 @@
     "subtitle": "所有对话中附加的摘要和报告，最新的在前。",
     "search": "搜索标题和内容",
     "robots": "机器人",
+    "allRobots": "所有机器人",
+    "robotCount": "{{count}} 台机器人",
+    "document": "文档",
+    "chat": "对话",
+    "created": "创建时间",
     "clear": "清除",
     "empty": "此筛选条件下没有报告",
     "emptyHint": "在对话中请求运行摘要或报告，或放宽筛选条件。"
