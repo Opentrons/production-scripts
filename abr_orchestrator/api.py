@@ -347,6 +347,19 @@ async def add_robot(request: Request, user: User = Depends(current_user)):
     return {**row, "added": saved["added"]}
 
 
+@app.delete("/api/fleet/{robot}")
+def remove_robot(robot: str, user: User = Depends(current_user)):
+    from abr_orchestrator import fleet as fleet_mod
+    from abr_orchestrator import store
+
+    _require(user, _START_ROLES)
+    ip = _robot_ip(robot)
+    if not fleet_mod.forget_robot(_state(), robot):
+        raise HTTPException(404, "unknown robot")
+    store.audit(_state(), user, "remove_robot", robot, ip)
+    return Response(status_code=204)
+
+
 @app.get("/api/fleet/{robot}/live")
 async def robot_live(robot: str, user: User = Depends(current_user)):
     del user

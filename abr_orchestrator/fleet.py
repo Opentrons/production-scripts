@@ -14,6 +14,7 @@ from abr_runner.runner import CATALOG, ROBOTS, get_run, list_scripts, query_runs
 
 _DONE = {"succeeded", "failed", "timed_out", "cancelled", "crashed"}
 _ADDED = "added_robots.json"
+_REMOVED = "removed_robots.json"
 # ponytail: newest 100 runs per driver. Enough for this lab's long soaks.
 _RUN_LIMIT = 100
 # ponytail: scan the first 8MB. Raise the cap if ticket keys show up later in huge logs.
@@ -186,13 +187,42 @@ def added_robots(state_dir: Path) -> dict[str, dict]:
     return {str(name): row for name, row in data.items() if isinstance(row, dict) and row.get("ip")}
 
 
+def _removed(state_dir: Path) -> list[str]:
+    try:
+        data = json.loads((Path(state_dir) / _REMOVED).read_text())
+    except (OSError, json.JSONDecodeError):
+        return []
+    return [str(name) for name in data] if isinstance(data, list) else []
+
+
+def _write(state_dir: Path, name: str, data) -> None:
+    path = Path(state_dir) / name
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data) + "\n")
+    tmp.replace(path)
+
+
 def robot_ips(state_dir: Path) -> dict[str, str]:
-    """Built-in fleet, then robots added from the fleet page. A built-in name wins."""
+    """Built-in fleet, then robots added from the fleet page, minus removed ones. A built-in name wins."""
     found = dict(ROBOTS)
     for name, row in added_robots(state_dir).items():
         if name not in found:
             found[name] = str(row["ip"])
+    for name in _removed(state_dir):
+        found.pop(name, None)
     return found
+
+
+def forget_robot(state_dir: Path, name: str) -> bool:
+    """Take a robot off the fleet page. Adding its IP again brings it back."""
+    if name not in robot_ips(state_dir):
+        return False
+    rows = added_robots(state_dir)
+    if rows.pop(name, None) is not None:
+        _write(state_dir, _ADDED, rows)
+    if name in ROBOTS:
+        _write(state_dir, _REMOVED, sorted({*_removed(state_dir), name}))
+    return True
 
 
 def parse_ip(raw) -> str:
@@ -237,6 +267,11 @@ def remember_robot(state_dir: Path, ip: str, info: dict) -> dict:
     current = next((name for name, known_ip in known.items() if known_ip == ip), None)
     if current:
         return {"robot": current, "ip": ip, "added": False}
+    removed = _removed(state_dir)
+    builtin = next((name for name in removed if ROBOTS.get(name) == ip), None)
+    if builtin:
+        _write(state_dir, _REMOVED, [name for name in removed if name != builtin])
+        return {"robot": builtin, "ip": ip, "added": True}
     name = info["name"]
     if name in known:
         raise ValueError(f"{name} is already on the fleet at {known[name]}")
@@ -248,10 +283,7 @@ def remember_robot(state_dir: Path, ip: str, info: dict) -> dict:
         "system_version": info.get("system_version"),
         "serial": info.get("serial"),
     }
-    path = Path(state_dir) / _ADDED
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(rows) + "\n")
-    tmp.replace(path)
+    _write(state_dir, _ADDED, rows)
     return {"robot": name, "ip": ip, "added": True}
 
 
