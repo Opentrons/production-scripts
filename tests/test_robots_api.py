@@ -73,6 +73,31 @@ def main():
     asyncio.run(_detail())
     asyncio.run(_stats())
     asyncio.run(_odd_devtools())
+    asyncio.run(_parameters())
+
+
+class ParamsClient:
+    # Two uploads named Forward; the driver's Date Added picks the older one.
+    PROTOCOLS = [
+        {"id": "f-new", "createdAt": "2026-10-07T17:00:00Z", "metadata": {"protocolName": "Forward"}, "analysisSummaries": [{"id": "a2"}]},
+        {"id": "f-old", "createdAt": "2026-10-06T17:00:00Z", "metadata": {"protocolName": "Forward"}, "analysisSummaries": [{"id": "a0"}, {"id": "a1"}]},
+    ]
+
+    async def get(self, url, headers=None, timeout=None):
+        if url.endswith("/protocols"):
+            return Resp({"data": self.PROTOCOLS})
+        assert url.endswith("/protocols/f-old/analyses/a1"), url
+        return Resp({"data": {"runTimeParameters": [{"variableName": "n", "type": "int", "default": 8}]}})
+
+
+async def _parameters():
+    from abr_orchestrator.robots_api import protocol_parameters
+
+    found = await protocol_parameters("ip", [("forward", "Forward", "10/6/26"), ("reverse", "Reverse", "10/6/26")], ParamsClient())
+    assert found == [
+        {"leg": "forward", "protocol": "Forward", "protocol_id": "f-old", "parameters": [{"variableName": "n", "type": "int", "default": 8}]},
+        {"leg": "reverse", "protocol": "Reverse", "protocol_id": None, "parameters": None},
+    ], found
 
 
 class CdpClient:
