@@ -105,6 +105,48 @@ export type RunRow = {
 
 export type DriverMode = "24/7" | "12/7";
 
+export type DriverStart = "forward" | "reverse" | "next" | "resume";
+
+export type RtpValue = boolean | number | string;
+
+/** robot → protocol name → variableName → value. Only values that differ from the default. */
+export type RtpValues = Record<string, Record<string, Record<string, RtpValue>>>;
+
+export type AutomationDraft = {
+  name: string;
+  robots: string[];
+  mode: DriverMode;
+  start: DriverStart;
+  rtp: RtpValues;
+  cron: string | null;
+  release_robots: string[];
+  enabled: boolean;
+};
+
+export type Automation = AutomationDraft & {
+  automation_id: string;
+  release_tag: string | null;
+  last_fired: string | null;
+  next_run: string | null;
+  created_by: string;
+  created_at: string;
+};
+
+export type RuntimeParameter = {
+  displayName: string;
+  variableName: string;
+  description?: string | null;
+  type: "int" | "float" | "bool" | "str" | "csv_file";
+  choices?: Array<{ displayName: string; value: RtpValue }>;
+  min?: number;
+  max?: number;
+  suffix?: string | null;
+  default?: RtpValue;
+  file?: { id: string; name: string } | null;
+};
+
+export type DriverParameters = Array<{ leg: "forward" | "reverse"; protocol: string; protocol_id: string | null; parameters: RuntimeParameter[] | null }>;
+
 export type DriverRobotRuns = { robot: string | null; ip: string | null; runs: ProtocolRun[] };
 
 export type AnyRun = {

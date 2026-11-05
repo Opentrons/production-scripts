@@ -28,12 +28,13 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/chat", label: "nav.chat", icon: "chat" },
   { to: "/fleet", label: "nav.fleet", icon: "flex-robot" },
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
+  { to: "/automations", label: "nav.automations", icon: "timer" },
   { to: "/settings", label: "nav.settings", icon: "gear" },
 ];
 
 const ODD_WIDTH = 620;
 
-const TABS = NAV.filter((item) => item.to !== "/runs" && item.to !== "/settings");
+const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/fleet");
 
 export function Shell() {
   const { t } = useTranslation();
