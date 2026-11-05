@@ -200,7 +200,19 @@
     "add": "添加",
     "adding": "正在询问机器人…",
     "added": "已添加 {{name}}",
-    "already": "{{name}} 已在机队中"
+    "already": "{{name}} 已在机队中",
+    "search": "按名称或 IP 搜索机器人",
+    "noMatch": "没有与“{{query}}”匹配的机器人。",
+    "actions": "操作",
+    "actionsFor": "{{name}} 的操作",
+    "pin": "置顶",
+    "unpin": "取消置顶",
+    "pinned": "已置顶",
+    "delete": "删除机器人",
+    "deleteTitle": "要从机队中删除 {{name}} 吗？",
+    "deleteBody": "它将从机队页面移除，运行记录会保留。再次添加它的 IP 即可恢复。",
+    "deleted": "已删除 {{name}}",
+    "couldNotDelete": "无法删除 {{name}}：{{message}}"
   },
   "odd": {
     "title": "触摸屏",

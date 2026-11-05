@@ -38,6 +38,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ip }),
     }),
+  removeRobot: (robot: string) => read<void>(`/api/fleet/${encodeURIComponent(robot)}`, { method: "DELETE" }),
   robotLive: (robot: string) => read<RobotLive>(`/api/fleet/${encodeURIComponent(robot)}/live`),
   oddDevtools: (robot: string) => read<OddDevtools>(`/api/fleet/${encodeURIComponent(robot)}/odd-devtools`),
   agents: () => read<{ agents: AgentInfo[] }>("/api/agents"),
