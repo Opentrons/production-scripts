@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from agents.sandbox.capabilities import Skills
 
-from agent.agent_setup import BASE_INSTRUCTIONS
+from agent.agent_setup import base_instructions
 
 import abr_runner
 from abr_orchestrator.agent import STATIC, orchestrator, with_snapshot
@@ -72,7 +72,7 @@ def main():
         hidden = {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"}
         assert hidden.isdisjoint({tool.name for tool in mgr.tools})
         assert [type(cap) for cap in op.capabilities] == [_ReadShell, Skills]
-        assert op.instructions == STATIC and op.base_instructions == BASE_INSTRUCTIONS
+        assert op.instructions == STATIC and op.base_instructions == base_instructions()
         assert "orchestrator-router" not in STATIC and "skill-context" not in STATIC
         assert op.default_manifest.root == (tmp / "scratch").resolve().as_posix()
         grants = {grant.path for grant in op.default_manifest.extra_path_grants}

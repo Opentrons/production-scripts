@@ -10,7 +10,7 @@ from agents import ModelSettings
 from agents.sandbox import SandboxAgent
 
 import abr_runner
-from agent.agent_setup import BASE_INSTRUCTIONS
+from agent.agent_setup import base_instructions
 from abr_orchestrator.model import load_config
 from abr_orchestrator.sandbox import build_manifest, capabilities
 from abr_orchestrator.tools import tools_for
@@ -225,7 +225,7 @@ def orchestrator(user_id: str, role: str) -> SandboxAgent:
     return SandboxAgent(
         name="ABR Orchestrator",
         model=cfg.model_id,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=STATIC,
         default_manifest=build_manifest(scratch, logs, runs),
         capabilities=capabilities(),

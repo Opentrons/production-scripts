@@ -3,6 +3,7 @@
 import os
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,8 +96,12 @@ def test_skills_and_base_prompt_per_agent():
         ]
         driver = agent_setup.build_driver_agent("m", root, src)
         assert _skill_names(driver) is None
-        assert driver.base_instructions == agent_setup.BASE_INSTRUCTIONS
-        assert all(agent.base_instructions == agent_setup.BASE_INSTRUCTIONS for agent in shared.values())
+        today = date.today().strftime("%A, %Y-%m-%d")
+        expected = agent_setup.base_instructions()
+        assert expected.startswith(agent_setup.BASE_INSTRUCTIONS)
+        assert f"Today's date is {today}." in expected
+        assert driver.base_instructions == expected
+        assert all(agent.base_instructions == expected for agent in shared.values())
 
 
 def main():
