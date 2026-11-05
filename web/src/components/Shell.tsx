@@ -60,10 +60,8 @@ export function Shell() {
     panel.setOpen(!liveOpen);
   }
 
-  const conversationId = path.startsWith("/chat/") ? path.split("/")[2] : null;
-  const title = conversationId
-    ? conversations.data?.find((item) => item.id === conversationId)?.title || t("shell.untitled")
-    : t(NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`))?.label || "nav.chat");
+  // Page chrome only — conversation titles live in Chat's own editable header.
+  const title = t(NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`))?.label || "nav.chat");
 
   const panelToggle = (
     <button
