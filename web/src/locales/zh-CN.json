@@ -182,7 +182,15 @@
     "noProtocolRuns": "这台机器人上还没有协议运行记录。",
     "driverRuns": "驱动运行",
     "noDriverScript": "这台机器人没有驱动脚本。",
-    "noDriverRuns": "还没有驱动运行记录。"
+    "noDriverRuns": "还没有驱动运行记录。",
+    "addRobot": "添加机器人",
+    "addHelp": "输入机器人的 IP。名称和其他信息由机器人自动填入。",
+    "ip": "IP 地址",
+    "ipPlaceholder": "10.14.19.200",
+    "add": "添加",
+    "adding": "正在询问机器人…",
+    "added": "已添加 {{name}}",
+    "already": "{{name}} 已在机队中"
   },
   "odd": {
     "title": "触摸屏",

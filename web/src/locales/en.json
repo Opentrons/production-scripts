@@ -182,7 +182,15 @@
     "noProtocolRuns": "No protocol runs seen on this robot.",
     "driverRuns": "Driver runs",
     "noDriverScript": "No driver script for this robot.",
-    "noDriverRuns": "No driver runs yet."
+    "noDriverRuns": "No driver runs yet.",
+    "addRobot": "Add robot",
+    "addHelp": "Enter the robot's IP. Its name and the rest come from the robot.",
+    "ip": "IP address",
+    "ipPlaceholder": "10.14.19.200",
+    "add": "Add",
+    "adding": "Asking the robot…",
+    "added": "Added {{name}}",
+    "already": "{{name}} is already on the fleet"
   },
   "odd": {
     "title": "Touchscreen",

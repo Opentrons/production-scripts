@@ -32,6 +32,12 @@ async function download(path: string): Promise<void> {
 export const api = {
   me: () => read<User>("/api/me"),
   fleet: () => read<Robot[]>("/api/fleet"),
+  addRobot: (ip: string) =>
+    read<Robot & { added: boolean }>("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ip }),
+    }),
   robotLive: (robot: string) => read<RobotLive>(`/api/fleet/${encodeURIComponent(robot)}/live`),
   oddDevtools: (robot: string) => read<OddDevtools>(`/api/fleet/${encodeURIComponent(robot)}/odd-devtools`),
   agents: () => read<{ agents: AgentInfo[] }>("/api/agents"),

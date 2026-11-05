@@ -102,8 +102,12 @@ def _slim(command: dict, index: int) -> dict:
     }
 
 
-def _ips() -> list[str]:
-    return list(ROBOTS.values())
+def _ips(state_dir=None) -> list[str]:
+    if state_dir is None:
+        return list(ROBOTS.values())
+    from abr_orchestrator.fleet import robot_ips
+
+    return list(dict.fromkeys(robot_ips(state_dir).values()))
 
 
 # ponytail: one SSH try per 10 minutes on a robot that refused, so a missing key can't stall the poll.
@@ -426,7 +430,7 @@ class RobotCache:
 
         async with httpx.AsyncClient() as client:
             while True:
-                await self.poll_once(ips, client)
+                await self.poll_once(_ips(self._state_dir) if self._state_dir else ips, client)
                 await asyncio.sleep(30)
 
     async def start(self) -> None:
