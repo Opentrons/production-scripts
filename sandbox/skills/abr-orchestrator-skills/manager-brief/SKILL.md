@@ -40,8 +40,9 @@ five columns.
 - Say what is not covered (robots with no driver, missing logs) in one line.
 - No healthy/unhealthy labels without a threshold. There are none in this lab.
   Compare against the previous window instead, when you have it.
-- If something needs a decision (repeat Bug vs comment, restarting a stopped
-  robot, a robot that keeps stopping), put it under "Needs from you".
+- If something needs a decision (restarting a stopped robot, a robot that
+  keeps stopping), put it under "Needs from you". A repeat of the same bug is
+  a comment on the existing ticket, not a decision.
 
 ## Translating common findings
 

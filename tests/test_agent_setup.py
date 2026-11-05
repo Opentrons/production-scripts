@@ -85,7 +85,14 @@ def test_skills_and_base_prompt_per_agent():
         assert sorted(p.name for p in (root / ".agents").iterdir()) == ["playwright-cli"], "shared root keeps only the shared set"
         assert all(_skill_names(agent) == set(agent_setup._SHARED_SKILLS) for agent in shared.values())
         assert _skill_names(agent_setup.build_summary_agent("m", root, src)) == {"skill-context", "robot-log-triage"}
-        assert _skill_names(agent_setup.build_jira_agent("m", root, src)) == {"robot-log-triage"}
+        jira = agent_setup.build_jira_agent("m", root, src)
+        assert _skill_names(jira) == {"robot-log-triage"}
+        assert [tool.name for tool in jira.tools] == [
+            "search_similar_issues",
+            "comment_seen_again",
+            "create_jira_issue",
+            "attach_jira_file",
+        ]
         driver = agent_setup.build_driver_agent("m", root, src)
         assert _skill_names(driver) is None
         assert driver.base_instructions == agent_setup.BASE_INSTRUCTIONS

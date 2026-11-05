@@ -10,7 +10,12 @@ from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import Dir, LocalDir
 from agents.sandbox.manifest import Environment
 from agent import build_prompts
-from ticketing.jira import attach_jira_file_in, create_jira_issue
+from ticketing.jira import (
+    attach_jira_file_in,
+    comment_seen_again,
+    create_jira_issue,
+    search_similar_issues,
+)
 from utils.ripgrep import ensure_ripgrep
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
@@ -225,7 +230,12 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
             build_prompts.build_jira_system_prompt()
         ),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
-        tools=[create_jira_issue, attach_jira_file_in(HOST_REPO_DIR)],
+        tools=[
+            search_similar_issues,
+            comment_seen_again,
+            create_jira_issue,
+            attach_jira_file_in(HOST_REPO_DIR),
+        ],
         capabilities=[
             _JiraFilesystem(),
             _RelativePathShell(),

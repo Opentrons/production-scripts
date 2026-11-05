@@ -235,6 +235,88 @@ async def test_workspaces():
             ws.ROOT, artifact_lock.LOCK, artifact_lock.LATEST, artifact_cache._latest_run_id, log.collect = saved
 
 
+def test_seen_again_comment():
+    from ticketing.jira import _format_matches, _seen_again_text, _summary_jql
+
+    desc = "## Run\n- Robot: abr6\n"
+    assert _seen_again_text("abr6", desc) == "Seen again on robot abr6."
+    assert _seen_again_text("ABR6", desc) == "Seen again on robot ABR6."
+    assert _seen_again_text("abr9", desc) == (
+        "Seen again on robot abr9. Also seen on another robot (abr6)."
+    )
+    assert _seen_again_text("abr9", "") == "Seen again on robot abr9."
+    jql = _summary_jql('stallOrCollision "abr6"')
+    assert 'summary ~ "stallOrCollision abr6"' in jql and "RQA-6052" in jql
+    assert _summary_jql("   ") == ""
+    assert _format_matches({"issues": []}) == "none"
+    line = _format_matches(
+        {"issues": [{"key": "RQA-9", "fields": {"summary": " [ABR] stall ", "status": {"name": "Done"}}}]}
+    )
+    assert line == "RQA-9 | Done | [ABR] stall"
+
+
+def test_jira_similar_tools():
+    from agents.tool_context import ToolContext
+
+    import ticketing.jira as jira
+
+    os.environ["JIRA_EMAIL"] = "a@b.c"
+    os.environ["JIRA_API_TOKEN"] = "tok"
+    calls = []
+
+    class Resp:
+        def __init__(self, ok, payload=None, status=200, text=""):
+            self.ok, self.status_code, self.text = ok, status, text
+            self._payload = payload or {}
+
+        def json(self):
+            return self._payload
+
+    def post(url, **kwargs):
+        calls.append((url, kwargs.get("json")))
+        if url.endswith("/search/jql"):
+            return Resp(True, {"issues": [{
+                "key": "RQA-42",
+                "fields": {"summary": "[ABR] stallOrCollision", "status": {"name": "Open"}},
+            }]})
+        if url.endswith("/comment"):
+            return Resp(True, {})
+        return Resp(False, status=500, text="nope")
+
+    def get(url, **kwargs):
+        calls.append((url, kwargs.get("params")))
+        return Resp(True, {"fields": {"description": "- Robot: abr6\n"}})
+
+    def call(tool, args):
+        raw = json.dumps(args)
+        ctx = ToolContext(context=None, tool_name=tool.name, tool_call_id="t", tool_arguments=raw)
+        return asyncio.run(tool.on_invoke_tool(ctx, raw))
+
+    real = jira.requests.post, jira.requests.get
+    jira.requests.post, jira.requests.get = post, get
+    try:
+        assert call(jira.search_similar_issues, {"error": "  "}) == "need an error kind or code"
+        assert call(jira.search_similar_issues, {"error": "stallOrCollision"}) == (
+            "RQA-42 | Open | [ABR] stallOrCollision"
+        )
+        assert calls[-1][0].endswith("/rest/api/3/search/jql")
+        assert 'summary ~ "stallOrCollision"' in calls[-1][1]["jql"]
+        assert call(jira.comment_seen_again, {"issue_key": "nope", "robot": "abr9"}).startswith("refused")
+        assert call(jira.comment_seen_again, {"issue_key": "RQA-42", "robot": " "}) == "need a robot name"
+        assert call(jira.comment_seen_again, {"issue_key": "RQA-42", "robot": "abr9"}) == (
+            "RQA-42 https://opentrons.atlassian.net/browse/RQA-42"
+        )
+        assert calls[-1][1]["body"] == "Seen again on robot abr9. Also seen on another robot (abr6)."
+
+        def post_fail(url, **kwargs):
+            return Resp(False, status=400, text="bad jql")
+
+        jira.requests.post = post_fail
+        assert call(jira.search_similar_issues, {"error": "stall"}).startswith("400 ")
+    finally:
+        jira.requests.post, jira.requests.get = real
+
+
 def test_jira_attach_root():
     from ticketing.jira import attach_jira_file_in
 
@@ -271,6 +353,8 @@ def main():
         asyncio.run(test_tools())
         asyncio.run(test_background())
         asyncio.run(test_workspaces())
+        test_seen_again_comment()
+        test_jira_similar_tools()
         test_jira_attach_root()
         test_jira_attach_stays_in_root()
     print("ok")
