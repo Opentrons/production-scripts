@@ -184,6 +184,71 @@ def main():
                 assert len(ips) == 14
                 assert next(row for row in fleet if row["ip"] == "10.14.19.111")["drivers"] == ["abr14"]
 
+                import httpx2
+
+                class _Body:
+                    def __init__(self, payload, status=200):
+                        self.status_code = status
+                        self._payload = payload
+
+                    def raise_for_status(self):
+                        if self.status_code >= 400:
+                            raise OSError(self.status_code)
+
+                    def json(self):
+                        return self._payload
+
+                class _RobotHttp:
+                    health = {"name": "Bench Flex", "robot_model": "OT-3 Standard", "api_version": "2.26.0", "robot_serial": "FLX1"}
+
+                    def __init__(self, *args, **kwargs):
+                        del args, kwargs
+
+                    async def __aenter__(self):
+                        return self
+
+                    async def __aexit__(self, *args):
+                        return False
+
+                    async def get(self, url, headers=None, timeout=None):
+                        del headers, timeout
+                        if _RobotHttp.health is None:
+                            raise OSError("down")
+                        if str(url).endswith("/health"):
+                            return _Body(_RobotHttp.health)
+                        return _Body({"data": []})
+
+                old_http = httpx2.AsyncClient
+                httpx2.AsyncClient = _RobotHttp
+                try:
+                    existing = client.post("/api/fleet", json={"ip": "10.14.19.116"})
+                    assert existing.status_code == 200 and existing.json()["robot"] == "abr1" and existing.json()["added"] is False, existing.text
+                    added = client.post("/api/fleet", json={"ip": "10.14.19.200"})
+                    assert added.status_code == 200, added.text
+                    body = added.json()
+                    assert body["robot"] == "Bench Flex" and body["added"] is True and body["reachable"] is True
+                    live = client.get("/api/fleet/Bench%20Flex/live")
+                    assert live.status_code == 200, live.text
+                    assert live.json()["name"] == "Bench Flex"
+                    assert live.json()["model"] == "OT-3 Standard"
+                    assert live.json()["software"] == "2.26.0"
+                    again = client.post("/api/fleet", json={"ip": "10.14.19.200"})
+                    assert again.status_code == 200 and again.json()["added"] is False, again.text
+                    names = [row["robot"] for row in client.get("/api/fleet").json()]
+                    assert names.count("Bench Flex") == 1 and len(names) == 15
+                    _RobotHttp.health = {"name": "abr1", "robot_model": "OT-3 Standard"}
+                    assert client.post("/api/fleet", json={"ip": "10.14.19.201"}).status_code == 409
+                    assert client.post("/api/fleet", json={"ip": "not-an-ip"}).status_code == 400
+                    _RobotHttp.health = None
+                    assert client.post("/api/fleet", json={"ip": "10.14.19.202"}).status_code == 502
+                    client.cookies.clear()
+                    _login(client, "mgr-token")
+                    assert client.post("/api/fleet", json={"ip": "10.14.19.203"}).status_code == 403
+                finally:
+                    httpx2.AsyncClient = old_http
+                client.cookies.clear()
+                _login(client, "op-token")
+
                 chat = client.post(
                     "/api/chat",
                     json={

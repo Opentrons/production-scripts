@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Banner, ListItem, PrimaryButton, SecondaryButton, StyledText, Tag } from "@opentrons/components";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -36,6 +38,72 @@ function counts(robots: Robot[]) {
   return { running, queued, failed, total: robots.length };
 }
 
+function AddRobot() {
+  const { t } = useTranslation();
+  const { user } = useSession();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [ip, setIp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const role = user?.role || "manager";
+  if (role !== "developer" && role !== "operator" && role !== "admin") return null;
+
+  function close(next: boolean) {
+    setOpen(next);
+    if (!next) setIp("");
+  }
+
+  return (
+    <>
+      <PrimaryButton onClick={() => setOpen(true)}>{t("fleet.addRobot")}</PrimaryButton>
+      <Dialog open={open} onOpenChange={close}>
+        <DialogContent>
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const address = ip.trim();
+              if (!address || busy) return;
+              setBusy(true);
+              void api
+                .addRobot(address)
+                .then((robot) => {
+                  toast(robot.added ? t("fleet.added", { name: robotName(robot.robot) }) : t("fleet.already", { name: robotName(robot.robot) }));
+                  close(false);
+                  void client.invalidateQueries({ queryKey: ["fleet"] });
+                  void navigate({ to: "/fleet/$robot", params: { robot: robot.robot } });
+                })
+                .catch((error: Error) => toast.error(error.message))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{t("fleet.addRobot")}</DialogTitle>
+              <DialogDescription>{t("fleet.addHelp")}</DialogDescription>
+            </DialogHeader>
+            <Input
+              value={ip}
+              onChange={(event) => setIp(event.target.value)}
+              placeholder={t("fleet.ipPlaceholder")}
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={t("fleet.ip")}
+              autoFocus
+              required
+            />
+            <DialogFooter>
+              <PrimaryButton type="submit" disabled={busy || !ip.trim()}>
+                {busy ? t("fleet.adding") : t("fleet.add")}
+              </PrimaryButton>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function FleetPage() {
   const { t } = useTranslation();
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet, refetchInterval: 5000 });
@@ -54,6 +122,7 @@ export function FleetPage() {
       <PageHeader
         title={fleet.isLoading ? t("fleet.loading") : fleet.isError ? t("fleet.loadError") : t("fleet.runningTitle", { running: tally.running, total: tally.total })}
         subtitle={fleet.isError ? undefined : extras.join(", ") || t("fleet.noExceptions")}
+        actions={<AddRobot />}
       />
       {fleet.isError && (
         <div className="px-4 pt-4 md:px-6">

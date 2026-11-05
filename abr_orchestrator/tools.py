@@ -69,8 +69,14 @@ def _json(value, rows: int = 20) -> str:
     return json.dumps(_clip(value, rows), separators=(",", ":"))
 
 
+def _known_robots() -> dict[str, str]:
+    from abr_orchestrator.fleet import robot_ips
+
+    return robot_ips(_state())
+
+
 def _robot_name(ip: str | None) -> str:
-    for name, known in [*CATALOG, *ROBOTS.items()]:
+    for name, known in [*CATALOG, *_known_robots().items()]:
         if known == ip:
             return name
     return f"unknown robot at {ip}"
@@ -79,10 +85,11 @@ def _robot_name(ip: str | None) -> str:
 def _robot_ip(robot: str) -> str:
     """Driver id (abr6), robot name (Ultima), or a bare IP. Case-insensitive."""
     key = robot.strip().lower()
-    for name, ip in [*CATALOG, *ROBOTS.items()]:
+    known = _known_robots()
+    for name, ip in [*CATALOG, *known.items()]:
         if key in (name.lower(), ip):
             return ip
-    raise ValueError(f"unknown robot {robot!r}; known: {', '.join(sorted({n for n, _ in CATALOG} | set(ROBOTS)))}")
+    raise ValueError(f"unknown robot {robot!r}; known: {', '.join(sorted({n for n, _ in CATALOG} | set(known)))}")
 
 
 def _who(ctx: RunContextWrapper[OrchestratorContext]) -> str:
@@ -503,7 +510,7 @@ async def fleet_status(robot: str = "") -> str:
 
         cache = robots_api.RobotCache()
         async with httpx.AsyncClient() as client:
-            await cache.poll_once([ip] if ip else list(ROBOTS.values()), client)
+            await cache.poll_once([ip] if ip else list(_known_robots().values()), client)
         snap = cache.snapshot()
     robots = [row for row in fleet.snapshot(_state(), snap) if ip is None or row["ip"] == ip]
     for row in robots:
