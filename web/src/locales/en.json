@@ -200,7 +200,19 @@
     "add": "Add",
     "adding": "Asking the robot…",
     "added": "Added {{name}}",
-    "already": "{{name}} is already on the fleet"
+    "already": "{{name}} is already on the fleet",
+    "search": "Search robots by name or IP",
+    "noMatch": "No robots match \"{{query}}\".",
+    "actions": "Actions",
+    "actionsFor": "Actions for {{name}}",
+    "pin": "Pin to top",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "delete": "Delete robot",
+    "deleteTitle": "Delete {{name}} from the fleet?",
+    "deleteBody": "It leaves the fleet page. Its run history stays. Add its IP again to bring it back.",
+    "deleted": "Deleted {{name}}",
+    "couldNotDelete": "Could not delete {{name}}: {{message}}"
   },
   "odd": {
     "title": "Touchscreen",

@@ -244,6 +244,19 @@ def main():
                     client.cookies.clear()
                     _login(client, "mgr-token")
                     assert client.post("/api/fleet", json={"ip": "10.14.19.203"}).status_code == 403
+                    assert client.delete("/api/fleet/abr1").status_code == 403
+                    client.cookies.clear()
+                    _login(client, "op-token")
+                    assert client.delete("/api/fleet/Bench%20Flex").status_code == 204
+                    assert client.delete("/api/fleet/abr1").status_code == 204
+                    assert client.delete("/api/fleet/abr1").status_code == 404
+                    names = [row["robot"] for row in client.get("/api/fleet").json()]
+                    assert "abr1" not in names and "Bench Flex" not in names and len(names) == 13
+                    assert client.get("/api/fleet/abr1/live").status_code == 404
+                    _RobotHttp.health = {"name": "abr1", "robot_model": "OT-3 Standard"}
+                    back = client.post("/api/fleet", json={"ip": "10.14.19.116"})
+                    assert back.status_code == 200 and back.json()["robot"] == "abr1" and back.json()["added"] is True, back.text
+                    assert len(client.get("/api/fleet").json()) == 14
                 finally:
                     httpx2.AsyncClient = old_http
                 client.cookies.clear()
