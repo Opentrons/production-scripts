@@ -126,6 +126,37 @@ Collect logs without starting the loop:
 python3 logs/robot_logs.py <robot-ip> <storage-directory>
 ```
 
+## Automations
+
+The **Automations** tab starts drivers for you. An automation picks one or
+more robots, the same shift and start options as **Start driver**, and either
+or both of:
+
+- **Schedule**: a cron line (`minute hour day month weekday`) in lab time. At
+  each match the runner queues every picked robot's driver. A robot whose
+  driver is already queued or running is skipped.
+- **New release**: the runner checks
+  [Opentrons releases](https://github.com/Opentrons/opentrons/releases) every
+  10 minutes. When a newer Flex release (`v*` with an `ot3-system` zip)
+  appears, the robots you chose for it queue a driver that first installs that
+  zip through the robot's update server, waits for the robot to come back on
+  that version, then starts the loop. A robot already on that version or newer
+  is not updated. The first release the runner sees is only recorded, so
+  turning this on does not update anything until Opentrons publishes the next
+  one. Set `GITHUB_PERSONAL_ACCESS_TOKEN` to avoid GitHub's anonymous rate
+  limit.
+
+**Runtime parameters** lists the values of each robot's forward and reverse
+protocol, read from the robot's latest analysis of that upload. Only values
+you change are saved. When a driver runs with changed values, it taps the
+protocol row as usual, then creates the run over the robot HTTP API with those
+values and the CSV file the protocol last used, instead of tapping through the
+parameter screens. Unchanged protocols go through the ODD as before.
+
+Automations run in `abr-runner` (or the embedded runner), so the runner must
+be up for schedules and releases to fire. **Run now** queues the drivers
+immediately.
+
 ## Docker
 
 ```bash
@@ -167,9 +198,10 @@ confirm, offsets, or the proceed screen set the matching flag to `False`.
 | `utils/soak.py` | The forward/reverse loop every driver runs |
 | `utils/checkpoint.py` | Where a driver is, so it can resume |
 | `utils/launch.py` | `Launch` — select a protocol and start the run |
+| `utils/update.py` | Download a Flex release and install it on a robot |
 | `utils/page.py` | ODD helpers: `connect`, `tap`, `protocol_row`, `wait_for_run_outcome`, `reset` |
 | `agent/` | Sandboxed specialist agents (summary, Jira, error, dashboard, screen, driver, general) |
-| `abr_runner/` | Starts and supervises driver processes; the SQLite registry |
+| `abr_runner/` | Starts and supervises driver processes; the SQLite registry; automations (`automations.py`) |
 | `abr_orchestrator/` | Chat agent and web API over the runner and registry |
 | `logs/` | Pull robot logs, the recovery image, and protocol intent. `artifact_cache.py` reuses artifacts for the same run |
 | `ticketing/` | Create a Jira bug and attach files |
