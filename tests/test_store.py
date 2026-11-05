@@ -256,6 +256,30 @@ def newer_db_is_refused():
             raise AssertionError("opened a database from a newer version")
 
 
+def artifact_tags():
+    """Artifacts from before tags are tagged from their text; new ones on save."""
+    with tempfile.TemporaryDirectory() as raw:
+        state = Path(raw)
+        con = sqlite3.connect(state / "orchestrator.db")
+        for statements in store._MIGRATIONS[:5]:
+            for statement in statements:
+                con.execute(statement)
+        con.execute("PRAGMA user_version=5")
+        con.execute(
+            "INSERT INTO artifacts VALUES ('old', 'c', 'Olink run', '| Robot | DVT2ABR6 |\nsee abr10', 'ada', 't1', NULL)"
+        )
+        con.commit()
+        con.close()
+
+        store.open_store(state)
+        assert store.list_artifacts(state)[0]["tags"] == ["abr10", "abr6"]
+        store.save_artifact(state, "c", "abr1 summary", "# hi", "ada")
+        store.save_artifact(state, "c", "Weekly", "abr14", "ada", tags=["abr2"])
+        found = {row["title"]: row["tags"] for row in store.list_artifacts(state)}
+        assert found == {"Olink run": ["abr10", "abr6"], "abr1 summary": ["abr1"], "Weekly": ["abr2"]}
+        assert [row["title"] for row in store.list_artifacts(state, "dvt2")] == ["Olink run"]
+
+
 def agent_chats():
     from database import database
 
@@ -284,5 +308,6 @@ if __name__ == "__main__":
     main()
     upgrade_old_db()
     newer_db_is_refused()
+    artifact_tags()
     agent_chats()
     print("ok")

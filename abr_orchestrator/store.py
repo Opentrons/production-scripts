@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import sqlite3
 import threading
 import uuid
@@ -24,8 +25,8 @@ from pathlib import Path
 
 logger = logging.getLogger("abr_orchestrator.store")
 
-# Each migration is a list of statements, run in one transaction.
-_MIGRATIONS: list[list[str]] = [
+# Each migration is a list of statements, run in one transaction. A callable step gets (con, state_dir).
+_MIGRATIONS: list[list] = [
     # 1: the original schema. Databases that predate versioning already have it.
     [
         """CREATE TABLE IF NOT EXISTS conversations (
@@ -118,6 +119,11 @@ _MIGRATIONS: list[list[str]] = [
     ],
     # 5: an artifact with a filename is a source file (a protocol), shown and downloaded as-is.
     ["ALTER TABLE artifacts ADD COLUMN filename TEXT"],
+    # 6: robots an artifact is about, a JSON list of fleet names. Existing rows are tagged from their text.
+    [
+        "ALTER TABLE artifacts ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+        lambda con, state_dir: _backfill_tags(con, state_dir),
+    ],
 ]
 
 _SESSION_HOURS = 8
@@ -161,7 +167,7 @@ def _connect(state_dir: Path) -> sqlite3.Connection:
     return con
 
 
-def _migrate(con: sqlite3.Connection) -> None:
+def _migrate(con: sqlite3.Connection, state_dir: Path) -> None:
     # Foreign keys off so a migration can rebuild a parent table; it cannot be
     # toggled inside a transaction.
     con.execute("PRAGMA foreign_keys=OFF")
@@ -177,7 +183,10 @@ def _migrate(con: sqlite3.Connection) -> None:
                 )
             for number, statements in enumerate(_MIGRATIONS[version:], start=version + 1):
                 for statement in statements:
-                    con.execute(statement)
+                    if callable(statement):
+                        statement(con, state_dir)
+                    else:
+                        con.execute(statement)
                 con.execute(f"PRAGMA user_version={number}")
             if con.execute("PRAGMA foreign_key_check").fetchall():
                 raise RuntimeError("orchestrator.db failed its foreign key check after migrating")
@@ -201,7 +210,7 @@ def open_store(state_dir: Path) -> None:
             return
         con = _connect(state_dir)
         try:
-            _migrate(con)
+            _migrate(con, state_dir)
         finally:
             con.close()
         _ready.add(db_file)
@@ -518,24 +527,65 @@ def rename_conversation(state_dir: Path, conv_id: str, title: str) -> None:
         con.close()
 
 
+def robot_tags(state_dir: Path, text: str) -> list[str]:
+    """Fleet robots named in text. "abr6" matches "DVT2ABR6" (a robot's own hostname) but not "abr60"."""
+    from abr_orchestrator.fleet import robot_ips
+
+    return sorted(
+        name
+        for name in robot_ips(state_dir)
+        if re.search(rf"(?<![a-z]){re.escape(name)}(?![a-z0-9])", text, re.IGNORECASE)
+    )
+
+
+def _backfill_tags(con: sqlite3.Connection, state_dir: Path) -> None:
+    for row in con.execute("SELECT id, title, content FROM artifacts").fetchall():
+        tags = robot_tags(state_dir, f"{row['title']}\n{row['content']}")
+        con.execute("UPDATE artifacts SET tags=? WHERE id=?", (json.dumps(tags), row["id"]))
+
+
 def save_artifact(
-    state_dir: Path, conv_id: str, title: str, content: str, created_by: str, filename: str | None = None
+    state_dir: Path,
+    conv_id: str,
+    title: str,
+    content: str,
+    created_by: str,
+    filename: str | None = None,
+    tags: list[str] | None = None,
 ) -> dict:
     """Store a document for a chat: markdown, or with filename a source file. Returns the small
-    reference the UI renders as a card."""
+    reference the UI renders as a card. Without tags, the robots named in it are the tags."""
     ref = {"id": f"art_{uuid.uuid4().hex[:12]}", "title": (title or "").strip()[:120] or "Document"}
     if filename:
         ref["filename"] = filename
+    if tags is None:
+        tags = robot_tags(state_dir, f"{ref['title']}\n{content}")
     con = _db(state_dir)
     try:
         con.execute(
-            "INSERT INTO artifacts (id, conversation_id, title, content, created_by, created_at, filename)"
-            " VALUES (?,?,?,?,?,?,?)",
-            (ref["id"], conv_id, ref["title"], content, created_by, _now(), filename),
+            "INSERT INTO artifacts (id, conversation_id, title, content, created_by, created_at, filename, tags)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (ref["id"], conv_id, ref["title"], content, created_by, _now(), filename, json.dumps(sorted(set(tags)))),
         )
     finally:
         con.close()
     return ref
+
+
+def list_artifacts(state_dir: Path, q: str = "") -> list[dict]:
+    """Every artifact, newest first, without content. q matches the title or content."""
+    like = f"%{q.strip()}%"
+    con = _db(state_dir)
+    try:
+        rows = con.execute(
+            "SELECT a.id, a.conversation_id, a.title, a.filename, a.created_by, a.created_at, a.tags,"
+            " c.title AS conversation_title FROM artifacts a LEFT JOIN conversations c ON c.id = a.conversation_id"
+            " WHERE a.title LIKE ? OR a.content LIKE ? ORDER BY a.created_at DESC",
+            (like, like),
+        ).fetchall()
+    finally:
+        con.close()
+    return [{**_row(row), "tags": json.loads(row["tags"])} for row in rows]
 
 
 def get_artifact(state_dir: Path, artifact_id: str) -> dict:

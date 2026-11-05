@@ -3,7 +3,17 @@
     "chat": "Chat",
     "fleet": "Fleet",
     "runs": "Runs",
+    "reports": "Reports",
     "settings": "Settings"
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Every summary and report attached in any chat, newest first.",
+    "search": "Search titles and content",
+    "robots": "Robots",
+    "clear": "Clear",
+    "empty": "No reports in this filter",
+    "emptyHint": "Ask the chat for a run summary or a report, or widen the filter."
   },
   "common": {
     "loading": "Loading…",
