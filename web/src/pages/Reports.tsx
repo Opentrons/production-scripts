@@ -3,10 +3,15 @@ import { Link } from "@tanstack/react-router";
 import { useDeferredValue, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { InfoScreen } from "@opentrons/components";
+import { ChevronDownIcon, FileCodeIcon, FileTextIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { ArtifactPanel } from "../components/Artifacts";
 import { PageHeader } from "../components/PageHeader";
 import { api } from "../lib/api";
 import { robotName } from "../lib/robot";
@@ -20,32 +25,39 @@ export function ReportsPage() {
   const [open, setOpen] = useState<ArtifactRef | null>(null);
   const q = useDeferredValue(query.trim());
   const docs = useQuery({ queryKey: ["artifacts", q], queryFn: () => api.artifacts(q) });
-  const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet });
-  const robots = [...new Set([...(fleet.data || []).map((row) => row.robot), ...(docs.data || []).flatMap((row) => row.tags)])].sort((a, b) =>
-    a.localeCompare(b, undefined, { numeric: true }),
-  );
+  const robots = [...new Set([...picked, ...(docs.data || []).flatMap((row) => row.tags)])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const rows = (docs.data || []).filter((row) => !picked.length || row.tags.some((tag) => picked.includes(tag)));
   const toggle = (robot: string) => setPicked((now) => (now.includes(robot) ? now.filter((item) => item !== robot) : [...now, robot]));
+  const label = !picked.length ? t("reports.allRobots") : picked.length === 1 ? robotName(picked[0]) : t("reports.robotCount", { count: picked.length });
 
   return (
     <div className="relative flex h-full">
       <div className="min-w-0 flex-1 overflow-auto">
         <PageHeader title={t("reports.title")} subtitle={t("reports.subtitle")} />
         <div className="px-6 py-5">
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("reports.search")} className="max-w-md bg-card" />
-          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t("reports.robots")}>
-            {robots.map((robot) => (
-              <button key={robot} type="button" aria-pressed={picked.includes(robot)} onClick={() => toggle(robot)}>
-                <Badge variant={picked.includes(robot) ? "default" : "outline"} className="cursor-pointer">
-                  {robotName(robot)}
-                </Badge>
-              </button>
-            ))}
-            {picked.length > 0 && (
-              <button type="button" className="text-[12px] text-muted-foreground hover:underline" onClick={() => setPicked([])}>
-                {t("reports.clear")}
-              </button>
-            )}
+          <div className="flex gap-2">
+            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("reports.search")} className="max-w-md bg-card" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="w-44 justify-between bg-card font-normal" aria-label={t("reports.robots")}>
+                  {label}
+                  <ChevronDownIcon className="size-4 opacity-50" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-80 w-44">
+                {robots.map((robot) => (
+                  <DropdownMenuCheckboxItem key={robot} checked={picked.includes(robot)} onCheckedChange={() => toggle(robot)} onSelect={(event) => event.preventDefault()}>
+                    {robotName(robot)}
+                  </DropdownMenuCheckboxItem>
+                ))}
+                {picked.length > 0 && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setPicked([])}>{t("reports.clear")}</DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           {docs.isLoading && <Skeleton className="mt-4 h-40 w-full" />}
           {!rows.length && !docs.isLoading && (
@@ -53,27 +65,46 @@ export function ReportsPage() {
               <InfoScreen content={t("reports.empty")} subContent={t("reports.emptyHint")} backgroundColor="var(--white)" />
             </div>
           )}
-          <ul className="mt-4 grid gap-2">
-            {rows.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <ArtifactCard artifact={row} active={open?.id === row.id} onOpen={setOpen} />
-                <div className="flex min-w-0 flex-col gap-1 text-[12px] text-muted-foreground">
-                  <div className="flex flex-wrap gap-1">
-                    {row.tags.map((tag) => (
-                      <Badge key={tag} variant="secondary">{robotName(tag)}</Badge>
-                    ))}
-                  </div>
-                  <span>
-                    <span className="nums">{localTime(row.created_at)}</span>
-                    {" · "}
-                    <Link to="/chat/$conversationId" params={{ conversationId: row.conversation_id }} search={{ draft: "" }} className="hover:underline">
-                      {row.conversation_title || t("shell.untitled")}
-                    </Link>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {rows.length > 0 && (
+            <div className="mt-4 overflow-hidden rounded-lg bg-card">
+              <Table>
+                <TableHeader className="[&_th]:text-[12px] [&_th]:font-semibold [&_th]:text-muted-foreground">
+                  <TableRow>
+                    <TableHead>{t("reports.document")}</TableHead>
+                    <TableHead>{t("reports.robots")}</TableHead>
+                    <TableHead>{t("reports.chat")}</TableHead>
+                    <TableHead>{t("reports.created")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => {
+                    const Icon = row.filename ? FileCodeIcon : FileTextIcon;
+                    return (
+                      <TableRow key={row.id} className={cn("cursor-pointer", open?.id === row.id && "bg-muted/50")} onClick={() => setOpen(row)}>
+                        <TableCell className="max-w-80">
+                          <span className="flex items-center gap-2">
+                            <Icon className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="truncate font-medium">{row.title}</span>
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className="flex flex-wrap gap-1">
+                            {row.tags.length ? row.tags.map((tag) => <Badge key={tag} variant="secondary">{robotName(tag)}</Badge>) : <span className="text-muted-foreground">—</span>}
+                          </span>
+                        </TableCell>
+                        <TableCell className="max-w-56 truncate">
+                          <Link to="/chat/$conversationId" params={{ conversationId: row.conversation_id }} search={{ draft: "" }} onClick={(event) => event.stopPropagation()} className="text-muted-foreground hover:text-foreground hover:underline">
+                            {row.conversation_title || t("shell.untitled")}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="nums whitespace-nowrap text-muted-foreground">{localTime(row.created_at)}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </div>
       </div>
       {open && (
