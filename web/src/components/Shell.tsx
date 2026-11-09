@@ -220,7 +220,9 @@ export function Shell() {
         ) : (
           <>
           <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-card pr-2 pl-4">
-            <StyledText desktopStyle="bodyDefaultSemiBold" as="h2" className="min-w-0 truncate">{title}</StyledText>
+            <div id="page-title" className="flex min-w-0 items-center">
+              {!path.startsWith("/chat/") && <StyledText desktopStyle="bodyDefaultSemiBold" as="h2" className="min-w-0 truncate">{title}</StyledText>}
+            </div>
             <div className="ml-auto">{panelToggle}</div>
           </header>
           <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">

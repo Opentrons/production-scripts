@@ -8,7 +8,9 @@ import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalRespons
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useTier } from "@/hooks/use-tier";
 import { roleLabel } from "../i18n";
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
@@ -208,6 +210,9 @@ function Thread({
   const [title, setTitle] = useState<string | null>(null);
   const shownTitle = title ?? savedTitle;
   const [editing, setEditing] = useState(false);
+  const tier = useTier();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("page-title")), [tier]);
   const [openArtifact, setOpenArtifact] = useState<ArtifactRef | null>(null);
   const role = user?.role || "operator";
   const refreshList = () => {
@@ -330,9 +335,42 @@ function Thread({
     void chat.sendMessage({ text: next });
   }
 
+  const heading = (
+    <div className="flex min-w-0 items-center">
+      {robot && (
+        <nav aria-label={t("common.breadcrumb")} className="flex shrink-0 items-center gap-1.5 pr-2 text-[13px] text-muted-foreground">
+          <Link to="/robots" className="hover:text-foreground">{t("nav.robots")}</Link>
+          <span aria-hidden>/</span>
+          <Link to="/robots/$robot" params={{ robot }} className="font-semibold hover:text-foreground">{robotName(robot)}</Link>
+          <span aria-hidden>/</span>
+        </nav>
+      )}
+      {editing ? (
+        <Input
+          aria-label={t("chat.conversationTitle")}
+          className="h-8 max-w-md text-[15px] font-semibold"
+          value={shownTitle}
+          autoFocus
+          onChange={(event) => setTitle(event.target.value)}
+          onBlur={() => {
+            setEditing(false);
+            const next = shownTitle.trim();
+            if (next && next !== savedTitle) void api.rename(conversationId, next).then(refreshList);
+            else setTitle(null);
+          }}
+        />
+      ) : (
+        <Button variant="ghost" className={`${robot ? "-ml-1" : "-ml-3"} h-8 min-w-0 truncate text-[15px] font-semibold`} onClick={() => setEditing(true)}>
+          {shownTitle || t("chat.newConversation")}
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="relative flex h-full min-h-0">
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      {slot ? createPortal(heading, slot) : (
       <AnimatePresence initial={false}>
         {started && (
           <motion.header
@@ -342,38 +380,11 @@ function Thread({
             animate={{ height: 56, opacity: 1 }}
             transition={{ duration: 0.3, ease: [0.2, 0, 0, 1], delay: 0.15 }}
           >
-            <div className={`${COLUMN} flex h-14 items-center`}>
-              {robot && (
-                <nav aria-label={t("common.breadcrumb")} className="flex shrink-0 items-center gap-1.5 pr-2 text-[13px] text-muted-foreground">
-                  <Link to="/robots" className="hover:text-foreground">{t("nav.robots")}</Link>
-                  <span aria-hidden>/</span>
-                  <Link to="/robots/$robot" params={{ robot }} className="font-semibold hover:text-foreground">{robotName(robot)}</Link>
-                  <span aria-hidden>/</span>
-                </nav>
-              )}
-              {editing ? (
-                <Input
-                  aria-label={t("chat.conversationTitle")}
-                  className="h-8 max-w-md text-[16px] font-semibold"
-                  value={shownTitle}
-                  autoFocus
-                  onChange={(event) => setTitle(event.target.value)}
-                  onBlur={() => {
-                    setEditing(false);
-                    const next = shownTitle.trim();
-                    if (next && next !== savedTitle) void api.rename(conversationId, next).then(refreshList);
-                    else setTitle(null);
-                  }}
-                />
-              ) : (
-                <Button variant="ghost" className={`${robot ? "-ml-1" : "-ml-3"} min-w-0 truncate text-[17px] font-bold`} onClick={() => setEditing(true)}>
-                  {shownTitle || t("chat.newConversation")}
-                </Button>
-              )}
-            </div>
+            <div className={`${COLUMN} flex h-14 items-center`}>{heading}</div>
           </motion.header>
         )}
       </AnimatePresence>
+      )}
       <Conversation className="min-h-0 flex-1" aria-live="polite">
         <ConversationContent className={`${COLUMN} gap-6 py-6`}>
           <Hero show={!started} role={role} onAsk={send} />
