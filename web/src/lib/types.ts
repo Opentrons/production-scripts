@@ -192,6 +192,12 @@ export type ArtifactRow = ArtifactRef & {
   tags: string[];
 };
 
+export type ContextUsage = {
+  usedTokens: number;
+  maxTokens: number;
+  categories: Array<{ key: "system" | "tools" | "skills" | "subagents" | "conversation"; tokens: number }>;
+};
+
 export type UiPart = {
   type: string;
   text?: string;

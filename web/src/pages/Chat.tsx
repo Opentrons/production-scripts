@@ -16,12 +16,13 @@ import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ApprovalCard } from "../components/ApprovalCard";
 import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
+import { ContextUsage } from "../components/ContextUsage";
 import { SubagentCard, SubagentHold, type SubagentState } from "../components/SubagentHold";
 import { Thinking } from "../components/Thinking";
 import { api } from "../lib/api";
 import { newId } from "../lib/id";
 import { isSubAgent } from "../lib/tool-labels";
-import type { ArtifactRef, Role, UiPart } from "../lib/types";
+import type { ArtifactRef, ContextUsage as Usage, Role, UiPart } from "../lib/types";
 import { useSession } from "../session";
 
 const COLUMN = "mx-auto w-full max-w-3xl px-4 md:px-6";
@@ -110,11 +111,13 @@ function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: 
 function Composer({
   status,
   holding = false,
+  context,
   onSubmit,
   onStop,
 }: {
   status?: ReturnType<typeof useChat>["status"];
   holding?: boolean;
+  context?: Usage;
   onSubmit: (text: string) => void;
   onStop?: () => void;
 }) {
@@ -132,6 +135,7 @@ function Composer({
             onKeyDown={(event) => event.key === "Escape" && busy && onStop?.()}
           />
           <PromptInputFooter className="justify-end px-2 pt-0 pb-2">
+            {context && <ContextUsage usage={context} className="mr-auto" />}
             <PromptInputSubmit status={status} onStop={onStop} disabled={holding} size="sm" className="h-8 rounded-md px-3">
               {busy ? t("common.stop") : t("common.send")}
             </PromptInputSubmit>
@@ -201,6 +205,10 @@ function Thread({
     (part) => part.state === "approval-requested" && part.approval?.id,
   );
   const waiting = streaming && (lastMessage?.role !== "assistant" || !hasVisibleContent((lastMessage.parts || []) as UiPart[]));
+  const context = chat.messages
+    .flatMap((message) => (message.parts || []) as UiPart[])
+    .filter((part) => part.type === "data-context")
+    .at(-1)?.data as Usage | undefined;
 
   const jobs = useQuery({
     queryKey: ["jobs", conversationId],
@@ -372,7 +380,7 @@ function Thread({
           </div>
         </div>
       )}
-      <Composer status={chat.status} holding={holding} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />
+      <Composer status={chat.status} holding={holding} context={context} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />
     </div>
     <AnimatePresence initial={false}>
       {openArtifact && (
