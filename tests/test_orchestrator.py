@@ -128,6 +128,22 @@ def main():
         listed = with_snapshot([{"role": "user", "content": "a"}], "phase5-user", "operator")
         assert [item["role"] for item in listed] == ["developer", "user"]
 
+        from abr_orchestrator import store
+
+        assert "No one has saved notes about abr6." in with_snapshot("hi", "u", "operator", "abr6")[0]["content"]
+        store.add_note(tmp, "abr6", "Jaw sticks\nafter 200 cycles", "Ada", source="agent")
+        for _ in range(45):
+            store.add_note(tmp, "abr6", "filler", "Ben")
+        about = with_snapshot("hi", "u", "operator", "abr6")[0]["content"]
+        assert "This chat is about robot abr6." in about and "Notes people saved about abr6" in about
+        assert about.count("] filler") == 40 and "6 older notes are not shown; call robot_notes('abr6')" in about
+        assert "Jaw sticks" not in about and "robot abr6" not in with_snapshot("hi", "u", "operator")[0]["content"]
+        con = sqlite3.connect(tmp / "orchestrator.db")
+        con.execute("DELETE FROM robot_notes WHERE text='filler'")
+        con.commit()
+        con.close()
+        assert ", Ada (saved by agent)] Jaw sticks after 200 cycles" in with_snapshot("hi", "u", "operator", "abr6")[0]["content"]
+
         con = sqlite3.connect(tmp / "registry.db")
         con.execute("UPDATE runs SET status='running' WHERE run_id=?", (queued,))
         con.commit()

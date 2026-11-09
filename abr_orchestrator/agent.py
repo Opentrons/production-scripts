@@ -131,7 +131,15 @@ Each user message is preceded by a session snapshot; trust the latest one. It ha
 `time` (UTC), queue_depth, drivers_running (driver processes only, not robots), \
 failures (latest failed, timed_out or crashed registry run ids), and `paths` for shell reads. Use `time` \
 to turn "overnight" (last 12 hours), "today", and "this week" (Monday 00:00 UTC) into ISO `since` values, \
-and say which window you used."""
+and say which window you used. In a chat about one robot it also names the robot and lists the notes \
+people saved about it.
+
+## Robot notes
+Robot notes are written by people from what they saw on that robot, and may be stale or wrong: weigh \
+them against live tool results, and say when a note shaped your answer. When you confirm a recurring, \
+robot-specific quirk worth remembering (a part that keeps failing the same way, a calibration that \
+drifts), propose save_robot_note(robot, text) with one short factual sentence. Not for one-off events, \
+a single failed run, or anything already in a note."""
 
 # ponytail: 5s TTL plus db mtime, so an unchanged registry is not re-read and a write is visible immediately
 _registry_cache: tuple[tuple, float, tuple[int, bool, str]] | None = None
@@ -215,10 +223,22 @@ def with_snapshot(run_input, user_id: str, role: str, robot: str | None = None):
         return run_input
     snapshot = "Session snapshot\n" + _snapshot(user_id, role)
     if robot:
+        from abr_orchestrator import store
+
         snapshot += (
             f"\n\nThis chat is about robot {robot}. Read questions as being about {robot} "
-            "unless the user names another robot or the whole fleet."
+            "unless the user names another robot or the whole fleet.\n\n"
         )
+        notes = store.list_notes(_state(), robot)
+        lines = [f"Notes people saved about {robot} (newest first; they may be out of date):"]
+        for shown, note in enumerate(notes):
+            by = note["created_by"] + (" (saved by agent)" if note["source"] == "agent" else "")
+            line = f"- [{note['created_at'][:10]}, {by}] {' '.join(note['text'].split())}"
+            if shown == 40 or sum(map(len, lines)) + len(line) > 6000:
+                lines.append(f"{len(notes) - shown} older notes are not shown; call robot_notes({robot!r}) to read them.")
+                break
+            lines.append(line)
+        snapshot += "\n".join(lines) if notes else f"No one has saved notes about {robot}."
     return [{"role": "developer", "content": snapshot}, *run_input]
 
 
