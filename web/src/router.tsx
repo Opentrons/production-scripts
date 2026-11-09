@@ -4,7 +4,6 @@ import { Shell } from "./components/Shell";
 import { isStep, type Step } from "./lib/automation-steps";
 
 const ChatPage = lazy(() => import("./pages/Chat").then((mod) => ({ default: mod.ChatPage })));
-const RobotsPage = lazy(() => import("./pages/Robots").then((mod) => ({ default: mod.RobotsPage })));
 const RobotPage = lazy(() => import("./pages/RobotPage").then((mod) => ({ default: mod.RobotPage })));
 const FleetPage = lazy(() => import("./pages/Fleet").then((mod) => ({ default: mod.FleetPage })));
 const RunsPage = lazy(() => import("./pages/Runs").then((mod) => ({ default: mod.RunsPage })));
@@ -48,13 +47,17 @@ const chatIdRoute = createRoute({
 const robotsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/robots",
-  component: RobotsPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/fleet" });
+  },
 });
 
 const robotRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/robots/$robot",
-  component: RobotPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/fleet/$robot", params });
+  },
 });
 
 const fleetRoute = createRoute({
@@ -66,7 +69,7 @@ const fleetRoute = createRoute({
 const fleetRobotRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/fleet/$robot",
-  component: FleetPage,
+  component: RobotPage,
 });
 
 const runsRoute = createRoute({

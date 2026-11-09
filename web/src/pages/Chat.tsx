@@ -125,11 +125,11 @@ function RobotChip({ robot }: { robot: string }) {
   const name = robotName(robot);
   return (
     <Link
-      to="/robots/$robot"
+      to="/fleet/$robot"
       params={{ robot }}
       className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-[13px] font-semibold text-foreground hover:bg-accent"
     >
-      <Icon name="deck-map" size="0.875rem" />
+      <Icon name="flex-robot" size="0.875rem" />
       {detail.data ? t("robots.chipNotes", { name, count: detail.data.notes.length }) : name}
     </Link>
   );
@@ -339,9 +339,9 @@ function Thread({
     <div className="flex min-w-0 items-center">
       {robot && (
         <nav aria-label={t("common.breadcrumb")} className="flex shrink-0 items-center gap-1.5 pr-2 text-[13px] text-muted-foreground">
-          <Link to="/robots" className="hover:text-foreground">{t("nav.robots")}</Link>
+          <Link to="/fleet" className="hover:text-foreground">{t("nav.fleet")}</Link>
           <span aria-hidden>/</span>
-          <Link to="/robots/$robot" params={{ robot }} className="font-semibold hover:text-foreground">{robotName(robot)}</Link>
+          <Link to="/fleet/$robot" params={{ robot }} className="font-semibold hover:text-foreground">{robotName(robot)}</Link>
           <span aria-hidden>/</span>
         </nav>
       )}
