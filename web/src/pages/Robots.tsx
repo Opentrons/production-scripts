@@ -47,7 +47,7 @@ export function RobotsPage() {
           </div>
         )}
         {all.length > 0 && !shown.length && (
-          <StyledText desktopStyle="bodyDefaultRegular" className="mt-4 text-muted-foreground">{t("fleet.noMatch", { query: query.trim() })}</StyledText>
+          <StyledText desktopStyle="bodyDefaultRegular" className="mt-4 text-muted-foreground">{t("robots.noMatch", { query: query.trim() })}</StyledText>
         )}
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((robot) => (
@@ -60,14 +60,14 @@ export function RobotsPage() {
               <span className="flex items-center gap-2">
                 <span
                   role="img"
-                  aria-label={robot.reachable ? t("fleet.reachable") : t("fleet.notReachable")}
+                  aria-label={robot.reachable ? t("robots.online") : t("robots.offline")}
                   className={`size-2 shrink-0 rounded-full ${robot.reachable ? "bg-completed" : "bg-idle"}`}
                 />
                 <StyledText desktopStyle="bodyLargeSemiBold" className="truncate">{robotName(robot.robot)}</StyledText>
               </span>
               <StyledText desktopStyle="bodyDefaultRegular" className="truncate text-muted-foreground">{robot.model || robot.ip}</StyledText>
               <StyledText desktopStyle="captionRegular" className="nums mt-auto text-muted-foreground">
-                {[t("robots.notes", { count: robot.note_count }), t("robots.chats", { count: robot.chat_count }), ago(robot.last_chat_at)].filter(Boolean).join(" · ")}
+                {[t("robots.noteCount", { count: robot.note_count }), t("robots.chatCount", { count: robot.chat_count }), ago(robot.last_chat_at)].filter(Boolean).join(" · ")}
               </StyledText>
             </Link>
           ))}

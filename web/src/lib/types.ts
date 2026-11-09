@@ -84,7 +84,6 @@ export type AgentInfo = {
 export type Conversation = {
   id: string;
   title: string | null;
-  created_at?: string;
   updated_at: string;
   robot: string | null;
 };
@@ -109,13 +108,8 @@ export type RobotSummary = {
   last_chat_at: string | null;
 };
 
-export type RobotDetail = {
-  robot: string;
-  ip: string;
+export type RobotDetail = Pick<Robot, "robot" | "ip" | "reachable" | "active_driver" | "last_finished"> & {
   model: string | null;
-  reachable: boolean;
-  active_driver: DriverBrief | null;
-  last_finished: DriverBrief | null;
   notes: Note[];
   conversations: Conversation[];
 };

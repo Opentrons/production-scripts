@@ -77,7 +77,7 @@ export function RobotPage() {
               void navigate({ to: "/chat/$conversationId", params: { conversationId: newId() }, search: { draft: text.trim(), robot } });
             }}
           >
-            <PromptInputTextarea id="composer" className="min-h-20 px-4 pt-3.5 pb-1 text-[15px] leading-6" placeholder={t("robots.ask", { name })} />
+            <PromptInputTextarea id="composer" className="min-h-20 px-4 pt-3.5 pb-1 text-[15px] leading-6" placeholder={t("robots.askPlaceholder", { name })} />
             <PromptInputFooter className="justify-end px-2.5 pt-0 pb-2.5">
               <PromptInputSubmit aria-label={t("common.send")} className="size-8 rounded-full">
                 <ArrowUpIcon className="size-4" />
@@ -86,7 +86,7 @@ export function RobotPage() {
           </PromptInput>
           <Tabs defaultValue="chats" className="mt-6">
             <TabsList>
-              <TabsTrigger value="chats" className="px-3">{t("shell.chats")}</TabsTrigger>
+              <TabsTrigger value="chats" className="px-3">{t("robots.chats")}</TabsTrigger>
               <TabsTrigger value="activity" className="px-3">{t("robots.activity")}</TabsTrigger>
             </TabsList>
             <TabsContent value="chats" className="grid gap-1">
@@ -115,7 +115,7 @@ export function RobotPage() {
                   </StyledText>
                 </ListItem>
               ))}
-              {fleet.isSuccess && !runs.length && <StyledText desktopStyle="bodyDefaultRegular" className="py-10 text-center text-muted-foreground">{t("fleet.noProtocolRuns")}</StyledText>}
+              {fleet.isSuccess && !runs.length && <StyledText desktopStyle="bodyDefaultRegular" className="py-10 text-center text-muted-foreground">{t("robots.noActivity")}</StyledText>}
             </TabsContent>
           </Tabs>
         </div>
@@ -142,13 +142,13 @@ function Notes({ robot, notes }: { robot: string; notes: Note[] }) {
         void client.invalidateQueries({ queryKey: ["robot", robot] });
         void client.invalidateQueries({ queryKey: ["robots"] });
       })
-      .catch((error: Error) => toast.error(t("robots.noteFailed", { message: error.message })))
+      .catch((error: Error) => toast.error(t("robots.couldNotSave", { message: error.message })))
       .finally(() => setBusy(false));
   }
 
   return (
     <aside aria-labelledby="notes-title" className="h-fit rounded-xl border bg-card p-4 lg:mt-16">
-      <StyledText id="notes-title" desktopStyle="bodyLargeSemiBold" as="h2">{t("robots.notesTitle")}</StyledText>
+      <StyledText id="notes-title" desktopStyle="bodyLargeSemiBold" as="h2">{t("robots.notes")}</StyledText>
       <StyledText desktopStyle="captionRegular" className="mt-1 text-muted-foreground">{t("robots.notesHelp")}</StyledText>
       <form
         className="mt-3 grid gap-2"
@@ -157,7 +157,7 @@ function Notes({ robot, notes }: { robot: string; notes: Note[] }) {
           if (draft.trim()) save(api.addNote(robot, draft.trim()), () => setDraft(""));
         }}
       >
-        <Textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} placeholder={t("robots.notePlaceholder")} aria-label={t("robots.notePlaceholder")} />
+        <Textarea value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} placeholder={t("robots.notePlaceholder")} aria-label={t("robots.noteLabel")} />
         <Button type="submit" size="sm" className="justify-self-end" disabled={busy || !draft.trim()}>{t("robots.save")}</Button>
       </form>
       <ul className="mt-4 grid gap-3">
@@ -182,7 +182,7 @@ function Notes({ robot, notes }: { robot: string; notes: Note[] }) {
                 <p className="text-sm break-words whitespace-pre-wrap">{note.text}</p>
                 <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                   <span className="nums truncate">{note.created_by} · {ago(note.created_at)}</span>
-                  {note.source === "agent" && <Badge variant="secondary">{t("robots.byAgent")}</Badge>}
+                  {note.source === "agent" && <Badge variant="secondary">{t("robots.savedByAgent")}</Badge>}
                   <Button variant="ghost" size="icon-xs" className="ml-auto" aria-label={t("robots.editNote")} onClick={() => setEditing({ id: note.id, text: note.text })}>
                     <Pencil />
                   </Button>
@@ -198,7 +198,7 @@ function Notes({ robot, notes }: { robot: string; notes: Note[] }) {
       <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("robots.deleteNoteTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("robots.deleteTitle")}</AlertDialogTitle>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
