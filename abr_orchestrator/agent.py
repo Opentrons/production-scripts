@@ -203,7 +203,7 @@ def _snapshot(user_id: str, role: str) -> str:
     )
 
 
-def with_snapshot(run_input, user_id: str, role: str, robot: str | None = None):
+def with_snapshot(run_input, user_id: str, role: str):
     """Put the session snapshot in front of a new turn's input.
 
     It is saved with the turn instead of living in the system prompt, so every request is an
@@ -213,13 +213,7 @@ def with_snapshot(run_input, user_id: str, role: str, robot: str | None = None):
         run_input = [{"role": "user", "content": run_input}]
     elif not isinstance(run_input, list):
         return run_input
-    snapshot = "Session snapshot\n" + _snapshot(user_id, role)
-    if robot:
-        snapshot += (
-            f"\n\nThis chat is about robot {robot}. Read questions as being about {robot} "
-            "unless the user names another robot or the whole fleet."
-        )
-    return [{"role": "developer", "content": snapshot}, *run_input]
+    return [{"role": "developer", "content": "Session snapshot\n" + _snapshot(user_id, role)}, *run_input]
 
 
 def orchestrator(user_id: str, role: str) -> SandboxAgent:
