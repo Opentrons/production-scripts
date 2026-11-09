@@ -26,6 +26,7 @@ import { robotName } from "../lib/robot";
 
 const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/chat", label: "nav.chat", icon: "chat" },
+  { to: "/robots", label: "nav.robots", icon: "deck-map" },
   { to: "/fleet", label: "nav.fleet", icon: "flex-robot" },
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
   { to: "/automations", label: "nav.automations", icon: "timer" },
@@ -295,7 +296,7 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         </CommandGroup>
         <CommandGroup heading={t("shell.robots")}>
           {(fleet.data || []).map((robot) => robot.robot).map((id) => (
-            <CommandItem key={id} onSelect={() => go(`/fleet/${id}`)}>{robotName(id)}</CommandItem>
+            <CommandItem key={id} onSelect={() => go(`/robots/${id}`)}>{robotName(id)}</CommandItem>
           ))}
         </CommandGroup>
         <CommandGroup heading={t("shell.conversations")}>
