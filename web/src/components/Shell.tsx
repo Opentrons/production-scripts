@@ -187,6 +187,7 @@ export function Shell() {
                       <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={item.title || t("shell.untitled")}>
                         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-60" />
                         <span className="truncate">{item.title || t("shell.untitled")}</span>
+                        {item.robot && <span className="ml-auto shrink-0 text-[11px] text-sidebar-foreground/60">{robotName(item.robot)}</span>}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
