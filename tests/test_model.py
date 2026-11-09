@@ -57,6 +57,7 @@ def test_example():
     assert cfg.export_to_openai is False
     assert cfg.local_dir == "/var/lib/abr/traces"
     assert (cfg.timeout_s, cfg.max_retries, cfg.max_turns) == (60, 3, 20)
+    assert cfg.context_window == 400_000
     web = load_web_config()
     assert (web.host, web.port, web.static_dir) == ("127.0.0.1", 8765, "web/dist")
     assert web.users_file == "/etc/abr/users.json"
