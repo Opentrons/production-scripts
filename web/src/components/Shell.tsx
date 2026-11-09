@@ -36,7 +36,7 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
 
 const ODD_WIDTH = 620;
 
-const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/fleet");
+const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/robots" || item.to === "/fleet");
 
 export function Shell() {
   const { t } = useTranslation();
@@ -245,7 +245,7 @@ export function Shell() {
           </>
         )}
         {phone && (
-          <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+          <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-3 border-t bg-card pb-[env(safe-area-inset-bottom)]">
             {TABS.map((item) => {
               const active = path === item.to || path.startsWith(`${item.to}/`);
               return (
