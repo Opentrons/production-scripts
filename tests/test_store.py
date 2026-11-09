@@ -73,15 +73,10 @@ def main():
         assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         columns = [row[1] for row in con.execute("PRAGMA table_info(conversations)")]
         con.close()
-        assert columns == ["id", "title", "created_at", "updated_at", "robot"]
+        assert columns == ["id", "title", "created_at", "updated_at"]
 
         conv = store.ensure_conversation(state, "conv-1")
-        assert conv["title"] is None and "user_id" not in conv and conv["robot"] is None
-
-        # A chat's robot is fixed when it is created.
-        assert store.ensure_conversation(state, "conv-robot", "abr4")["robot"] == "abr4"
-        assert store.ensure_conversation(state, "conv-robot", "abr6")["robot"] == "abr4"
-        store.delete_conversation(state, "conv-robot")
+        assert conv["title"] is None and "user_id" not in conv
         store.save_user_message(
             state,
             conv,

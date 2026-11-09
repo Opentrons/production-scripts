@@ -440,7 +440,7 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
             meter = ContextMeter(sandbox, _context_window())
             state.result = result = Runner.run_streamed(
                 agent,
-                with_snapshot(run_input, user.id, user.role, conv.get("robot") if isinstance(conv, dict) else getattr(conv, "robot", None)),
+                with_snapshot(run_input, user.id, user.role),
                 context=ctx,
                 session=session,
                 max_turns=max_turns,
