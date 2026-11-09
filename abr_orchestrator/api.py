@@ -195,7 +195,10 @@ async def chat(request: Request, user: User = Depends(current_user)):
     from abr_orchestrator import store, stream
 
     body = await request.json()
-    conv = store.ensure_conversation(_state(), body["id"])
+    robot = body.get("robot") or None
+    if robot is not None and _robot_ip(robot) is None:
+        raise HTTPException(400, f"unknown robot {robot!r}")
+    conv = store.ensure_conversation(_state(), body["id"], robot)
     messages = body.get("messages") or []
     if not messages:
         raise HTTPException(400, "messages required")

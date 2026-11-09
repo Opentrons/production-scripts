@@ -85,6 +85,7 @@ export type Conversation = {
   id: string;
   title: string | null;
   updated_at: string;
+  robot: string | null;
 };
 
 export type RunRow = {

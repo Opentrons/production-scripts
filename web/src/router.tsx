@@ -28,13 +28,17 @@ const indexRoute = createRoute({
 const chatRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat",
+  validateSearch: (search: Record<string, unknown>): { robot?: string } => (typeof search.robot === "string" ? { robot: search.robot } : {}),
   component: ChatPage,
 });
 
 const chatIdRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat/$conversationId",
-  validateSearch: (search: Record<string, unknown>) => ({ draft: typeof search.draft === "string" ? search.draft : "" }),
+  validateSearch: (search: Record<string, unknown>): { draft: string; robot?: string } => ({
+    draft: typeof search.draft === "string" ? search.draft : "",
+    ...(typeof search.robot === "string" ? { robot: search.robot } : {}),
+  }),
   component: ChatPage,
 });
 
