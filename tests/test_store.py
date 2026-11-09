@@ -287,6 +287,49 @@ def artifact_tags():
         assert [row["title"] for row in store.list_artifacts(state, "dvt2")] == ["Olink run"]
 
 
+def robot_notes():
+    with tempfile.TemporaryDirectory() as raw:
+        state = Path(raw)
+        first = store.add_note(state, "abr6", "  Gripper jaw sticks after ~200 cycles \n", "Ada")
+        assert first["id"].startswith("note_") and len(first["id"]) == 17
+        assert first["text"] == "Gripper jaw sticks after ~200 cycles" and first["source"] == "user"
+        second = store.add_note(state, "abr6", "Deck slot C2 is shimmed", "Maria", source="agent")
+        store.add_note(state, "abr4", "Other robot", "Ada")
+        assert [n["id"] for n in store.list_notes(state, "abr6")] == [second["id"], first["id"]]
+        assert store.list_notes(state, "abr99") == []
+        for bad in ("", "   ", "x" * 2001, None):
+            try:
+                store.add_note(state, "abr6", bad, "Ada")
+            except StoreError as exc:
+                assert exc.status == 400
+            else:
+                raise AssertionError(f"saved a note of {bad!r}")
+        assert store.add_note(state, "abr6", "x" * 2000, "Ada")["text"] == "x" * 2000
+
+        edited = store.update_note(state, first["id"], "abr6", " Jaw sticks after ~150 cycles ")
+        assert edited["text"] == "Jaw sticks after ~150 cycles" and edited["created_by"] == "Ada"
+        assert edited["updated_at"] > edited["created_at"]
+        for call in (
+            lambda: store.update_note(state, first["id"], "abr4", "wrong robot"),
+            lambda: store.update_note(state, "note_missing", "abr6", "x"),
+            lambda: store.delete_note(state, first["id"], "abr4"),
+        ):
+            try:
+                call()
+            except StoreError as exc:
+                assert exc.status == 404
+            else:
+                raise AssertionError("changed a note through the wrong robot")
+        try:
+            store.update_note(state, first["id"], "abr6", " ")
+        except StoreError as exc:
+            assert exc.status == 400
+        else:
+            raise AssertionError("emptied a note")
+        store.delete_note(state, first["id"], "abr6")
+        assert first["id"] not in [n["id"] for n in store.list_notes(state, "abr6")]
+
+
 def agent_chats():
     from database import database
 
@@ -316,5 +359,6 @@ if __name__ == "__main__":
     upgrade_old_db()
     newer_db_is_refused()
     artifact_tags()
+    robot_notes()
     agent_chats()
     print("ok")

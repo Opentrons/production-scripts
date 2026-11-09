@@ -126,6 +126,19 @@ _MIGRATIONS: list[list] = [
     ],
     # 7: the fleet robot a chat is about. NULL is a general chat.
     ["ALTER TABLE conversations ADD COLUMN robot TEXT"],
+    # 8: notes people (or the agent, once approved) keep about a fleet robot, by robot name.
+    [
+        """CREATE TABLE IF NOT EXISTS robot_notes (
+          id TEXT PRIMARY KEY,
+          robot TEXT NOT NULL,
+          text TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          source TEXT NOT NULL DEFAULT 'user',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_robot_notes_robot ON robot_notes(robot)",
+    ],
 ]
 
 _SESSION_HOURS = 8
@@ -605,6 +618,74 @@ def get_artifact(state_dir: Path, artifact_id: str) -> dict:
     if row is None:
         raise StoreError("not found", 404)
     return _row(row)
+
+
+_NOTE_MAX = 2000
+
+
+def _note_text(text) -> str:
+    text = (text or "").strip() if isinstance(text, str) else ""
+    if not text or len(text) > _NOTE_MAX:
+        raise StoreError(f"a note is 1 to {_NOTE_MAX} characters", 400)
+    return text
+
+
+def list_notes(state_dir: Path, robot: str) -> list[dict]:
+    """Newest first. Notes outlive the robot's place in the fleet; re-adding it brings them back."""
+    con = _db(state_dir)
+    try:
+        rows = con.execute(
+            "SELECT * FROM robot_notes WHERE robot=? ORDER BY created_at DESC, id DESC", (robot,)
+        ).fetchall()
+    finally:
+        con.close()
+    return [_row(row) for row in rows]
+
+
+def add_note(state_dir: Path, robot: str, text: str, created_by: str, source: str = "user") -> dict:
+    now = _now()
+    note = {
+        "id": f"note_{uuid.uuid4().hex[:12]}",
+        "robot": robot,
+        "text": _note_text(text),
+        "created_by": created_by,
+        "source": source,
+        "created_at": now,
+        "updated_at": now,
+    }
+    con = _db(state_dir)
+    try:
+        con.execute(
+            "INSERT INTO robot_notes (id, robot, text, created_by, source, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+            tuple(note.values()),
+        )
+    finally:
+        con.close()
+    return note
+
+
+def update_note(state_dir: Path, note_id: str, robot: str, text: str) -> dict:
+    text = _note_text(text)
+    con = _db(state_dir)
+    try:
+        cur = con.execute(
+            "UPDATE robot_notes SET text=?, updated_at=? WHERE id=? AND robot=?", (text, _now(), note_id, robot)
+        )
+        if not cur.rowcount:
+            raise StoreError("not found", 404)
+        return _row(con.execute("SELECT * FROM robot_notes WHERE id=?", (note_id,)).fetchone())
+    finally:
+        con.close()
+
+
+def delete_note(state_dir: Path, note_id: str, robot: str) -> None:
+    con = _db(state_dir)
+    try:
+        cur = con.execute("DELETE FROM robot_notes WHERE id=? AND robot=?", (note_id, robot))
+    finally:
+        con.close()
+    if not cur.rowcount:
+        raise StoreError("not found", 404)
 
 
 def delete_conversation(state_dir: Path, conv_id: str) -> None:
