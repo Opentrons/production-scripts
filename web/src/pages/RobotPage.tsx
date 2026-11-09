@@ -70,6 +70,7 @@ export function RobotPage() {
             </div>
           )}
           {detail.isError && <Banner type="error" marginTop="1rem">{(detail.error as Error).message}</Banner>}
+          {data && <>
           <PromptInput
             className="mt-5 [&_[data-slot=input-group]]:rounded-2xl [&_[data-slot=input-group]]:bg-card [&_[data-slot=input-group]]:shadow-sm"
             onSubmit={({ text }) => {
@@ -102,7 +103,7 @@ export function RobotPage() {
                   <span className="nums shrink-0 text-muted-foreground">{ago(chat.updated_at)}</span>
                 </Link>
               ))}
-              {data && !chats.length && <StyledText desktopStyle="bodyDefaultRegular" className="py-10 text-center text-muted-foreground">{t("robots.noChats")}</StyledText>}
+              {!chats.length && <StyledText desktopStyle="bodyDefaultRegular" className="py-10 text-center text-muted-foreground">{t("robots.noChats")}</StyledText>}
             </TabsContent>
             <TabsContent value="activity" className="grid gap-1">
               {runs.map((run) => (
@@ -118,8 +119,9 @@ export function RobotPage() {
               {fleet.isSuccess && !runs.length && <StyledText desktopStyle="bodyDefaultRegular" className="py-10 text-center text-muted-foreground">{t("robots.noActivity")}</StyledText>}
             </TabsContent>
           </Tabs>
+          </>}
         </div>
-        <Notes robot={robot} notes={data?.notes || []} />
+        {data && <Notes robot={robot} notes={data.notes} />}
       </div>
     </div>
   );
