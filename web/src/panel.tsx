@@ -5,7 +5,7 @@ export const LIVE_TAB = "live";
 /** A live tab's id is LIVE_TAB and an odd tab's id is its robot, so each has one tab; terminal ids are unique. */
 export type PanelTab = { id: string; kind: "live" | "odd" | "terminal"; robot: string };
 
-/** `active: null` shows the launcher. The panel opens on every load; hiding it lasts until reload. */
+/** `active: null` shows the launcher. The panel starts collapsed; opening it lasts until reload. */
 type Saved = { open: boolean; tabs: PanelTab[]; active: string | null };
 
 type Panel = Saved & {
@@ -36,9 +36,9 @@ function load(): Saved {
     const tabs = (Array.isArray(saved?.tabs) ? saved.tabs : []).map(parseTab).filter((tab) => tab !== null);
     for (const tab of tabs) if (tab.kind === "terminal") restoredTabs.add(tab.id);
     const active = saved?.active && tabs.some((tab) => tab.id === saved.active) ? saved.active : null;
-    return { open: true, tabs, active };
+    return { open: false, tabs, active };
   } catch {
-    return { open: true, tabs: [], active: null };
+    return { open: false, tabs: [], active: null };
   }
 }
 
