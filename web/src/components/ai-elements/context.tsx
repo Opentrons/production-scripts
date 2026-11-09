@@ -62,7 +62,7 @@ export const Context = ({
   );
 };
 
-const ContextIcon = () => {
+export const ContextIcon = () => {
   const { usedTokens, maxTokens } = useContextValue();
   const circumference = 2 * Math.PI * ICON_RADIUS;
   const usedPercent = usedTokens / maxTokens;

@@ -496,6 +496,16 @@
     "waitingOne": "正在等待 {{count}} 个子智能体完成…",
     "waitingMany": "正在等待 {{count}} 个子智能体完成…",
     "pickingUp": "子智能体已完成。正在接收它们的结果…",
+    "context": {
+      "title": "上下文用量",
+      "full": "已用 {{percent}}%",
+      "tokens": "约 {{used}} / {{max}} tokens",
+      "system": "系统提示词",
+      "tools": "工具定义",
+      "skills": "技能",
+      "subagents": "子智能体定义",
+      "conversation": "对话"
+    },
     "suggestions": {
       "manager": [
         "本周机队表现如何？",

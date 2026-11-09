@@ -32,6 +32,7 @@ class Config:
     timeout_s: float = 60
     max_retries: int = 3
     max_turns: int = 10
+    context_window: int = 400_000
 
 
 def prompt(static: str, dynamic: str) -> str:
@@ -93,6 +94,7 @@ def load_config(path: Path | None = None) -> Config:
         ("timeout_s", float),
         ("max_retries", int),
         ("max_turns", int),
+        ("context_window", int),
     ):
         val = _pick(raw, f"model.{name}", name)
         if val is not None:

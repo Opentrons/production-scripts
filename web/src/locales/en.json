@@ -498,6 +498,16 @@
     "waitingOne": "Waiting for {{count}} sub-agent to finish…",
     "waitingMany": "Waiting for {{count}} sub-agents to finish…",
     "pickingUp": "Sub-agents finished. Picking up their results…",
+    "context": {
+      "title": "Context usage",
+      "full": "{{percent}}% full",
+      "tokens": "~{{used}} / {{max}} tokens",
+      "system": "System prompt",
+      "tools": "Tool definitions",
+      "skills": "Skills",
+      "subagents": "Sub-agent definitions",
+      "conversation": "Conversation"
+    },
     "suggestions": {
       "manager": [
         "How did the fleet do this week?",

@@ -5,6 +5,7 @@ model:
   reasoning_effort: high  # none|low|medium|high|xhigh|max
   api: responses
   max_turns: 20
+  context_window: 400000  # tokens; the chat composer's context ring is measured against it
 tracing:
   export_to_openai: false
   local_dir: /var/lib/abr/traces
