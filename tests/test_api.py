@@ -162,6 +162,57 @@ def main():
                 assert stopped.json()["status"] == "cancel_requested"
                 assert abr_runner.get_run(tmp, run_id)["status"] == "cancelled"
 
+                body = {
+                    "name": "Weekday mornings",
+                    "robots": ["abr1", "abr5"],
+                    "mode": "12/7",
+                    "cron": "0 8 * * 1-5",
+                    "rtp": {"abr5": {"MiSeq Library Preparation Protocol": {"dot_bottom": 0.3}}},
+                    "release_robots": ["abr5"],
+                }
+                made = client.post("/api/automations", json=body)
+                assert made.status_code == 200, made.text
+                auto = made.json()
+                assert auto["next_run"] and auto["created_by"] == "maria (operator)"
+                assert client.post("/api/automations", json={**body, "cron": "soon"}).status_code == 400
+                edited = client.put(f"/api/automations/{auto['automation_id']}", json={**body, "robots": ["abr5"], "release_robots": []})
+                assert edited.status_code == 200 and edited.json()["robots"] == ["abr5"], edited.text
+                assert client.put("/api/automations/nope", json=body).status_code == 404
+                ran = client.post(f"/api/automations/{auto['automation_id']}/run")
+                assert ran.status_code == 200, ran.text
+                (abr5_run,) = ran.json()["started"].values()
+                assert json.loads(abr_runner.get_run(tmp, abr5_run)["params"])["rtp"] == {"MiSeq Library Preparation Protocol": {"dot_bottom": 0.3}}
+                assert ran.json()["started"] and client.post(f"/api/automations/{auto['automation_id']}/run").json() == {"started": {"abr5": None}}
+                assert [a["name"] for a in client.get("/api/automations").json()] == ["Weekday mornings"]
+
+                from abr_orchestrator import robots_api
+
+                legs_seen = []
+
+                async def fake_parameters(ip, legs, client):
+                    legs_seen.append((ip, legs))
+                    return [{"leg": "forward", "protocol": legs[0][1], "protocol_id": "p", "parameters": []}]
+
+                old_parameters, robots_api.protocol_parameters = robots_api.protocol_parameters, fake_parameters
+                try:
+                    assert client.get("/api/fleet/abr5/parameters").status_code == 200
+                    assert legs_seen == [("10.14.19.67", [
+                        ("forward", "MiSeq Library Preparation Protocol", "10/6/26"),
+                        ("reverse", "Reverse MiSeq Library Preparation", "10/6/26"),
+                    ])], legs_seen
+                    assert client.get("/api/fleet/nope/parameters").status_code == 404
+                finally:
+                    robots_api.protocol_parameters = old_parameters
+
+                client.cookies.clear()
+                _login(client, "mgr-token")
+                assert client.post("/api/automations", json=body).status_code == 403
+                assert client.delete(f"/api/automations/{auto['automation_id']}").status_code == 403
+                client.cookies.clear()
+                _login(client, "op-token")
+                assert client.delete(f"/api/automations/{auto['automation_id']}").status_code == 204
+                assert client.get("/api/automations").json() == []
+
                 from abr_orchestrator import store
 
                 art = store.save_artifact(tmp, "conv-x", "abr6 / run summary", "# Hi", "maria (operator)")

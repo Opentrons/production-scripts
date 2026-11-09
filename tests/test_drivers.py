@@ -341,6 +341,143 @@ def test_missing_control_sends_screen_agents_then_retries():
         launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row = real
 
 
+class _Response:
+    def __init__(self, body, status=200):
+        self.body, self.status_code, self.ok, self.text = body, status, status < 400, str(body)
+
+    def json(self):
+        return self.body
+
+    def raise_for_status(self):
+        if not self.ok:
+            import requests
+
+            raise requests.HTTPError(str(self.status_code))
+
+
+def test_rtp_values_create_the_run_instead_of_the_setup_screens():
+    taps, made, routes = [], [], []
+    pid = "2ccd6f79-a626-4000-83b9-25e17c95b0df"
+
+    async def tap(page, target, timeout):
+        taps.append(target if isinstance(target, str) else "locator")
+
+    class Page:
+        robot_ip = "10.0.0.5"
+
+        def get_by_role(self, *_args, **_kwargs):
+            return type("L", (), {"first": "locator"})()
+
+        async def evaluate(self, _script):
+            return f"#/protocols/{pid}"
+
+    async def protocol_row(*_args, **_kwargs):
+        return "row"
+
+    async def goto_route(page, route):
+        routes.append(route)
+
+    real = launch_mod.tap, launch_mod.protocol_row, launch_mod.create_run, launch_mod.goto_route
+    launch_mod.tap, launch_mod.protocol_row, launch_mod.goto_route = tap, protocol_row, goto_route
+    launch_mod.create_run = lambda ip, protocol_id, values: made.append((ip, protocol_id, values)) or "run-1"
+    try:
+        plain = launch_mod.Launch(Page(), "P", "1/1/26", setup_steps=["CSV File"])
+        assert [label for label, _ in plain.steps()][1:4] == ["Start setup", "CSV File", "Confirm values"]
+        launch = launch_mod.Launch(Page(), "P", "1/1/26", setup_steps=["CSV File"])
+        launch.rtp = {"dot_bottom": 0.3}
+        labels = [label for label, _ in launch.steps()]
+        assert labels[1] == launch_mod.CREATE_RUN and not {"Start setup", "CSV File", "Confirm values"} & set(labels)
+        asyncio.run(launch.run())
+        assert made == [("10.0.0.5", pid, {"dot_bottom": 0.3})] and routes == ["#/runs/run-1/setup"]
+        assert taps == ["row", "Labware Offsets", "Apply offsets", "locator", "locator", "locator"], taps
+    finally:
+        launch_mod.tap, launch_mod.protocol_row, launch_mod.create_run, launch_mod.goto_route = real
+
+
+def test_create_run_keeps_the_csv_the_protocol_last_used():
+    posted = []
+
+    class Requests:
+        def get(self, url, **_kwargs):
+            if url.endswith("/protocols/p1"):
+                return _Response({"data": {"analysisSummaries": [{"id": "a0"}, {"id": "a1"}]}})
+            assert url.endswith("/analyses/a1"), url
+            params = [{"variableName": "csv", "type": "csv_file", "file": {"id": "f1"}}, {"variableName": "n", "type": "int"}]
+            return _Response({"data": {"runTimeParameters": params}})
+
+        def post(self, url, json, **_kwargs):
+            posted.append((url, json))
+            return _Response({"data": {"id": "r1"}}, 201)
+
+    real, launch_mod.requests = launch_mod.requests, Requests()
+    try:
+        assert launch_mod.create_run("10.0.0.5", "p1", {"n": 8}) == "r1"
+    finally:
+        launch_mod.requests = real
+    assert posted == [(
+        "http://10.0.0.5:31950/runs",
+        {"data": {"protocolId": "p1", "runTimeParameterValues": {"n": 8}, "runTimeParameterFiles": {"csv": "f1"}}},
+    )]
+
+
+def test_update_robot_sends_the_release_and_waits_for_it():
+    import requests
+
+    from utils import update as update_mod
+
+    calls, versions = [], ["10.0.0", "10.0.0", "10.1.0"]
+
+    class Requests:
+        RequestException = requests.RequestException
+
+        def get(self, url, **_kwargs):
+            calls.append(("get", url.split(":31950")[-1]))
+            if url.endswith("/health"):
+                return _Response({"api_version": versions.pop(0) if len(versions) > 1 else versions[0]})
+            return _Response({"stage": "writing"})
+
+        def post(self, url, **kwargs):
+            path = url.split(":31950")[-1]
+            calls.append(("post", path))
+            if path == "/server/update/begin" and calls.count(("post", path)) == 1:
+                return _Response({"error": "session-already-active"}, 409)
+            if path.endswith("/file"):
+                assert "system-update.zip" in kwargs["files"]
+            return _Response({"token": "t1"}, 201)
+
+    with tempfile.NamedTemporaryFile(suffix=".zip") as zipfile:
+        real = update_mod.requests, update_mod.system_zip, update_mod.POLL_S
+        update_mod.requests, update_mod.POLL_S = Requests(), 0
+        update_mod.system_zip = lambda tag: Path(zipfile.name)
+        try:
+            assert update_mod.update_robot("10.0.0.5", "v10.1.0") is True
+            assert [c for c in calls if c[0] == "post"] == [
+                ("post", "/server/update/begin"),
+                ("post", "/server/update/cancel"),
+                ("post", "/server/update/begin"),
+                ("post", "/server/update/t1/file"),
+            ], calls
+            calls.clear()
+            versions[:] = ["10.2.0-alpha.5"]
+            assert update_mod.update_robot("10.0.0.5", "v10.1.1") is False, "never downgrades"
+            assert calls == [("get", "/health")]
+        finally:
+            update_mod.requests, update_mod.system_zip, update_mod.POLL_S = real
+
+
+def test_release_updates_the_robot_before_the_loop():
+    updated = []
+    real = soak.update_robot
+    soak.update_robot = lambda ip, tag: updated.append((ip, tag))
+    os.environ["ABR_RELEASE"] = "v10.1.0"
+    try:
+        mod, events = _drive("abr5", outcomes=["completed"])
+    finally:
+        soak.update_robot = real
+        del os.environ["ABR_RELEASE"]
+    assert updated == [(mod.ROBOT_IP, "v10.1.0")] and events[0][0] == "connect"
+
+
 def main():
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -144,6 +144,39 @@ def read_protocol_file(ip: str, protocol_id: str, name: str) -> bytes:
     return done.stdout
 
 
+def _date_added(created_at) -> str:
+    """The ODD's Date Added for an upload, like 10/6/26, in this host's time zone (the lab's)."""
+    when = datetime.fromisoformat(str(created_at).replace("Z", "+00:00")).astimezone()
+    return f"{when.month}/{when.day}/{when.year % 100}"
+
+
+async def protocol_parameters(ip: str, launches, client) -> list[dict]:
+    """Runtime parameters of each protocol a driver launches, from the robot's latest analysis.
+
+    launches is [(leg, protocol name, date added)]. The upload with that name and Date Added wins,
+    else the newest with that name. parameters is None when the robot has no such protocol.
+    """
+    headers = {"opentrons-version": "*"}
+
+    async def get(path: str) -> dict:
+        response = await client.get(f"http://{ip}:31950{path}", headers=headers, timeout=10)
+        response.raise_for_status()
+        return response.json()["data"]
+
+    protocols = sorted(await get("/protocols"), key=lambda p: p.get("createdAt") or "")
+    found = []
+    for leg, name, date_added in launches:
+        named = [p for p in protocols if _protocol_name({"data": p}) == name]
+        protocol = next((p for p in reversed(named) if _date_added(p.get("createdAt")) == date_added), None)
+        protocol = protocol or (named[-1] if named else None)
+        parameters = None
+        if protocol and protocol.get("analysisSummaries"):
+            analysis = await get(f"/protocols/{protocol['id']}/analyses/{protocol['analysisSummaries'][-1]['id']}")
+            parameters = analysis.get("runTimeParameters") or []
+        found.append({"leg": leg, "protocol": name, "protocol_id": (protocol or {}).get("id"), "parameters": parameters})
+    return found
+
+
 ODD_CDP_PORT = 9223
 
 

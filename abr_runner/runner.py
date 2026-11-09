@@ -1,8 +1,8 @@
 """One supervised process per robot driver. No LLM.
 
 The driver already loops forever, so a run is that process, not one protocol.
-Cron is ignored: this lab restarts on an interval. Cancel stops the local
-process group only and leaves the robot alone.
+schedules restart a driver on an interval; cron lives in abr_runner.automations.
+Cancel stops the local process group only and leaves the robot alone.
 """
 
 from __future__ import annotations
@@ -34,6 +34,9 @@ _DRIVER_SCHEMA = {
     "properties": {
         "mode": {"enum": ["24/7", "12/7"], "default": "24/7"},
         "start": {"enum": ["forward", "reverse", "resume", "next"]},
+        # Not positional: the driver reads these from its environment.
+        "rtp": {"type": "object", "env": "ABR_RTP"},
+        "release": {"type": "string", "env": "ABR_RELEASE"},
     },
 }
 # The lab's robots.
@@ -641,6 +644,12 @@ def version_matches(query: str, version: str | None) -> bool:
     return v_rel[: len(q_rel)] == q_rel
 
 
+def version_key(text: str | None) -> tuple:
+    """Sorts versions: 10.1.0-alpha.6 < 10.1.0 < 10.1.1."""
+    release, pre = _version_parts(text)
+    return release, not pre, [int(tok) if tok.isdigit() else tok for tok in pre]
+
+
 def query_outcomes(
     state_dir: Path,
     robot_ip: str | None = None,
@@ -896,6 +905,8 @@ def _argv(run: dict) -> list[str]:
     params = json.loads(run["params"] or "{}")
     # Params are positional, so a missing earlier param takes its default.
     for key, spec in props.items():
+        if "env" in spec:
+            continue
         value = params.get(key, spec.get("default"))
         if value is None:
             break
@@ -1055,6 +1066,11 @@ def execute(state_dir: Path, run_id: str) -> dict:
     env["ABR_RUN_ID"] = run_id
     env["ABR_RUN_DIR"] = str(run_dir)
     env["ABR_STATE_DIR"] = str(state_dir)
+    params = json.loads(run["params"] or "{}")
+    for key, spec in (json.loads(run["params_schema"]).get("properties") or {}).items():
+        if "env" in spec and key in params:
+            value = params[key]
+            env[spec["env"]] = value if isinstance(value, str) else json.dumps(value)
     out_f = open(out_path, "wb")
     err_f = open(err_path, "wb")
     cfg = _cfg()
@@ -1283,7 +1299,9 @@ def tick(state_dir: Path) -> int:
         finally:
             con.close()
         added += 1
-    return added
+    from abr_runner import automations
+
+    return added + automations.tick(state_dir)
 
 
 def cleanup(state_dir: Path) -> int:

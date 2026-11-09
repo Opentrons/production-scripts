@@ -1,4 +1,7 @@
-"""The forward/reverse loop every driver runs. utils.checkpoint records where it is."""
+"""The forward/reverse loop every driver runs. utils.checkpoint records where it is.
+
+With ABR_RELEASE set (an automation after a new release), the robot is put on that release first.
+"""
 
 import asyncio
 import os
@@ -12,6 +15,7 @@ from agent import agent_runner
 from utils.checkpoint import LEGS, load_checkpoint, resume_point, save
 from utils.page import connect, on_run_screen, reset, wait_for_run_outcome
 from utils.shift import Shift
+from utils.update import update_robot
 
 
 def _robot_get(robot_ip, path):
@@ -83,6 +87,8 @@ async def soak(robot_ip, launches, hours=None, start=None):
     A run that pauses in error recovery is ticketed, then the driver stops with RecoveryPause instead
     of cancelling it. Resuming waits for that run to end; its first outcome is not ticketed again.
     """
+    if os.environ.get("ABR_RELEASE"):
+        await asyncio.to_thread(update_robot, robot_ip, os.environ["ABR_RELEASE"])
     shift = Shift(robot_ip, hours)
     checkpoint = load_checkpoint(robot_ip)
     leg, phase = resume_point(checkpoint, start)

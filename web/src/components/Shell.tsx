@@ -28,6 +28,7 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/chat", label: "nav.chat", icon: "chat" },
   { to: "/fleet", label: "nav.fleet", icon: "flex-robot" },
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
+  { to: "/automations", label: "nav.automations", icon: "timer" },
   { to: "/reports", label: "nav.reports", icon: "folder-open" },
   { to: "/settings", label: "nav.settings", icon: "gear" },
 ];

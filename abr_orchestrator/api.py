@@ -530,6 +530,97 @@ async def start_driver(script_id: str, request: Request, user: User = Depends(cu
     return {"run_id": run_id}
 
 
+@app.get("/api/fleet/{script_id}/parameters")
+async def driver_parameters(script_id: str, user: User = Depends(current_user)):
+    """The runtime parameters of a driver's forward and reverse protocols, read from its robot."""
+    del user
+    import importlib
+
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+    from abr_runner.runner import CATALOG
+
+    if script_id not in dict(CATALOG):
+        raise HTTPException(404, "unknown driver")
+    driver = importlib.import_module(f"protocol_runs.{script_id}")
+    legs = [(leg, launch.protocol_name, launch.date_added) for leg, launch in zip(("forward", "reverse"), driver.launches(None))]
+    try:
+        async with httpx.AsyncClient() as client:
+            return await robots_api.protocol_parameters(driver.ROBOT_IP, legs, client)
+    except Exception:
+        raise HTTPException(502, f"{script_id} did not answer on port 31950") from None
+
+
+@app.get("/api/automations")
+def list_automations(user: User = Depends(current_user)):
+    del user
+    from abr_runner import automations
+
+    return automations.list_automations(_state())
+
+
+@app.post("/api/automations")
+async def create_automation(request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import automations
+
+    _require(user, _START_ROLES)
+    try:
+        saved = automations.save_automation(_state(), await request.json(), by=_user_label(user))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    store.audit(_state(), user, "create_automation", saved["automation_id"], saved["name"])
+    return saved
+
+
+@app.put("/api/automations/{automation_id}")
+async def edit_automation(automation_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import automations
+
+    _require(user, _START_ROLES)
+    try:
+        saved = automations.save_automation(_state(), await request.json(), automation_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    store.audit(_state(), user, "edit_automation", automation_id, saved["name"])
+    return saved
+
+
+@app.delete("/api/automations/{automation_id}")
+def delete_automation(automation_id: str, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import automations
+
+    _require(user, _START_ROLES)
+    try:
+        automations.delete_automation(_state(), automation_id)
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    store.audit(_state(), user, "delete_automation", automation_id, None)
+    return Response(status_code=204)
+
+
+@app.post("/api/automations/{automation_id}/run")
+def run_automation(automation_id: str, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import automations
+
+    _require(user, _START_ROLES)
+    try:
+        automation = automations.get_automation(_state(), automation_id)
+        started = automations.fire(_state(), automation, by=_user_label(user))
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    store.audit(_state(), user, "run_automation", automation_id, json.dumps(started))
+    return {"started": started}
+
+
 @app.get("/api/runs")
 def runs(
     script_id: str | None = None,

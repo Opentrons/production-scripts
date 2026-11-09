@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, ChatJobs, Conversation, DriverMode, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -63,6 +63,16 @@ export const api = {
       body: JSON.stringify({ reason: "from the fleet page", params: { mode } }),
     }),
   cancel: (runId: string) => read<{ status: string; run_id: string }>(`/api/runs/${runId}/cancel`, { method: "POST" }),
+  driverParameters: (scriptId: string) => read<DriverParameters>(`/api/fleet/${encodeURIComponent(scriptId)}/parameters`),
+  automations: () => read<Automation[]>("/api/automations"),
+  saveAutomation: (draft: AutomationDraft, id?: string) =>
+    read<Automation>(id ? `/api/automations/${encodeURIComponent(id)}` : "/api/automations", {
+      method: id ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(draft),
+    }),
+  deleteAutomation: (id: string) => read<void>(`/api/automations/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runAutomation: (id: string) => read<{ started: Record<string, string | null> }>(`/api/automations/${encodeURIComponent(id)}/run`, { method: "POST" }),
   artifacts: (q: string) => read<ArtifactRow[]>(`/api/artifacts?q=${encodeURIComponent(q)}`),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
   artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
