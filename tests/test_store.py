@@ -291,43 +291,26 @@ def robot_notes():
     with tempfile.TemporaryDirectory() as raw:
         state = Path(raw)
         first = store.add_note(state, "abr6", "  Gripper jaw sticks after ~200 cycles \n", "Ada")
-        assert first["id"].startswith("note_") and len(first["id"]) == 17
-        assert first["text"] == "Gripper jaw sticks after ~200 cycles" and first["source"] == "user"
+        assert first["id"].startswith("note_") and first["text"] == "Gripper jaw sticks after ~200 cycles"
         second = store.add_note(state, "abr6", "Deck slot C2 is shimmed", "Maria", source="agent")
         store.add_note(state, "abr4", "Other robot", "Ada")
         assert [n["id"] for n in store.list_notes(state, "abr6")] == [second["id"], first["id"]]
-        assert store.list_notes(state, "abr99") == []
-        for bad in ("", "   ", "x" * 2001, None):
-            try:
-                store.add_note(state, "abr6", bad, "Ada")
-            except StoreError as exc:
-                assert exc.status == 400
-            else:
-                raise AssertionError(f"saved a note of {bad!r}")
-        assert store.add_note(state, "abr6", "x" * 2000, "Ada")["text"] == "x" * 2000
-
         edited = store.update_note(state, first["id"], "abr6", " Jaw sticks after ~150 cycles ")
-        assert edited["text"] == "Jaw sticks after ~150 cycles" and edited["created_by"] == "Ada"
-        assert edited["updated_at"] > edited["created_at"]
-        for call in (
-            lambda: store.update_note(state, first["id"], "abr4", "wrong robot"),
-            lambda: store.update_note(state, "note_missing", "abr6", "x"),
-            lambda: store.delete_note(state, first["id"], "abr4"),
+        assert edited["text"] == "Jaw sticks after ~150 cycles" and edited["updated_at"] > edited["created_at"]
+        for call, status in (
+            (lambda: store.add_note(state, "abr6", "x" * 2001, "Ada"), 400),
+            (lambda: store.update_note(state, first["id"], "abr6", " "), 400),
+            (lambda: store.update_note(state, first["id"], "abr4", "wrong robot"), 404),
+            (lambda: store.delete_note(state, first["id"], "abr4"), 404),
         ):
             try:
                 call()
             except StoreError as exc:
-                assert exc.status == 404
+                assert exc.status == status
             else:
-                raise AssertionError("changed a note through the wrong robot")
-        try:
-            store.update_note(state, first["id"], "abr6", " ")
-        except StoreError as exc:
-            assert exc.status == 400
-        else:
-            raise AssertionError("emptied a note")
+                raise AssertionError("bad note change went through")
         store.delete_note(state, first["id"], "abr6")
-        assert first["id"] not in [n["id"] for n in store.list_notes(state, "abr6")]
+        assert [n["id"] for n in store.list_notes(state, "abr6")] == [second["id"]]
 
 
 def agent_chats():

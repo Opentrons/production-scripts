@@ -474,18 +474,17 @@ def robots(user: User = Depends(current_user)):
     del user
     from abr_orchestrator import store
 
-    counts = store.robot_counts(_state())
-    empty = {"note_count": 0, "chat_count": 0, "last_chat_at": None}
-    return [
-        {
-            "robot": row["robot"],
-            "ip": row["ip"],
-            "model": row["model"],
-            "reachable": row["reachable"],
-            **counts.get(row["robot"], empty),
-        }
-        for row in _robot_rows()
-    ]
+    convs = store.list_conversations(_state())
+    out = []
+    for row in _robot_rows():
+        chats = [conv for conv in convs if conv["robot"] == row["robot"]]
+        out.append({
+            **{key: row[key] for key in ("robot", "ip", "model", "reachable")},
+            "note_count": len(store.list_notes(_state(), row["robot"])),
+            "chat_count": len(chats),
+            "last_chat_at": chats[0]["updated_at"] if chats else None,
+        })
+    return out
 
 
 @app.get("/api/robots/{robot}")

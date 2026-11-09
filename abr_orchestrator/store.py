@@ -620,13 +620,10 @@ def get_artifact(state_dir: Path, artifact_id: str) -> dict:
     return _row(row)
 
 
-_NOTE_MAX = 2000
-
-
 def _note_text(text) -> str:
-    text = (text or "").strip() if isinstance(text, str) else ""
-    if not text or len(text) > _NOTE_MAX:
-        raise StoreError(f"a note is 1 to {_NOTE_MAX} characters", 400)
+    text = text.strip() if isinstance(text, str) else ""
+    if not 1 <= len(text) <= 2000:
+        raise StoreError("a note is 1 to 2000 characters", 400)
     return text
 
 
@@ -640,24 +637,6 @@ def list_notes(state_dir: Path, robot: str) -> list[dict]:
     finally:
         con.close()
     return [_row(row) for row in rows]
-
-
-def robot_counts(state_dir: Path) -> dict[str, dict]:
-    """note_count, chat_count and last_chat_at for every robot that has a note or a chat."""
-    con = _db(state_dir)
-    try:
-        chats = con.execute(
-            "SELECT robot, COUNT(*) AS n, MAX(updated_at) AS last FROM conversations WHERE robot IS NOT NULL GROUP BY robot"
-        ).fetchall()
-        notes = con.execute("SELECT robot, COUNT(*) AS n FROM robot_notes GROUP BY robot").fetchall()
-    finally:
-        con.close()
-    found: dict[str, dict] = {}
-    for row in chats:
-        found[row["robot"]] = {"note_count": 0, "chat_count": row["n"], "last_chat_at": row["last"]}
-    for row in notes:
-        found.setdefault(row["robot"], {"note_count": 0, "chat_count": 0, "last_chat_at": None})["note_count"] = row["n"]
-    return found
 
 
 def add_note(state_dir: Path, robot: str, text: str, created_by: str, source: str = "user") -> dict:
