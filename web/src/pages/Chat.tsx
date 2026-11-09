@@ -5,6 +5,7 @@ import { useChat } from "@ai-sdk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
+import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -78,6 +79,19 @@ function hasVisibleContent(parts: UiPart[]) {
   return parts.some((part) => ((part.type === "text" || part.type === "reasoning") && !!part.text) || part.type.startsWith("tool-") || part.type === "dynamic-tool");
 }
 
+function Heading() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-center gap-3 text-center">
+      <span className="flex size-12 items-center justify-center rounded-2xl bg-sidebar text-white">
+        <Icon name="ot-logo" size="1.75rem" />
+      </span>
+      <StyledText desktopStyle="headingLargeBold" as="h1">{t("chat.title")}</StyledText>
+      <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("chat.subtitle")}</StyledText>
+    </div>
+  );
+}
+
 function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: string) => void }) {
   const { t } = useTranslation();
   const suggestions = t(`chat.suggestions.${role}`, { returnObjects: true }) as string[];
@@ -86,17 +100,11 @@ function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: 
       {show && (
         <motion.div
           key="hero"
-          className="flex min-h-[60vh] flex-col items-center justify-center gap-6 py-10 text-center"
+          className="flex min-h-[60vh] flex-col items-center justify-center gap-6 py-10"
           exit={{ opacity: 0, y: -32, scale: 0.96, filter: "blur(4px)" }}
           transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }}
         >
-          <div className="flex flex-col items-center gap-3">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-sidebar text-white">
-              <Icon name="ot-logo" size="2rem" />
-            </span>
-            <StyledText desktopStyle="displayBold" as="h1">{t("chat.title")}</StyledText>
-            <StyledText desktopStyle="bodyLargeRegular" className="text-muted-foreground">{t("chat.subtitle")}</StyledText>
-          </div>
+          <Heading />
           <Suggestions className="mx-auto">
             {suggestions.map((item) => (
               <Suggestion key={item} suggestion={item} onClick={onAsk} />
@@ -112,37 +120,47 @@ function Composer({
   status,
   holding = false,
   context,
+  centered = false,
   onSubmit,
   onStop,
 }: {
   status?: ReturnType<typeof useChat>["status"];
   holding?: boolean;
   context?: Usage;
+  centered?: boolean;
   onSubmit: (text: string) => void;
   onStop?: () => void;
 }) {
   const { t } = useTranslation();
   const busy = status === "submitted" || status === "streaming";
   return (
-    <div className="border-t bg-card py-3">
-      <div className={COLUMN}>
-        <PromptInput className="rounded-xl" onSubmit={({ text }) => onSubmit(text)}>
-          <PromptInputTextarea
-            id="composer"
-            className="min-h-11 px-3.5 pt-3 pb-1 text-[15px] leading-6"
-            placeholder={holding ? t("chat.holding") : t("chat.placeholder")}
+    <motion.div layoutId="composer" transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }} className="w-full">
+      <PromptInput
+        className="[&_[data-slot=input-group]]:rounded-2xl [&_[data-slot=input-group]]:bg-card [&_[data-slot=input-group]]:shadow-sm"
+        onSubmit={({ text }) => onSubmit(text)}
+      >
+        <PromptInputTextarea
+          id="composer"
+          className={`px-4 pt-3.5 pb-1 text-[15px] leading-6 ${centered ? "min-h-20" : "min-h-11"}`}
+          placeholder={holding ? t("chat.holding") : t("chat.placeholder")}
+          disabled={holding}
+          autoFocus={centered}
+          onKeyDown={(event) => event.key === "Escape" && busy && onStop?.()}
+        />
+        <PromptInputFooter className="justify-end px-2.5 pt-0 pb-2.5">
+          {context && <ContextUsage usage={context} className="mr-auto" />}
+          <PromptInputSubmit
+            status={status}
+            onStop={onStop}
             disabled={holding}
-            onKeyDown={(event) => event.key === "Escape" && busy && onStop?.()}
-          />
-          <PromptInputFooter className="justify-end px-2 pt-0 pb-2">
-            {context && <ContextUsage usage={context} className="mr-auto" />}
-            <PromptInputSubmit status={status} onStop={onStop} disabled={holding} size="sm" className="h-8 rounded-md px-3">
-              {busy ? t("common.stop") : t("common.send")}
-            </PromptInputSubmit>
-          </PromptInputFooter>
-        </PromptInput>
-      </div>
-    </div>
+            aria-label={busy ? t("common.stop") : t("common.send")}
+            className="size-8 rounded-full"
+          >
+            {busy ? <SquareIcon className="size-3.5 fill-current" /> : <ArrowUpIcon className="size-4" />}
+          </PromptInputSubmit>
+        </PromptInputFooter>
+      </PromptInput>
+    </motion.div>
   );
 }
 
@@ -380,7 +398,9 @@ function Thread({
           </div>
         </div>
       )}
-      <Composer status={chat.status} holding={holding} context={context} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />
+      <div className={`${COLUMN} shrink-0 pt-2 pb-4`}>
+        <Composer status={chat.status} holding={holding} context={context} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />
+      </div>
     </div>
     <AnimatePresence initial={false}>
       {openArtifact && (
@@ -426,6 +446,7 @@ function HistoryGate({ conversationId, draft }: { conversationId: string; draft:
 }
 
 function Starter() {
+  const { t } = useTranslation();
   const { user } = useSession();
   const navigate = useNavigate();
   const role = user?.role || "operator";
@@ -438,14 +459,18 @@ function Starter() {
     void navigate({ to: "/chat/$conversationId", params: { conversationId: newId() }, search: { draft: next } });
   }
 
+  const suggestions = t(`chat.suggestions.${role}`, { returnObjects: true }) as string[];
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <Conversation className="min-h-0 flex-1">
-        <ConversationContent className={`${COLUMN} py-6`}>
-          <Hero show role={role} onAsk={ask} />
-        </ConversationContent>
-      </Conversation>
-      <Composer onSubmit={ask} />
+    <div className="flex h-full min-h-0 flex-col items-center justify-center overflow-auto py-10">
+      <div className="flex w-full max-w-2xl flex-col items-center gap-6 px-4 md:px-6">
+        <Heading />
+        <Composer centered onSubmit={ask} />
+        <div className="flex flex-wrap justify-center gap-2">
+          {suggestions.map((item) => (
+            <Suggestion key={item} suggestion={item} onClick={ask} className="bg-card text-muted-foreground hover:text-foreground" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
