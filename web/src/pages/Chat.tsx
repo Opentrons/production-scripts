@@ -3,12 +3,14 @@ import { Input } from "@/components/ui/input";
 import { Icon, InlineNotification, StyledText } from "@opentrons/components";
 import { useChat } from "@ai-sdk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useTier } from "@/hooks/use-tier";
 import { roleLabel } from "../i18n";
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
@@ -22,6 +24,7 @@ import { SubagentCard, SubagentHold, type SubagentState } from "../components/Su
 import { Thinking } from "../components/Thinking";
 import { api } from "../lib/api";
 import { newId } from "../lib/id";
+import { robotName } from "../lib/robot";
 import { isSubAgent } from "../lib/tool-labels";
 import type { ArtifactRef, ContextUsage as Usage, Role, UiPart } from "../lib/types";
 import { useSession } from "../session";
@@ -116,11 +119,28 @@ function Hero({ show, role, onAsk }: { show: boolean; role: Role; onAsk: (text: 
   );
 }
 
+function RobotChip({ robot }: { robot: string }) {
+  const { t } = useTranslation();
+  const detail = useQuery({ queryKey: ["robot", robot], queryFn: () => api.robot(robot) });
+  const name = robotName(robot);
+  return (
+    <Link
+      to="/robots/$robot"
+      params={{ robot }}
+      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-secondary px-2.5 text-[13px] font-semibold text-foreground hover:bg-accent"
+    >
+      <Icon name="deck-map" size="0.875rem" />
+      {detail.data ? t("robots.chipNotes", { name, count: detail.data.notes.length }) : name}
+    </Link>
+  );
+}
+
 function Composer({
   status,
   holding = false,
   context,
   centered = false,
+  robot = null,
   onSubmit,
   onStop,
 }: {
@@ -128,6 +148,7 @@ function Composer({
   holding?: boolean;
   context?: Usage;
   centered?: boolean;
+  robot?: string | null;
   onSubmit: (text: string) => void;
   onStop?: () => void;
 }) {
@@ -142,13 +163,16 @@ function Composer({
         <PromptInputTextarea
           id="composer"
           className={`px-4 pt-3.5 pb-1 text-[15px] leading-6 ${centered ? "min-h-20" : "min-h-11"}`}
-          placeholder={holding ? t("chat.holding") : t("chat.placeholder")}
+          placeholder={holding ? t("chat.holding") : robot ? t("robots.askPlaceholder", { name: robotName(robot) }) : t("chat.placeholder")}
           disabled={holding}
           autoFocus={centered}
           onKeyDown={(event) => event.key === "Escape" && busy && onStop?.()}
         />
         <PromptInputFooter className="justify-end px-2.5 pt-0 pb-2.5">
-          {context && <ContextUsage usage={context} className="mr-auto" />}
+          <div className="mr-auto flex min-w-0 items-center gap-2">
+            {robot && <RobotChip robot={robot} />}
+            {context && <ContextUsage usage={context} />}
+          </div>
           <PromptInputSubmit
             status={status}
             onStop={onStop}
@@ -167,10 +191,12 @@ function Composer({
 function Thread({
   conversationId,
   draft,
+  newRobot,
   initial,
 }: {
   conversationId: string;
   draft: string;
+  newRobot: string | null;
   initial: Array<{ id: string; role: string; parts: UiPart[] }>;
 }) {
   const { t } = useTranslation();
@@ -178,19 +204,29 @@ function Thread({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: api.conversations });
-  const savedTitle = conversations.data?.find((item) => item.id === conversationId)?.title || "";
+  const saved = conversations.data?.find((item) => item.id === conversationId);
+  const savedTitle = saved?.title || "";
+  const robot = saved?.robot || newRobot;
   const [title, setTitle] = useState<string | null>(null);
   const shownTitle = title ?? savedTitle;
   const [editing, setEditing] = useState(false);
+  const tier = useTier();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("page-title")), [tier]);
   const [openArtifact, setOpenArtifact] = useState<ArtifactRef | null>(null);
   const role = user?.role || "operator";
-  const refreshList = () => void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+  const refreshList = () => {
+    void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    if (!robot) return;
+    void queryClient.invalidateQueries({ queryKey: ["robot", robot] });
+    void queryClient.invalidateQueries({ queryKey: ["robots"] });
+  };
   const [resume] = useState(!draft);
   const chat = useChat({
     id: conversationId,
     messages: initial as never,
     resume,
-    transport: new DefaultChatTransport({ api: "/api/chat", credentials: "same-origin" }),
+    transport: new DefaultChatTransport({ api: "/api/chat", credentials: "same-origin", body: newRobot ? { robot: newRobot } : undefined }),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {
       if (part.type !== "data-title") return;
@@ -299,9 +335,42 @@ function Thread({
     void chat.sendMessage({ text: next });
   }
 
+  const heading = (
+    <div className="flex min-w-0 items-center">
+      {robot && (
+        <nav aria-label={t("common.breadcrumb")} className="flex shrink-0 items-center gap-1.5 pr-2 text-[13px] text-muted-foreground">
+          <Link to="/robots" className="hover:text-foreground">{t("nav.robots")}</Link>
+          <span aria-hidden>/</span>
+          <Link to="/robots/$robot" params={{ robot }} className="font-semibold hover:text-foreground">{robotName(robot)}</Link>
+          <span aria-hidden>/</span>
+        </nav>
+      )}
+      {editing ? (
+        <Input
+          aria-label={t("chat.conversationTitle")}
+          className="h-8 max-w-md text-[15px] font-semibold"
+          value={shownTitle}
+          autoFocus
+          onChange={(event) => setTitle(event.target.value)}
+          onBlur={() => {
+            setEditing(false);
+            const next = shownTitle.trim();
+            if (next && next !== savedTitle) void api.rename(conversationId, next).then(refreshList);
+            else setTitle(null);
+          }}
+        />
+      ) : (
+        <Button variant="ghost" className={`${robot ? "-ml-1" : "-ml-3"} h-8 min-w-0 truncate text-[15px] font-semibold`} onClick={() => setEditing(true)}>
+          {shownTitle || t("chat.newConversation")}
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="relative flex h-full min-h-0">
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      {slot ? createPortal(heading, slot) : (
       <AnimatePresence initial={false}>
         {started && (
           <motion.header
@@ -311,30 +380,11 @@ function Thread({
             animate={{ height: 56, opacity: 1 }}
             transition={{ duration: 0.3, ease: [0.2, 0, 0, 1], delay: 0.15 }}
           >
-            <div className={`${COLUMN} flex h-14 items-center`}>
-              {editing ? (
-                <Input
-                  aria-label={t("chat.conversationTitle")}
-                  className="h-8 max-w-md text-[16px] font-semibold"
-                  value={shownTitle}
-                  autoFocus
-                  onChange={(event) => setTitle(event.target.value)}
-                  onBlur={() => {
-                    setEditing(false);
-                    const next = shownTitle.trim();
-                    if (next && next !== savedTitle) void api.rename(conversationId, next).then(refreshList);
-                    else setTitle(null);
-                  }}
-                />
-              ) : (
-                <Button variant="ghost" className="-ml-3 min-w-0 truncate text-[17px] font-bold" onClick={() => setEditing(true)}>
-                  {shownTitle || t("chat.newConversation")}
-                </Button>
-              )}
-            </div>
+            <div className={`${COLUMN} flex h-14 items-center`}>{heading}</div>
           </motion.header>
         )}
       </AnimatePresence>
+      )}
       <Conversation className="min-h-0 flex-1" aria-live="polite">
         <ConversationContent className={`${COLUMN} gap-6 py-6`}>
           <Hero show={!started} role={role} onAsk={send} />
@@ -399,7 +449,7 @@ function Thread({
         </div>
       )}
       <div className={`${COLUMN} shrink-0 pt-2 pb-4`}>
-        <Composer status={chat.status} holding={holding} context={context} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />
+        <Composer status={chat.status} holding={holding} context={context} robot={robot} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />
       </div>
     </div>
     <AnimatePresence initial={false}>
@@ -422,11 +472,11 @@ function Thread({
 
 export function ChatPage() {
   const params = useParams({ strict: false }) as { conversationId?: string };
-  const search = useSearch({ strict: false }) as { draft?: string };
+  const search = useSearch({ strict: false }) as { draft?: string; robot?: string };
   const id = params.conversationId;
   const draft = search.draft || "";
   if (!id) return <Starter />;
-  return <HistoryGate key={id} conversationId={id} draft={draft} />;
+  return <HistoryGate key={id} conversationId={id} draft={draft} robot={search.robot || null} />;
 }
 
 function LoadingConversation() {
@@ -434,15 +484,16 @@ function LoadingConversation() {
   return <p className="p-6 text-muted-foreground">{t("chat.loading")}</p>;
 }
 
-function HistoryGate({ conversationId, draft }: { conversationId: string; draft: string }) {
+function HistoryGate({ conversationId, draft, robot }: { conversationId: string; draft: string; robot: string | null }) {
   const [fresh] = useState(!!draft);
+  const [newRobot] = useState(fresh ? robot : null);
   const history = useQuery({
     queryKey: ["conversation", conversationId],
     queryFn: () => api.messages(conversationId),
     enabled: !fresh,
   });
   if (!fresh && !history.isFetchedAfterMount) return <LoadingConversation />;
-  return <Thread key={conversationId} conversationId={conversationId} draft={draft} initial={fresh ? [] : history.data || []} />;
+  return <Thread key={conversationId} conversationId={conversationId} draft={draft} newRobot={newRobot} initial={fresh ? [] : history.data || []} />;
 }
 
 function Starter() {

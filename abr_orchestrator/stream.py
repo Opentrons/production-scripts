@@ -318,8 +318,11 @@ def _context(user, conv_id: str):
             role: str
             conversation_id: str
             background: bool = False
+            name: str = ""
 
-    return OrchestratorContext(user_id=user.id, role=user.role, conversation_id=conv_id, background=True)
+    return OrchestratorContext(
+        user_id=user.id, role=user.role, conversation_id=conv_id, background=True, name=getattr(user, "name", "")
+    )
 
 
 def _max_turns() -> int:
@@ -440,7 +443,7 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
             meter = ContextMeter(sandbox, _context_window())
             state.result = result = Runner.run_streamed(
                 agent,
-                with_snapshot(run_input, user.id, user.role),
+                with_snapshot(run_input, user.id, user.role, conv.get("robot") if isinstance(conv, dict) else None),
                 context=ctx,
                 session=session,
                 max_turns=max_turns,

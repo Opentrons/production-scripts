@@ -85,6 +85,33 @@ export type Conversation = {
   id: string;
   title: string | null;
   updated_at: string;
+  robot: string | null;
+};
+
+export type Note = {
+  id: string;
+  robot: string;
+  text: string;
+  created_by: string;
+  source: "user" | "agent";
+  created_at: string;
+  updated_at: string;
+};
+
+export type RobotSummary = {
+  robot: string;
+  ip: string;
+  model: string | null;
+  reachable: boolean;
+  note_count: number;
+  chat_count: number;
+  last_chat_at: string | null;
+};
+
+export type RobotDetail = Pick<Robot, "robot" | "ip" | "reachable" | "active_driver" | "last_finished"> & {
+  model: string | null;
+  notes: Note[];
+  conversations: Conversation[];
 };
 
 export type RunRow = {

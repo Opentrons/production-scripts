@@ -35,6 +35,8 @@ _ALL = {
     "fix_driver",
     "apply_driver_fix",
     "fix_screen",
+    "robot_notes",
+    "save_robot_note",
 }
 _IP = "10.14.19.116"
 _USER = "ada"
@@ -316,7 +318,19 @@ def main():
         assert developer_tools == _ALL - {"cancel_run", "fix_screen"}
         assert operator_tools == _ALL and admin == _ALL
         approved = {tool.name for tool in tools.tools_for("operator") if tool.needs_approval}
-        assert approved == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen"}
+        assert approved == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen", "save_robot_note"}
+        assert store.required_roles_for("save_robot_note") == list(tools._ROLES)
+
+        from agents import RunContextWrapper
+
+        from abr_orchestrator.context import OrchestratorContext
+
+        lee = RunContextWrapper(OrchestratorContext("lee", "manager", "conv", name="Lee"))
+        saved = json.loads(_call(tools.save_robot_note, lee, "ABR6", " Jaw sticks after ~200 cycles "))
+        assert (saved["robot"], saved["text"], saved["created_by"], saved["source"]) == ("abr6", "Jaw sticks after ~200 cycles", "Lee", "agent")
+        assert [n["id"] for n in json.loads(tools.robot_notes("abr6"))] == [saved["id"]]
+        _raises(lambda: tools.robot_notes("abr99"), ValueError)
+        _raises(lambda: _call(tools.save_robot_note, lee, "abr6", " "), store.StoreError)
 
         _driver_repair(tmp, tools, adapters, developer, operator, manager)
         start = next(tool for tool in tools.tools_for("operator") if tool.name == "start_run")

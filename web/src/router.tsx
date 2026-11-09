@@ -4,6 +4,8 @@ import { Shell } from "./components/Shell";
 import { isStep, type Step } from "./lib/automation-steps";
 
 const ChatPage = lazy(() => import("./pages/Chat").then((mod) => ({ default: mod.ChatPage })));
+const RobotsPage = lazy(() => import("./pages/Robots").then((mod) => ({ default: mod.RobotsPage })));
+const RobotPage = lazy(() => import("./pages/RobotPage").then((mod) => ({ default: mod.RobotPage })));
 const FleetPage = lazy(() => import("./pages/Fleet").then((mod) => ({ default: mod.FleetPage })));
 const RunsPage = lazy(() => import("./pages/Runs").then((mod) => ({ default: mod.RunsPage })));
 const RunDetailPage = lazy(() => import("./pages/RunDetail").then((mod) => ({ default: mod.RunDetailPage })));
@@ -36,8 +38,23 @@ const chatRoute = createRoute({
 const chatIdRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat/$conversationId",
-  validateSearch: (search: Record<string, unknown>) => ({ draft: typeof search.draft === "string" ? search.draft : "" }),
+  validateSearch: (search: Record<string, unknown>): { draft: string; robot?: string } => ({
+    draft: typeof search.draft === "string" ? search.draft : "",
+    ...(typeof search.robot === "string" ? { robot: search.robot } : {}),
+  }),
   component: ChatPage,
+});
+
+const robotsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/robots",
+  component: RobotsPage,
+});
+
+const robotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/robots/$robot",
+  component: RobotPage,
 });
 
 const fleetRoute = createRoute({
@@ -108,6 +125,8 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   chatRoute,
   chatIdRoute,
+  robotsRoute,
+  robotRoute,
   fleetRoute,
   fleetRobotRoute,
   runsRoute,

@@ -73,10 +73,17 @@ def main():
         assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         columns = [row[1] for row in con.execute("PRAGMA table_info(conversations)")]
         con.close()
-        assert columns == ["id", "title", "created_at", "updated_at"]
+        assert columns == ["id", "title", "created_at", "updated_at", "robot"]
 
         conv = store.ensure_conversation(state, "conv-1")
-        assert conv["title"] is None and "user_id" not in conv
+        assert conv["title"] is None and "user_id" not in conv and conv["robot"] is None
+
+        # A chat's robot is fixed when it is created.
+        assert store.ensure_conversation(state, "conv-robot", "abr4")["robot"] == "abr4"
+        assert store.ensure_conversation(state, "conv-robot", "abr6")["robot"] == "abr4"
+        assert [row["id"] for row in store.list_conversations(state, "abr4")] == ["conv-robot"]
+        assert store.list_conversations(state, "abr6") == []
+        store.delete_conversation(state, "conv-robot")
         store.save_user_message(
             state,
             conv,
@@ -280,6 +287,32 @@ def artifact_tags():
         assert [row["title"] for row in store.list_artifacts(state, "dvt2")] == ["Olink run"]
 
 
+def robot_notes():
+    with tempfile.TemporaryDirectory() as raw:
+        state = Path(raw)
+        first = store.add_note(state, "abr6", "  Gripper jaw sticks after ~200 cycles \n", "Ada")
+        assert first["id"].startswith("note_") and first["text"] == "Gripper jaw sticks after ~200 cycles"
+        second = store.add_note(state, "abr6", "Deck slot C2 is shimmed", "Maria", source="agent")
+        store.add_note(state, "abr4", "Other robot", "Ada")
+        assert [n["id"] for n in store.list_notes(state, "abr6")] == [second["id"], first["id"]]
+        edited = store.update_note(state, first["id"], "abr6", " Jaw sticks after ~150 cycles ")
+        assert edited["text"] == "Jaw sticks after ~150 cycles" and edited["updated_at"] > edited["created_at"]
+        for call, status in (
+            (lambda: store.add_note(state, "abr6", "x" * 2001, "Ada"), 400),
+            (lambda: store.update_note(state, first["id"], "abr6", " "), 400),
+            (lambda: store.update_note(state, first["id"], "abr4", "wrong robot"), 404),
+            (lambda: store.delete_note(state, first["id"], "abr4"), 404),
+        ):
+            try:
+                call()
+            except StoreError as exc:
+                assert exc.status == status
+            else:
+                raise AssertionError("bad note change went through")
+        store.delete_note(state, first["id"], "abr6")
+        assert [n["id"] for n in store.list_notes(state, "abr6")] == [second["id"]]
+
+
 def agent_chats():
     from database import database
 
@@ -309,5 +342,6 @@ if __name__ == "__main__":
     upgrade_old_db()
     newer_db_is_refused()
     artifact_tags()
+    robot_notes()
     agent_chats()
     print("ok")

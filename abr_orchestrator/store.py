@@ -124,6 +124,21 @@ _MIGRATIONS: list[list] = [
         "ALTER TABLE artifacts ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
         lambda con, state_dir: _backfill_tags(con, state_dir),
     ],
+    # 7: the fleet robot a chat is about. NULL is a general chat.
+    ["ALTER TABLE conversations ADD COLUMN robot TEXT"],
+    # 8: notes people (or the agent, once approved) keep about a fleet robot, by robot name.
+    [
+        """CREATE TABLE IF NOT EXISTS robot_notes (
+          id TEXT PRIMARY KEY,
+          robot TEXT NOT NULL,
+          text TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          source TEXT NOT NULL DEFAULT 'user',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_robot_notes_robot ON robot_notes(robot)",
+    ],
 ]
 
 _SESSION_HOURS = 8
@@ -241,6 +256,8 @@ def _conv_id(conv) -> str | None:
 def required_roles_for(name: str) -> list[str]:
     if name == "file_ticket":
         return ["developer", "operator", "admin"]
+    if name == "save_robot_note":
+        return ["manager", "developer", "operator", "admin"]
     return ["operator", "admin"]
 
 
@@ -255,15 +272,16 @@ def _user_message_text(message: dict) -> str:
     return "".join(bits)
 
 
-def ensure_conversation(state_dir: Path, conv_id: str) -> dict:
+def ensure_conversation(state_dir: Path, conv_id: str, robot: str | None = None) -> dict:
+    """The robot is only set when the chat is created; a chat never moves to another robot."""
     if not conv_id or not isinstance(conv_id, str) or len(conv_id) > 200:
         raise StoreError("bad conversation id", 400)
     now = _now()
     con = _db(state_dir)
     try:
         con.execute(
-            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at) VALUES (?,NULL,?,?)",
-            (conv_id, now, now),
+            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at, robot) VALUES (?,NULL,?,?,?)",
+            (conv_id, now, now, robot),
         )
         return _row(con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone())
     finally:
@@ -489,10 +507,15 @@ def messages_for(state_dir: Path, conv_id: str) -> list[dict]:
     return messages
 
 
-def list_conversations(state_dir: Path) -> list[dict]:
+def list_conversations(state_dir: Path, robot: str | None = None) -> list[dict]:
     con = _db(state_dir)
     try:
-        rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
+        if robot is None:
+            rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
+        else:
+            rows = con.execute(
+                "SELECT * FROM conversations WHERE robot=? ORDER BY updated_at DESC, id DESC", (robot,)
+            )
         return [_row(row) for row in rows]
     finally:
         con.close()
@@ -597,6 +620,71 @@ def get_artifact(state_dir: Path, artifact_id: str) -> dict:
     if row is None:
         raise StoreError("not found", 404)
     return _row(row)
+
+
+def _note_text(text) -> str:
+    text = text.strip() if isinstance(text, str) else ""
+    if not 1 <= len(text) <= 2000:
+        raise StoreError("a note is 1 to 2000 characters", 400)
+    return text
+
+
+def list_notes(state_dir: Path, robot: str) -> list[dict]:
+    """Newest first. Notes outlive the robot's place in the fleet; re-adding it brings them back."""
+    con = _db(state_dir)
+    try:
+        rows = con.execute(
+            "SELECT * FROM robot_notes WHERE robot=? ORDER BY created_at DESC, id DESC", (robot,)
+        ).fetchall()
+    finally:
+        con.close()
+    return [_row(row) for row in rows]
+
+
+def add_note(state_dir: Path, robot: str, text: str, created_by: str, source: str = "user") -> dict:
+    now = _now()
+    note = {
+        "id": f"note_{uuid.uuid4().hex[:12]}",
+        "robot": robot,
+        "text": _note_text(text),
+        "created_by": created_by,
+        "source": source,
+        "created_at": now,
+        "updated_at": now,
+    }
+    con = _db(state_dir)
+    try:
+        con.execute(
+            "INSERT INTO robot_notes (id, robot, text, created_by, source, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+            tuple(note.values()),
+        )
+    finally:
+        con.close()
+    return note
+
+
+def update_note(state_dir: Path, note_id: str, robot: str, text: str) -> dict:
+    text = _note_text(text)
+    con = _db(state_dir)
+    try:
+        cur = con.execute(
+            "UPDATE robot_notes SET text=?, updated_at=? WHERE id=? AND robot=?", (text, _now(), note_id, robot)
+        )
+        if not cur.rowcount:
+            raise StoreError("not found", 404)
+        return _row(con.execute("SELECT * FROM robot_notes WHERE id=?", (note_id,)).fetchone())
+    finally:
+        con.close()
+
+
+def delete_note(state_dir: Path, note_id: str, robot: str) -> None:
+    con = _db(state_dir)
+    try:
+        cur = con.execute("DELETE FROM robot_notes WHERE id=? AND robot=?", (note_id, robot))
+    finally:
+        con.close()
+    if not cur.rowcount:
+        raise StoreError("not found", 404)
 
 
 def delete_conversation(state_dir: Path, conv_id: str) -> None:

@@ -26,6 +26,7 @@ import { robotName } from "../lib/robot";
 
 const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/chat", label: "nav.chat", icon: "chat" },
+  { to: "/robots", label: "nav.robots", icon: "deck-map" },
   { to: "/fleet", label: "nav.fleet", icon: "flex-robot" },
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
   { to: "/automations", label: "nav.automations", icon: "timer" },
@@ -35,7 +36,7 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
 
 const ODD_WIDTH = 620;
 
-const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/fleet");
+const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/robots" || item.to === "/fleet");
 
 export function Shell() {
   const { t } = useTranslation();
@@ -186,6 +187,7 @@ export function Shell() {
                       <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={item.title || t("shell.untitled")}>
                         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-60" />
                         <span className="truncate">{item.title || t("shell.untitled")}</span>
+                        {item.robot && <span className="ml-auto shrink-0 text-[11px] text-sidebar-foreground/60">{robotName(item.robot)}</span>}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -218,7 +220,9 @@ export function Shell() {
         ) : (
           <>
           <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-card pr-2 pl-4">
-            <StyledText desktopStyle="bodyDefaultSemiBold" as="h2" className="min-w-0 truncate">{title}</StyledText>
+            <div id="page-title" className="flex min-w-0 items-center">
+              {!path.startsWith("/chat/") && <StyledText desktopStyle="bodyDefaultSemiBold" as="h2" className="min-w-0 truncate">{title}</StyledText>}
+            </div>
             <div className="ml-auto">{panelToggle}</div>
           </header>
           <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
@@ -243,7 +247,7 @@ export function Shell() {
           </>
         )}
         {phone && (
-          <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+          <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-3 border-t bg-card pb-[env(safe-area-inset-bottom)]">
             {TABS.map((item) => {
               const active = path === item.to || path.startsWith(`${item.to}/`);
               return (
@@ -295,7 +299,7 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         </CommandGroup>
         <CommandGroup heading={t("shell.robots")}>
           {(fleet.data || []).map((robot) => robot.robot).map((id) => (
-            <CommandItem key={id} onSelect={() => go(`/fleet/${id}`)}>{robotName(id)}</CommandItem>
+            <CommandItem key={id} onSelect={() => go(`/robots/${id}`)}>{robotName(id)}</CommandItem>
           ))}
         </CommandGroup>
         <CommandGroup heading={t("shell.conversations")}>

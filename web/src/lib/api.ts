@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, Note, OddDevtools, Robot, RobotCommand, RobotDetail, RobotLive, RobotRunDetail, RobotSummary, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -76,6 +76,21 @@ export const api = {
   artifacts: (q: string) => read<ArtifactRow[]>(`/api/artifacts?q=${encodeURIComponent(q)}`),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
   artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
+  robots: () => read<RobotSummary[]>("/api/robots"),
+  robot: (robot: string) => read<RobotDetail>(`/api/robots/${encodeURIComponent(robot)}`),
+  addNote: (robot: string, text: string) =>
+    read<Note>(`/api/robots/${encodeURIComponent(robot)}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    }),
+  updateNote: (robot: string, id: string, text: string) =>
+    read<Note>(`/api/robots/${encodeURIComponent(robot)}/notes/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    }),
+  deleteNote: (robot: string, id: string) => read<void>(`/api/robots/${encodeURIComponent(robot)}/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
   conversations: () => read<Conversation[]>("/api/conversations"),
   messages: (id: string) => read<Array<{ id: string; role: string; parts: UiPart[] }>>(`/api/conversations/${id}`),
   stopChat: (id: string) => read<void>(`/api/chat/${encodeURIComponent(id)}/stream`, { method: "DELETE" }),
