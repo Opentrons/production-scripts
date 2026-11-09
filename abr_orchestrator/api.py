@@ -458,6 +458,83 @@ def _robot_ip_or_404(robot: str) -> str:
     return ip
 
 
+def _robot_rows() -> list[dict]:
+    from abr_orchestrator import fleet as fleet_mod
+
+    protocol = app.state.robots.snapshot() if getattr(app.state, "robots", None) else {}
+    added = fleet_mod.added_robots(_state())
+    return [
+        {**row, "model": (added.get(row["robot"]) or {}).get("model")}
+        for row in fleet_mod.snapshot(_state(), protocol)
+    ]
+
+
+@app.get("/api/robots")
+def robots(user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import store
+
+    counts = store.robot_counts(_state())
+    empty = {"note_count": 0, "chat_count": 0, "last_chat_at": None}
+    return [
+        {
+            "robot": row["robot"],
+            "ip": row["ip"],
+            "model": row["model"],
+            "reachable": row["reachable"],
+            **counts.get(row["robot"], empty),
+        }
+        for row in _robot_rows()
+    ]
+
+
+@app.get("/api/robots/{robot}")
+def robot_detail(robot: str, user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import store
+
+    row = next((row for row in _robot_rows() if row["robot"] == robot), None)
+    if row is None:
+        raise HTTPException(404, "unknown robot")
+    return {
+        **{key: row[key] for key in ("robot", "ip", "model", "reachable", "active_driver", "last_finished")},
+        "notes": store.list_notes(_state(), robot),
+        "conversations": store.list_conversations(_state(), robot),
+    }
+
+
+@app.post("/api/robots/{robot}/notes")
+async def add_robot_note(robot: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    _robot_ip_or_404(robot)
+    body = await request.json()
+    note = store.add_note(_state(), robot, body.get("text") if isinstance(body, dict) else None, store._uname(user))
+    store.audit(_state(), user, "add_note", robot, note["id"])
+    return note
+
+
+@app.patch("/api/robots/{robot}/notes/{note_id}")
+async def edit_robot_note(robot: str, note_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    _robot_ip_or_404(robot)
+    body = await request.json()
+    note = store.update_note(_state(), note_id, robot, body.get("text") if isinstance(body, dict) else None)
+    store.audit(_state(), user, "edit_note", robot, note_id)
+    return note
+
+
+@app.delete("/api/robots/{robot}/notes/{note_id}")
+def delete_robot_note(robot: str, note_id: str, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    _robot_ip_or_404(robot)
+    store.delete_note(_state(), note_id, robot)
+    store.audit(_state(), user, "delete_note", robot, note_id)
+    return Response(status_code=204)
+
+
 @app.get("/api/robots/{robot}/runs/{run_id}")
 async def robot_run(robot: str, run_id: str, user: User = Depends(current_user)):
     del user

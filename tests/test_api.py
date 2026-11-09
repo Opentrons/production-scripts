@@ -343,6 +343,49 @@ def main():
                 assert client.post("/api/chat", json={"id": "conv-2", "robot": "abr6", "messages": hello}).status_code == 200
                 assert [row["id"] for row in client.get("/api/conversations?robot=abr6").json()] == ["conv-2"]
                 assert {row["id"] for row in client.get("/api/conversations").json()} == {"conv-1", "conv-2"}
+
+                listed = client.get("/api/robots").json()
+                assert [row["robot"] for row in listed] == [row["robot"] for row in client.get("/api/fleet").json()]
+                abr6 = next(row for row in listed if row["robot"] == "abr6")
+                assert set(abr6) == {"robot", "ip", "model", "reachable", "note_count", "chat_count", "last_chat_at"}
+                assert abr6["ip"] == "10.14.19.114" and abr6["model"] is None and abr6["reachable"] is False
+                assert abr6["chat_count"] == 1 and abr6["note_count"] == 0 and abr6["last_chat_at"]
+                assert next(row for row in listed if row["robot"] == "abr4")["last_chat_at"] is None
+                assert client.get("/api/robots/abr99").status_code == 404
+                assert client.post("/api/robots/abr99/notes", json={"text": "x"}).status_code == 404
+                assert client.post("/api/robots/abr6/notes", json={"text": "  "}).status_code == 400
+                note = client.post("/api/robots/abr6/notes", json={"text": " Gripper jaw sticks after ~200 cycles "})
+                assert note.status_code == 200, note.text
+                note = note.json()
+                assert set(note) == {"id", "robot", "text", "created_by", "source", "created_at", "updated_at"}
+                assert note["text"] == "Gripper jaw sticks after ~200 cycles" and note["created_by"] == "Maria"
+                assert note["source"] == "user" and note["robot"] == "abr6"
+                client.cookies.clear()
+                _login(client, "mgr-token")
+                edited = client.patch(f"/api/robots/abr6/notes/{note['id']}", json={"text": "Jaw sticks after ~150 cycles"})
+                assert edited.status_code == 200 and edited.json()["text"] == "Jaw sticks after ~150 cycles", edited.text
+                assert client.patch(f"/api/robots/abr4/notes/{note['id']}", json={"text": "x"}).status_code == 404
+                other = client.post("/api/robots/abr6/notes", json={"text": "Slot C2 is shimmed"}).json()
+                assert other["created_by"] == "Lee"
+                detail = client.get("/api/robots/abr6").json()
+                assert set(detail) == {"robot", "ip", "model", "reachable", "active_driver", "last_finished", "notes", "conversations"}
+                assert [n["id"] for n in detail["notes"]] == [other["id"], note["id"]]
+                assert [c["id"] for c in detail["conversations"]] == ["conv-2"]
+                assert set(detail["conversations"][0]) == {"id", "title", "created_at", "updated_at", "robot"}
+                assert client.get("/api/robots").json()[[r["robot"] for r in listed].index("abr6")]["note_count"] == 2
+                assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 204
+                assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 404
+                assert [n["id"] for n in client.get("/api/robots/abr6").json()["notes"]] == [other["id"]]
+                con = store.connection(tmp)
+                actions = [row[0] for row in con.execute("SELECT action FROM audit WHERE target='abr6' ORDER BY id")]
+                con.close()
+                assert actions == ["add_note", "edit_note", "add_note", "delete_note"], actions
+
+                client.cookies.clear()
+                _login(client, "op-token")
+                assert client.delete("/api/fleet/abr6").status_code == 204
+                assert client.get("/api/robots/abr6").status_code == 404
+                assert [n["id"] for n in store.list_notes(tmp, "abr6")] == [other["id"]], "notes outlive the fleet entry"
         finally:
             agents.Runner.run_streamed = old_run
             sandbox_mod.client = old_client
