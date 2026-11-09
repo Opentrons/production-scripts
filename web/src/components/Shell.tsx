@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next";
 import { PanelRight, PanelRightClose } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { ChatNav } from "./ChatNav";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { elapsed } from "../lib/time";
@@ -152,6 +153,20 @@ export function Shell() {
           <SidebarTrigger className="ml-auto text-sidebar-foreground hover:bg-sidebar-accent hover:text-white" />
         </SidebarHeader>
         <SidebarContent>
+          <SidebarGroup className="pb-0">
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip={t("shell.newChat")} className="h-10 text-white">
+                    <Link to="/chat" aria-label={t("shell.newChat")}>
+                      <Icon name="plus" size="1.25rem" />
+                      <span>{t("shell.new")}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -168,31 +183,7 @@ export function Shell() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          <SidebarGroup className="min-h-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel className="text-sidebar-foreground/70">{t("shell.chats")}</SidebarGroupLabel>
-            <SidebarGroupAction asChild title={t("shell.newChat")} className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
-              <Link to="/chat" aria-label={t("shell.newChat")}>
-                <Icon name="plus" size="1rem" />
-              </Link>
-            </SidebarGroupAction>
-            <SidebarGroupContent className="min-h-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <SidebarMenu>
-                {conversations.data?.length === 0 && (
-                  <StyledText desktopStyle="captionRegular" className="px-2 py-1 text-sidebar-foreground/70">{t("shell.noChats")}</StyledText>
-                )}
-                {(conversations.data || []).map((item) => (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton asChild isActive={path === `/chat/${item.id}`} className="h-8 data-[active=true]:font-semibold data-[active=true]:text-white">
-                      <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={item.title || t("shell.untitled")}>
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-60" />
-                        <span className="truncate">{item.title || t("shell.untitled")}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <ChatNav conversations={conversations.data} fleet={fleet.data} />
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border px-4 py-3 group-data-[collapsible=icon]:hidden">
           <StyledText desktopStyle="bodyDefaultSemiBold" className="text-white">{user?.name}</StyledText>

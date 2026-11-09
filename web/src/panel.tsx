@@ -5,7 +5,7 @@ export const LIVE_TAB = "live";
 /** A live tab's id is LIVE_TAB and an odd tab's id is its robot, so each has one tab; terminal ids are unique. */
 export type PanelTab = { id: string; kind: "live" | "odd" | "terminal"; robot: string };
 
-/** `active: null` shows the launcher. The panel opens on every load; hiding it lasts until reload. */
+/** `active: null` shows the launcher. The panel starts closed and stays however the user last left it. */
 type Saved = { open: boolean; tabs: PanelTab[]; active: string | null };
 
 type Panel = Saved & {
@@ -32,13 +32,13 @@ function parseTab(raw: unknown): PanelTab | null {
 
 function load(): Saved {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "null") as { tabs?: unknown[]; active?: string } | null;
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null") as { open?: boolean; tabs?: unknown[]; active?: string } | null;
     const tabs = (Array.isArray(saved?.tabs) ? saved.tabs : []).map(parseTab).filter((tab) => tab !== null);
     for (const tab of tabs) if (tab.kind === "terminal") restoredTabs.add(tab.id);
     const active = saved?.active && tabs.some((tab) => tab.id === saved.active) ? saved.active : null;
-    return { open: true, tabs, active };
+    return { open: saved?.open === true, tabs, active };
   } catch {
-    return { open: true, tabs: [], active: null };
+    return { open: false, tabs: [], active: null };
   }
 }
 
@@ -53,7 +53,7 @@ export function PanelProvider({ children }: { children: React.ReactNode }) {
   function update(next: (state: Saved) => Saved) {
     setState((previous) => {
       const value = next(previous);
-      localStorage.setItem(KEY, JSON.stringify({ tabs: value.tabs, active: value.active }));
+      localStorage.setItem(KEY, JSON.stringify({ open: value.open, tabs: value.tabs, active: value.active }));
       return value;
     });
   }
