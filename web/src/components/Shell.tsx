@@ -26,7 +26,6 @@ import { robotName } from "../lib/robot";
 
 const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/chat", label: "nav.chat", icon: "chat" },
-  { to: "/robots", label: "nav.robots", icon: "deck-map" },
   { to: "/fleet", label: "nav.fleet", icon: "flex-robot" },
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
   { to: "/automations", label: "nav.automations", icon: "timer" },
@@ -36,7 +35,7 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
 
 const ODD_WIDTH = 620;
 
-const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/robots" || item.to === "/fleet");
+const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/fleet");
 
 export function Shell() {
   const { t } = useTranslation();
@@ -247,7 +246,7 @@ export function Shell() {
           </>
         )}
         {phone && (
-          <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-3 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+          <nav aria-label={t("shell.primary")} className="grid shrink-0 grid-cols-2 border-t bg-card pb-[env(safe-area-inset-bottom)]">
             {TABS.map((item) => {
               const active = path === item.to || path.startsWith(`${item.to}/`);
               return (
@@ -299,7 +298,7 @@ function Palette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: b
         </CommandGroup>
         <CommandGroup heading={t("shell.robots")}>
           {(fleet.data || []).map((robot) => robot.robot).map((id) => (
-            <CommandItem key={id} onSelect={() => go(`/robots/${id}`)}>{robotName(id)}</CommandItem>
+            <CommandItem key={id} onSelect={() => go(`/fleet/${id}`)}>{robotName(id)}</CommandItem>
           ))}
         </CommandGroup>
         <CommandGroup heading={t("shell.conversations")}>

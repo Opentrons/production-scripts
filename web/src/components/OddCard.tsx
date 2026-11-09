@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { MonitorSmartphone, SquareTerminal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { StyledText } from "@opentrons/components";
@@ -8,7 +7,6 @@ import { usePanel } from "../panel";
 export function OddCard({ robot }: { robot: string }) {
   const { t } = useTranslation();
   const panel = usePanel();
-  const navigate = useNavigate();
   return (
     <section aria-label={t("odd.title")} className="mt-4 flex items-center gap-3 rounded-lg border bg-card p-4">
       <MonitorSmartphone className="size-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -20,20 +18,14 @@ export function OddCard({ robot }: { robot: string }) {
         <Button
           size="sm"
           variant="outline"
-          onClick={() => {
-            panel.openTerminal(robot);
-            void navigate({ to: "/fleet" });
-          }}
+          onClick={() => panel.openTerminal(robot)}
         >
           <SquareTerminal data-icon="inline-start" />
           {t("terminal.open")}
         </Button>
         <Button
           size="sm"
-          onClick={() => {
-            panel.openTab(robot);
-            void navigate({ to: "/fleet" });
-          }}
+          onClick={() => panel.openTab(robot)}
         >
           {t("odd.open")}
         </Button>

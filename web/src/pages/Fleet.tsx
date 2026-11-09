@@ -1,39 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
-import { Banner, ListItem, PrimaryButton, SecondaryButton, StyledText, Tag } from "@opentrons/components";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Pin } from "lucide-react";
+import { Banner, PrimaryButton, StyledText, Tag } from "@opentrons/components";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DriverBadge } from "../components/DriverBadge";
-import { OddCard } from "../components/OddCard";
 import { PageHeader } from "../components/PageHeader";
-import { ProtocolDownload } from "../components/ProtocolDownload";
-import { RobotLive } from "../components/RobotLive";
+import { RobotMenu, usePins } from "../components/RobotMenu";
 import { RunPlate } from "../components/RunPlate";
-import { StopDriver } from "../components/StopDriver";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
-import { driverTone, robotStatus, wellWord } from "../lib/status";
-import { localTime } from "../lib/time";
-import type { DriverMode, Robot } from "../lib/types";
+import { robotStatus } from "../lib/status";
+import type { Robot, RobotSummary } from "../lib/types";
 import { useSession } from "../session";
 import { robotName } from "../lib/robot";
 
@@ -48,86 +30,6 @@ function counts(robots: Robot[]) {
     else if (status === "failed" || status === "crashed" || status === "timed_out") failed += 1;
   }
   return { running, queued, failed, total: robots.length };
-}
-
-const PINS = "fleet.pins";
-
-function usePins() {
-  const [pins, setPins] = useState<string[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(PINS) || "[]");
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
-  function toggle(robot: string, on = !pins.includes(robot)) {
-    const next = on ? [...new Set([...pins, robot])] : pins.filter((name) => name !== robot);
-    setPins(next);
-    localStorage.setItem(PINS, JSON.stringify(next));
-  }
-  return { pins, toggle };
-}
-
-function RobotMenu({ robot, pinned, onPin }: { robot: string; pinned: boolean; onPin: (on: boolean) => void }) {
-  const { t } = useTranslation();
-  const { user } = useSession();
-  const client = useQueryClient();
-  const navigate = useNavigate();
-  const [confirm, setConfirm] = useState(false);
-  const role = user?.role || "manager";
-  const canDelete = role === "developer" || role === "operator" || role === "admin";
-  const name = robotName(robot);
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={t("fleet.actionsFor", { name })}>
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => onPin(!pinned)}>
-            {pinned ? <PinOff /> : <Pin />}
-            {pinned ? t("fleet.unpin") : t("fleet.pin")}
-          </DropdownMenuItem>
-          {canDelete && (
-            <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
-              <Trash2 />
-              {t("fleet.delete")}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("fleet.deleteTitle", { name })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("fleet.deleteBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() =>
-                void api
-                  .removeRobot(robot)
-                  .then(() => {
-                    toast(t("fleet.deleted", { name }));
-                    onPin(false);
-                    void navigate({ to: "/fleet" });
-                    void client.invalidateQueries({ queryKey: ["fleet"] });
-                  })
-                  .catch((error: Error) => toast.error(t("fleet.couldNotDelete", { name, message: error.message })))
-              }
-            >
-              {t("fleet.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  );
 }
 
 function AddRobot() {
@@ -204,9 +106,8 @@ export function FleetPage() {
   const tier = useTier();
   const wells = plateCount(tier);
   const compact = tier === "phone" || tier === "tablet";
-  const params = useParams({ strict: false }) as { robot?: string };
-  const selected = robots.find((robot) => robot.robot === params.robot || robot.drivers.includes(params.robot || "") || robot.ip === params.robot);
-  const navigate = useNavigate();
+  const summaries = useQuery({ queryKey: ["robots"], queryFn: api.robots });
+  const summary = new Map((summaries.data || []).map((item) => [item.robot, item]));
   const extras = [tally.failed ? t("fleet.stoppedAfterErrors", { count: tally.failed }) : "", tally.queued ? t("fleet.queued", { count: tally.queued }) : ""].filter(Boolean);
   const { pins, toggle } = usePins();
   const [query, setQuery] = useState("");
@@ -221,8 +122,13 @@ export function FleetPage() {
       </Link>
       {pins.includes(robot.robot) && <Pin className="ml-1.5 inline size-3.5 text-muted-foreground" aria-label={t("fleet.pinned")} />}
       {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-error-text">{t("fleet.notReachable")}</StyledText>}
+      {compact && context(summary.get(robot.robot)) && <StyledText desktopStyle="captionRegular" className="nums text-muted-foreground">{context(summary.get(robot.robot))}</StyledText>}
     </>
   );
+  const context = (item?: RobotSummary) =>
+    item && (item.note_count || item.chat_count)
+      ? [t("robots.noteCount", { count: item.note_count }), t("robots.chatCount", { count: item.chat_count })].join(" · ")
+      : "";
   const menu = (robot: Robot) => <RobotMenu robot={robot.robot} pinned={pins.includes(robot.robot)} onPin={(on) => toggle(robot.robot, on)} />;
 
   return (
@@ -281,6 +187,7 @@ export function FleetPage() {
             <TableHead>{t("common.driver")}</TableHead>
             <TableHead>{t("fleet.lastRuns", { count: wells })}</TableHead>
             <TableHead>{t("fleet.tickets7d")}</TableHead>
+            {!compact && <TableHead>{t("fleet.notesChats")}</TableHead>}
             <TableHead className="w-10"><span className="sr-only">{t("fleet.actions")}</span></TableHead>
           </TableRow>
         </TableHeader>
@@ -305,122 +212,17 @@ export function FleetPage() {
                     <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("common.none")}</StyledText>
                   )}
                 </TableCell>
+                {!compact && (
+                  <TableCell>
+                    <StyledText desktopStyle="bodyDefaultRegular" className="nums text-muted-foreground">{context(summary.get(robot.robot)) || t("common.none")}</StyledText>
+                  </TableCell>
+                )}
                 <TableCell>{menu(robot)}</TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
-      </div>
-      )}
-      <Sheet open={!!selected} onOpenChange={(open) => !open && void navigate({ to: "/fleet" })}>
-        <SheetContent className="w-[min(100%,560px)] overflow-auto sm:max-w-[560px]">
-          {selected && (
-            <>
-              <SheetHeader>
-                <SheetTitle asChild>
-                  <StyledText desktopStyle="headingSmallBold" as="h2">{robotName(selected.robot)}</StyledText>
-                </SheetTitle>
-              </SheetHeader>
-              <RobotDrawer robot={selected} />
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
-    </div>
-  );
-}
-
-function RobotDrawer({ robot }: { robot: Robot }) {
-  const { t } = useTranslation();
-  const { user } = useSession();
-  const client = useQueryClient();
-  const navigate = useNavigate();
-  const role = user?.role || "manager";
-  const canStart = role === "developer" || role === "operator" || role === "admin";
-  const canStop = role === "operator" || role === "admin";
-  const [mode, setMode] = useState<DriverMode>("24/7");
-  const runs = useQuery({
-    queryKey: ["runs", robot.drivers.join(",")],
-    queryFn: () => api.runs(`?script_id=${robot.drivers[0]}&limit=8`),
-    enabled: robot.drivers.length > 0,
-  });
-  const protocolRuns = robot.protocol_runs
-    .filter((run) => run.id)
-    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-
-  return (
-    <div className="px-4 pb-6">
-      <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{robot.ip}</StyledText>
-      <RobotLive robot={robot.robot} ip={robot.ip} />
-      <OddCard robot={robot.robot} />
-      <div className="mt-4 flex flex-wrap gap-2">
-        {canStart && robot.drivers.length > 0 && (
-          <Select value={mode} onValueChange={(value) => setMode(value as DriverMode)}>
-            <SelectTrigger className="w-56 bg-card" aria-label={t("fleet.schedule")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="24/7">{t("fleet.allDay")}</SelectItem>
-              <SelectItem value="12/7">{t("fleet.twelveHours")}</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-        {canStart &&
-          robot.drivers.map((script) => (
-            <PrimaryButton
-              key={script}
-              onClick={() =>
-                void api.start(script, mode).then(() => {
-                  toast(t("fleet.started", { name: robotName(script), mode }));
-                  void client.invalidateQueries({ queryKey: ["fleet"] });
-                }).catch((error: Error) => toast.error(t("fleet.couldNotStart", { name: robotName(script), message: error.message })))
-              }
-            >
-              {t("fleet.start", { name: robotName(script) })}
-            </PrimaryButton>
-          ))}
-        {canStop && robot.active_driver && (
-          <StopDriver runId={robot.active_driver.run_id} label={robotName(robot.robot)} onStopped={() => void client.invalidateQueries({ queryKey: ["fleet"] })} />
-        )}
-        <SecondaryButton onClick={() => void navigate({ to: "/robots/$robot", params: { robot: robot.robot } })}>
-          {t("fleet.askAbout")}
-        </SecondaryButton>
-      </div>
-      <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">{t("fleet.protocolRuns")}</StyledText>
-      <div className="grid gap-1">
-        {protocolRuns.map((run) => (
-          <ListItem key={run.id} type={run.status === "error" ? "error" : "default"} padding="0.75rem 1rem" justifyContent="space-between" alignItems="center">
-            <div className="min-w-0">
-              <Link to="/runs/robot/$robot/$runId" params={{ robot: robot.robot, runId: run.id! }} className="line-clamp-2 break-words font-semibold text-primary">
-                {run.protocolName || t("common.unknownProtocol")}
-              </Link>
-              <StyledText desktopStyle="captionRegular" className="nums text-muted-foreground">
-                {wellWord(run.status)} · {localTime(run.startedAt || run.createdAt)}
-              </StyledText>
-            </div>
-            {run.protocolId && <ProtocolDownload robot={robot.robot} runId={run.id!} />}
-          </ListItem>
-        ))}
-        {!protocolRuns.length && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("fleet.noProtocolRuns")}</StyledText>}
-      </div>
-      <StyledText desktopStyle="bodyLargeSemiBold" as="h3" className="mt-6 mb-2">{t("fleet.driverRuns")}</StyledText>
-      {robot.drivers.length === 0 ? (
-        <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("fleet.noDriverScript")}</StyledText>
-      ) : (
-      <div className="grid gap-1">
-        {(runs.data?.runs || []).map((run) => (
-          <ListItem key={run.run_id} type={driverTone(run.status) === "error" ? "error" : "default"} padding="0.75rem 1rem" justifyContent="space-between" alignItems="center">
-            <div>
-              <Link to="/runs/$runId" params={{ runId: run.run_id }} className="font-semibold text-primary">
-                {robotName(run.script_id)}
-              </Link>
-              <StyledText desktopStyle="captionRegular" className="nums text-muted-foreground">{localTime(run.created_at)}</StyledText>
-            </div>
-            <DriverBadge status={run.status} runId={run.run_id} started={run.started_at} />
-          </ListItem>
-        ))}
-        {!runs.data?.runs.length && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{t("fleet.noDriverRuns")}</StyledText>}
       </div>
       )}
     </div>
