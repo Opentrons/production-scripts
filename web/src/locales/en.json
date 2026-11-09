@@ -376,7 +376,6 @@
     "couldNotStart": "Could not start {{name}}: {{message}}",
     "start": "Start {{name}}",
     "askAbout": "Ask about this",
-    "askDraft": "How is {{name}} doing?",
     "protocolRuns": "Protocol runs",
     "noProtocolRuns": "No protocol runs seen on this robot.",
     "driverRuns": "Driver runs",

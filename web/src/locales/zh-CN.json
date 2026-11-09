@@ -376,7 +376,6 @@
     "couldNotStart": "无法启动 {{name}}：{{message}}",
     "start": "启动 {{name}}",
     "askAbout": "询问这台机器人",
-    "askDraft": "{{name}} 现在怎么样？",
     "protocolRuns": "协议运行",
     "noProtocolRuns": "这台机器人上还没有协议运行记录。",
     "driverRuns": "驱动运行",

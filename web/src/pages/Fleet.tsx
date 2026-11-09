@@ -35,7 +35,6 @@ import { driverTone, robotStatus, wellWord } from "../lib/status";
 import { localTime } from "../lib/time";
 import type { DriverMode, Robot } from "../lib/types";
 import { useSession } from "../session";
-import { newId } from "../lib/id";
 import { robotName } from "../lib/robot";
 
 function counts(robots: Robot[]) {
@@ -384,15 +383,7 @@ function RobotDrawer({ robot }: { robot: Robot }) {
         {canStop && robot.active_driver && (
           <StopDriver runId={robot.active_driver.run_id} label={robotName(robot.robot)} onStopped={() => void client.invalidateQueries({ queryKey: ["fleet"] })} />
         )}
-        <SecondaryButton
-          onClick={() =>
-            void navigate({
-              to: "/chat/$conversationId",
-              params: { conversationId: newId() },
-              search: { draft: t("fleet.askDraft", { name: robotName(robot.robot) }) },
-            })
-          }
-        >
+        <SecondaryButton onClick={() => void navigate({ to: "/robots/$robot", params: { robot: robot.robot } })}>
           {t("fleet.askAbout")}
         </SecondaryButton>
       </div>
