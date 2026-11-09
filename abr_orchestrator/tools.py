@@ -69,8 +69,14 @@ def _json(value, rows: int = 20) -> str:
     return json.dumps(_clip(value, rows), separators=(",", ":"))
 
 
+def _known_robots() -> dict[str, str]:
+    from abr_orchestrator.fleet import robot_ips
+
+    return robot_ips(_state())
+
+
 def _robot_name(ip: str | None) -> str:
-    for name, known in [*CATALOG, *ROBOTS.items()]:
+    for name, known in [*CATALOG, *_known_robots().items()]:
         if known == ip:
             return name
     return f"unknown robot at {ip}"
@@ -79,10 +85,11 @@ def _robot_name(ip: str | None) -> str:
 def _robot_ip(robot: str) -> str:
     """Driver id (abr6), robot name (Ultima), or a bare IP. Case-insensitive."""
     key = robot.strip().lower()
-    for name, ip in [*CATALOG, *ROBOTS.items()]:
+    known = _known_robots()
+    for name, ip in [*CATALOG, *known.items()]:
         if key in (name.lower(), ip):
             return ip
-    raise ValueError(f"unknown robot {robot!r}; known: {', '.join(sorted({n for n, _ in CATALOG} | set(ROBOTS)))}")
+    raise ValueError(f"unknown robot {robot!r}; known: {', '.join(sorted({n for n, _ in CATALOG} | set(known)))}")
 
 
 def _who(ctx: RunContextWrapper[OrchestratorContext]) -> str:
@@ -239,7 +246,7 @@ async def _summary(actor: OrchestratorContext, robot: str, ip: str) -> dict:
     out = {"robot": robot, "ip": ip, "summary": text}
     # The "(summary file: ...)" footer is for the model, not for the document.
     body = re.sub(r"\n+\(summary file: [^\n]*\)\s*$", "", text)
-    artifact = _attach(actor, f"{robot} protocol run summary", body)
+    artifact = _attach(actor, f"{robot} protocol run summary", body, tags=[robot])
     out["artifact" if artifact else "artifact_error"] = artifact or "the summary could not be attached to the chat"
     return out
 
@@ -253,13 +260,15 @@ async def summarize(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> 
     return await _deploy(actor, "summary", robot, _summary(actor, robot, ip))
 
 
-def _attach(actor: OrchestratorContext, title: str, markdown: str, filename: str | None = None) -> dict | None:
+def _attach(
+    actor: OrchestratorContext, title: str, markdown: str, filename: str | None = None, tags: list[str] | None = None
+) -> dict | None:
     """Save a document to this chat. The stream turns the returned reference into a card."""
     from abr_orchestrator import store
 
     try:
         return store.save_artifact(
-            _state(), actor.conversation_id, title, markdown, f"{actor.user_id} ({actor.role})", filename
+            _state(), actor.conversation_id, title, markdown, f"{actor.user_id} ({actor.role})", filename, tags
         )
     except Exception:
         logger.exception("could not save artifact %r", title)
@@ -292,11 +301,19 @@ async def read_summary(ctx: RunContextWrapper[OrchestratorContext], run_id: str 
     return json.dumps(out)
 
 
-async def create_artifact(ctx: RunContextWrapper[OrchestratorContext], title: str, markdown: str) -> str:
+async def create_artifact(
+    ctx: RunContextWrapper[OrchestratorContext], title: str, markdown: str, robots: list[str] | None = None
+) -> str:
     """Attach a markdown document to the chat so the user can open, copy and download it.
     Use it for reports and write-ups longer than a few lines (weekly report, comparison,
-    run write-up). Not for short answers. Reply with one or two sentences; do not repeat the document."""
-    artifact = _attach(_actor(ctx), title, markdown)
+    run write-up). Not for short answers. Reply with one or two sentences; do not repeat the document.
+    robots: the fleet robots the document is about (e.g. ["abr6", "abr10"]); they tag it on the
+    Reports page. Omit it to tag every robot the document names."""
+    tags = None
+    if robots:
+        known = _known_robots()
+        tags = [name for name in known if name.lower() in {r.strip().lower() for r in robots}] or None
+    artifact = _attach(_actor(ctx), title, markdown, tags=tags)
     if artifact is None:
         return json.dumps({"error": "could not save the document; put it in your reply instead"})
     return json.dumps({"artifact": artifact})
@@ -503,7 +520,7 @@ async def fleet_status(robot: str = "") -> str:
 
         cache = robots_api.RobotCache()
         async with httpx.AsyncClient() as client:
-            await cache.poll_once([ip] if ip else list(ROBOTS.values()), client)
+            await cache.poll_once([ip] if ip else list(_known_robots().values()), client)
         snap = cache.snapshot()
     robots = [row for row in fleet.snapshot(_state(), snap) if ip is None or row["ip"] == ip]
     for row in robots:

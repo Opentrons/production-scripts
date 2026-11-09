@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -12,6 +13,8 @@ from pathlib import Path
 from abr_runner.runner import CATALOG, ROBOTS, get_run, list_scripts, query_runs
 
 _DONE = {"succeeded", "failed", "timed_out", "cancelled", "crashed"}
+_ADDED = "added_robots.json"
+_REMOVED = "removed_robots.json"
 # ponytail: newest 100 runs per driver. Enough for this lab's long soaks.
 _RUN_LIMIT = 100
 # ponytail: scan the first 8MB. Raise the cap if ticket keys show up later in huge logs.
@@ -171,6 +174,119 @@ def _protocol_rows(protocol_runs, ip: str) -> tuple[list, bool]:
     return [], False
 
 
+def added_robots(state_dir: Path) -> dict[str, dict]:
+    path = Path(state_dir) / _ADDED
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(name): row for name, row in data.items() if isinstance(row, dict) and row.get("ip")}
+
+
+def _removed(state_dir: Path) -> list[str]:
+    try:
+        data = json.loads((Path(state_dir) / _REMOVED).read_text())
+    except (OSError, json.JSONDecodeError):
+        return []
+    return [str(name) for name in data] if isinstance(data, list) else []
+
+
+def _write(state_dir: Path, name: str, data) -> None:
+    path = Path(state_dir) / name
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data) + "\n")
+    tmp.replace(path)
+
+
+def robot_ips(state_dir: Path) -> dict[str, str]:
+    """Built-in fleet, then robots added from the fleet page, minus removed ones. A built-in name wins."""
+    found = dict(ROBOTS)
+    for name, row in added_robots(state_dir).items():
+        if name not in found:
+            found[name] = str(row["ip"])
+    for name in _removed(state_dir):
+        found.pop(name, None)
+    return found
+
+
+def forget_robot(state_dir: Path, name: str) -> bool:
+    """Take a robot off the fleet page. Adding its IP again brings it back."""
+    if name not in robot_ips(state_dir):
+        return False
+    rows = added_robots(state_dir)
+    if rows.pop(name, None) is not None:
+        _write(state_dir, _ADDED, rows)
+    if name in ROBOTS:
+        _write(state_dir, _REMOVED, sorted({*_removed(state_dir), name}))
+    return True
+
+
+def parse_ip(raw) -> str:
+    try:
+        addr = ipaddress.ip_address(str(raw or "").strip())
+    except ValueError:
+        raise ValueError("enter an IP address") from None
+    if not isinstance(addr, ipaddress.IPv4Address):
+        raise ValueError("enter an IPv4 address")
+    return str(addr)
+
+
+def _usable_name(name: str) -> bool:
+    return bool(name) and len(name) <= 64 and name not in {".", ".."} and not any(c in name for c in "/\\\n\r\t")
+
+
+async def discover(ip: str, client) -> dict:
+    """Name and the rest of the identity, from the robot's own /health."""
+    try:
+        response = await client.get(f"http://{ip}:31950/health", headers={"opentrons-version": "*"}, timeout=3)
+        response.raise_for_status()
+        health = response.json()
+    except Exception as exc:
+        raise LookupError("the robot did not answer on port 31950") from exc
+    if not isinstance(health, dict):
+        raise LookupError("the robot did not answer on port 31950")
+    name = str(health.get("name") or "").strip()
+    if not _usable_name(name):
+        raise LookupError("the robot did not give a usable name")
+    return {
+        "name": name,
+        "model": health.get("robot_model") or None,
+        "software": health.get("api_version") or None,
+        "system_version": health.get("system_version") or None,
+        "serial": health.get("robot_serial") or None,
+    }
+
+
+def remember_robot(state_dir: Path, ip: str, info: dict) -> dict:
+    """Keep a discovered robot. The same IP again is the one already on the fleet."""
+    known = robot_ips(state_dir)
+    current = next((name for name, known_ip in known.items() if known_ip == ip), None)
+    if current:
+        return {"robot": current, "ip": ip, "added": False}
+    removed = _removed(state_dir)
+    builtin = next((name for name in removed if ROBOTS.get(name) == ip), None)
+    if builtin:
+        _write(state_dir, _REMOVED, [name for name in removed if name != builtin])
+        return {"robot": builtin, "ip": ip, "added": True}
+    name = info["name"]
+    if name in known:
+        raise ValueError(f"{name} is already on the fleet at {known[name]}")
+    rows = added_robots(state_dir)
+    rows[name] = {
+        "ip": ip,
+        "model": info.get("model"),
+        "software": info.get("software"),
+        "system_version": info.get("system_version"),
+        "serial": info.get("serial"),
+    }
+    _write(state_dir, _ADDED, rows)
+    return {"robot": name, "ip": ip, "added": True}
+
+
 def robot_of(script_id: str, ip: str | None) -> str | None:
     """The ROBOTS name a driver belongs to: same name first, then same IP."""
     if script_id in ROBOTS:
@@ -253,11 +369,13 @@ def all_runs(state_dir: Path, protocol_runs=None) -> list[dict]:
     A robot run is tagged with the driver run whose start-to-finish window holds its createdAt.
     """
     rows = []
-    for name, drivers in _drivers_by_robot(state_dir).items():
+    grouped = _drivers_by_robot(state_dir)
+    for name, ip in robot_ips(state_dir).items():
+        drivers = grouped.get(name) or []
         driver_runs = _driver_runs(state_dir, drivers)
         windows = _windows(driver_runs)
         matched = set()
-        for run in _protocol_rows(protocol_runs, ROBOTS[name])[0]:
+        for run in _protocol_rows(protocol_runs, ip)[0]:
             driver = _driver_at(windows, run.get("createdAt"))
             if driver:
                 matched.add(driver["run_id"])
@@ -298,8 +416,8 @@ def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
     start = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     now = datetime.now(timezone.utc).isoformat()
     robots = []
-    for name, ip in ROBOTS.items():
-        drivers = grouped[name]
+    for name, ip in robot_ips(state_dir).items():
+        drivers = grouped.get(name) or []
         runs = _driver_runs(state_dir, drivers)
         running = [run for run in runs if run["status"] == "running"]
         queued = [run for run in runs if run["status"] == "queued"]

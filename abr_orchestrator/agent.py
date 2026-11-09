@@ -10,7 +10,7 @@ from agents import ModelSettings
 from agents.sandbox import SandboxAgent
 
 import abr_runner
-from agent.agent_setup import BASE_INSTRUCTIONS
+from agent.agent_setup import base_instructions
 from abr_orchestrator.model import load_config
 from abr_orchestrator.sandbox import build_manifest, capabilities
 from abr_orchestrator.tools import tools_for
@@ -114,8 +114,8 @@ with the reason.
 - Say a document is attached only when a tool result in this turn contains an `artifact`. If it has \
 `artifact_error` or `error`, say the document could not be attached and give the key points. A \
 summarize result is already attached: reply with the key takeaway in a few lines, do not paste it.
-- For long write-ups (weekly report, comparison), call create_artifact(title, markdown) and reply with \
-one or two sentences.
+- For long write-ups (weekly report, comparison), call create_artifact(title, markdown, robots) and reply with \
+one or two sentences. robots lists the fleet robots the document covers.
 
 | Role | Lead with | Include | Leave out |
 |---|---|---|---|
@@ -225,7 +225,7 @@ def orchestrator(user_id: str, role: str) -> SandboxAgent:
     return SandboxAgent(
         name="ABR Orchestrator",
         model=cfg.model_id,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=STATIC,
         default_manifest=build_manifest(scratch, logs, runs),
         capabilities=capabilities(),

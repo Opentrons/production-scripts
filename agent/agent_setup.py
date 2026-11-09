@@ -2,6 +2,7 @@ import os
 import re
 import shutil
 import time
+from datetime import date
 from pathlib import Path
 
 from agents import Agent, ModelSettings
@@ -10,7 +11,12 @@ from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import Dir, LocalDir
 from agents.sandbox.manifest import Environment
 from agent import build_prompts
-from ticketing.jira import attach_jira_file_in, create_jira_issue
+from ticketing.jira import (
+    attach_jira_file_in,
+    comment_seen_again,
+    create_jira_issue,
+    search_similar_issues,
+)
 from utils.ripgrep import ensure_ripgrep
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
@@ -22,6 +28,12 @@ Get facts from tools and files instead of guessing, and say so when you could no
 Keep shell reads targeted: `rg` or `rg --files` to search, `jq`, `sed -n` or `head` to read part of \
 a large file. Never print whole logs or large JSON files.
 Do not narrate routine steps. When you finish, give exactly the result your instructions ask for."""
+
+
+def base_instructions() -> str:
+    """BASE_INSTRUCTIONS plus today's calendar date, evaluated at each agent build."""
+    today = date.today().strftime("%A, %Y-%m-%d")
+    return f"{BASE_INSTRUCTIONS}\nToday's date is {today}."
 
 # Error, dashboard, screen and general agents share one sandbox root and so one `.agents` folder.
 # They must ask for the same skills, or one agent's copy step would leave the other's skills listed.
@@ -200,7 +212,7 @@ def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
     return SandboxAgent(
         name="Summary agent",
         model=model,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=(
             build_prompts.build_summary_system_prompt()
         ),
@@ -220,12 +232,17 @@ def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> 
     return SandboxAgent(
         name="Jira agent",
         model=model,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=(
             build_prompts.build_jira_system_prompt()
         ),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
-        tools=[create_jira_issue, attach_jira_file_in(HOST_REPO_DIR)],
+        tools=[
+            search_similar_issues,
+            comment_seen_again,
+            create_jira_issue,
+            attach_jira_file_in(HOST_REPO_DIR),
+        ],
         capabilities=[
             _JiraFilesystem(),
             _RelativePathShell(),
@@ -240,7 +257,7 @@ def build_general_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) 
     return SandboxAgent(
         name="General agent",
         model=model,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=(
             build_prompts.build_general_system_prompt()
         ),
@@ -261,7 +278,7 @@ def build_dashboard_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path
     return SandboxAgent(
         name="Dashboard agent",
         model=model,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=(
             build_prompts.build_dashboard_system_prompt()
         ),
@@ -281,7 +298,7 @@ def build_screen_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -
     return SandboxAgent(
         name="Screen agent",
         model=model,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=build_prompts.build_screen_system_prompt(),
         default_manifest=sandbox_manifest(HOST_REPO_DIR),
         tools=[],
@@ -300,7 +317,7 @@ def build_driver_agent(model: str, workspace: Path, HOST_SKILLS_DIR: Path) -> Sa
     return SandboxAgent(
         name="Driver agent",
         model=model,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=build_prompts.build_driver_system_prompt(),
         default_manifest=sandbox_manifest(workspace),
         tools=[],
@@ -319,7 +336,7 @@ def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) ->
     return SandboxAgent(
         name="Error agent",
         model=model,
-        base_instructions=BASE_INSTRUCTIONS,
+        base_instructions=base_instructions(),
         instructions=(
             build_prompts.build_error_system_prompt()
         ),
@@ -338,7 +355,7 @@ def build_release_change_agent(model: str, github_server) -> Agent[None]:
     return Agent(
         name="Release-change agent",
         model=model,
-        instructions=BASE_INSTRUCTIONS + "\n" + build_prompts.build_release_change_system_prompt(),
+        instructions=base_instructions() + "\n" + build_prompts.build_release_change_system_prompt(),
         mcp_servers=[github_server],
         model_settings=ModelSettings(reasoning={"effort": "high"}),
     )

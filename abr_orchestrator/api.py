@@ -297,6 +297,12 @@ def remove_conversation(conv_id: str, user: User = Depends(current_user)):
     return Response(status_code=204)
 
 
+def _robot_ip(robot: str) -> str | None:
+    from abr_orchestrator import fleet as fleet_mod
+
+    return fleet_mod.robot_ips(_state()).get(robot)
+
+
 @app.get("/api/fleet")
 def fleet(user: User = Depends(current_user)):
     del user
@@ -306,14 +312,60 @@ def fleet(user: User = Depends(current_user)):
     return fleet_mod.snapshot(_state(), protocol)
 
 
+@app.post("/api/fleet")
+async def add_robot(request: Request, user: User = Depends(current_user)):
+    import httpx2 as httpx
+
+    from abr_orchestrator import fleet as fleet_mod
+    from abr_orchestrator import store
+
+    _require(user, _START_ROLES)
+    body = await request.json()
+    try:
+        ip = fleet_mod.parse_ip(body.get("ip") if isinstance(body, dict) else "")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    known = next((name for name, known_ip in fleet_mod.robot_ips(_state()).items() if known_ip == ip), None)
+    if known:
+        protocol = app.state.robots.snapshot() if getattr(app.state, "robots", None) else {}
+        row = next(row for row in fleet_mod.snapshot(_state(), protocol) if row["robot"] == known)
+        return {**row, "added": False}
+    try:
+        async with httpx.AsyncClient() as client:
+            info = await fleet_mod.discover(ip, client)
+            saved = fleet_mod.remember_robot(_state(), ip, info)
+            if saved["added"] and getattr(app.state, "robots", None):
+                await app.state.robots.poll_once([ip], client)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    except LookupError as exc:
+        raise HTTPException(502, str(exc)) from None
+    if saved["added"]:
+        store.audit(_state(), user, "add_robot", saved["robot"], ip)
+    protocol = app.state.robots.snapshot() if getattr(app.state, "robots", None) else {}
+    row = next(row for row in fleet_mod.snapshot(_state(), protocol) if row["ip"] == ip)
+    return {**row, "added": saved["added"]}
+
+
+@app.delete("/api/fleet/{robot}")
+def remove_robot(robot: str, user: User = Depends(current_user)):
+    from abr_orchestrator import fleet as fleet_mod
+    from abr_orchestrator import store
+
+    _require(user, _START_ROLES)
+    ip = _robot_ip(robot)
+    if not fleet_mod.forget_robot(_state(), robot):
+        raise HTTPException(404, "unknown robot")
+    store.audit(_state(), user, "remove_robot", robot, ip)
+    return Response(status_code=204)
+
+
 @app.get("/api/fleet/{robot}/live")
 async def robot_live(robot: str, user: User = Depends(current_user)):
     del user
     import httpx2 as httpx
 
-    from abr_runner.runner import ROBOTS
-
-    ip = ROBOTS.get(robot)
+    ip = _robot_ip(robot)
     if not ip:
         raise HTTPException(404, "unknown robot")
     async with httpx.AsyncClient() as client:
@@ -345,12 +397,11 @@ async def robot_odd_screen(robot: str, ws: WebSocket):
     import websockets
 
     from abr_orchestrator import odd_screen, robots_api, store
-    from abr_runner.runner import ROBOTS
 
     user = _session_user(ws.cookies.get("abr_session"))
     control = user.role in _START_ROLES
     await ws.accept()
-    ip = ROBOTS.get(robot)
+    ip = _robot_ip(robot)
     if not ip:
         await ws.close(4404, "unknown robot")
         return
@@ -377,11 +428,10 @@ async def robot_odd_screen(robot: str, ws: WebSocket):
 @app.websocket("/api/fleet/{robot}/terminal")
 async def robot_terminal_socket(robot: str, ws: WebSocket):
     from abr_orchestrator import fleet, robot_terminal, store
-    from abr_runner.runner import ROBOTS
 
     user = _session_user(ws.cookies.get("abr_session"))
     await ws.accept()
-    ip = ROBOTS.get(robot)
+    ip = _robot_ip(robot)
     if not ip:
         await ws.close(4404, "unknown robot")
         return
@@ -399,9 +449,7 @@ async def robot_terminal_socket(robot: str, ws: WebSocket):
 
 
 def _robot_ip_or_404(robot: str) -> str:
-    from abr_runner.runner import ROBOTS
-
-    ip = ROBOTS.get(robot)
+    ip = _robot_ip(robot)
     if not ip:
         raise HTTPException(404, "unknown robot")
     return ip
@@ -684,6 +732,14 @@ def summary_file(name: str, user: User = Depends(current_user)):
     except ValueError:
         raise HTTPException(404, "not found") from None
     return PlainTextResponse(text)
+
+
+@app.get("/api/artifacts")
+def artifacts(q: str = "", user: User = Depends(current_user)):
+    del user
+    from abr_orchestrator import store
+
+    return store.list_artifacts(_state(), q)
 
 
 @app.get("/api/artifacts/{artifact_id}")

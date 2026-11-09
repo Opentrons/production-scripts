@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, ArtifactDoc, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, OddDevtools, Robot, RobotCommand, RobotLive, RobotRunDetail, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -32,6 +32,13 @@ async function download(path: string): Promise<void> {
 export const api = {
   me: () => read<User>("/api/me"),
   fleet: () => read<Robot[]>("/api/fleet"),
+  addRobot: (ip: string) =>
+    read<Robot & { added: boolean }>("/api/fleet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ip }),
+    }),
+  removeRobot: (robot: string) => read<void>(`/api/fleet/${encodeURIComponent(robot)}`, { method: "DELETE" }),
   robotLive: (robot: string) => read<RobotLive>(`/api/fleet/${encodeURIComponent(robot)}/live`),
   oddDevtools: (robot: string) => read<OddDevtools>(`/api/fleet/${encodeURIComponent(robot)}/odd-devtools`),
   agents: () => read<{ agents: AgentInfo[] }>("/api/agents"),
@@ -66,6 +73,7 @@ export const api = {
     }),
   deleteAutomation: (id: string) => read<void>(`/api/automations/${encodeURIComponent(id)}`, { method: "DELETE" }),
   runAutomation: (id: string) => read<{ started: Record<string, string | null> }>(`/api/automations/${encodeURIComponent(id)}/run`, { method: "POST" }),
+  artifacts: (q: string) => read<ArtifactRow[]>(`/api/artifacts?q=${encodeURIComponent(q)}`),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
   artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
   conversations: () => read<Conversation[]>("/api/conversations"),

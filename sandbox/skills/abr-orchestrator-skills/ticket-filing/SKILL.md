@@ -15,7 +15,7 @@ description: Decide whether and how to file a Jira Bug for an ABR failure throug
 | It pulls that robot's **latest protocol run** logs from the robot itself; no registry run is needed | It files about whatever ran last on the robot, which may not be the failure the user means |
 | `notes` are dropped today | Do not promise the user their notes will appear in the ticket |
 | The Jira agent decides if the failure is ticket-worthy; a missing tip is user error and is not filed | "No ticket created" can be the correct outcome |
-| It always creates a **new** Bug in project RQA under epic RQA-6052. It never searches for duplicates or comments | Duplicate checks are your job, before you call it |
+| It searches RQA Bugs under epic RQA-6052 first. The same bug on another robot is a match: it comments that the failure was seen again on this robot, and notes the other robot. No match creates a new Bug | Do not open a second Bug yourself. `file_ticket` is what adds the comment |
 | Roles: developer, operator, admin. Needs human approval | Managers cannot file; say who can |
 | The 24/7 loop already calls the same agent after every protocol error | Most failures are already ticketed. Check before filing |
 
@@ -38,10 +38,10 @@ there is no driver log to check: skip to step 2.
    `RQA-` keys (at most three runs; stop when you find one).
 
 If a key exists for this failure, report it with
-`https://opentrons.atlassian.net/browse/<KEY>` and do **not** file. If similar
-runs have keys, tell the user and ask whether they still want a new Bug. Whether
-a repeat should be a new Bug or a comment is an open team decision; do not
-choose for them.
+`https://opentrons.atlassian.net/browse/<KEY>` and do **not** file. A repeat of
+the same bug is a comment on that ticket, including when the robot differs.
+Call `file_ticket` only when the user wants that repeat recorded; the Jira
+agent comments and does not open a second Bug. Do not ask them to choose.
 
 ### 2. Should a ticket be filed by you at all?
 

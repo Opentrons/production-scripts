@@ -16,26 +16,28 @@ export function OddCard({ robot }: { robot: string }) {
         <StyledText desktopStyle="bodyDefaultSemiBold" as="h3">{t("odd.title")}</StyledText>
         <StyledText desktopStyle="captionRegular" className="block text-muted-foreground">{t("odd.description")}</StyledText>
       </div>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          panel.openTerminal(robot);
-          void navigate({ to: "/fleet" });
-        }}
-      >
-        <SquareTerminal data-icon="inline-start" />
-        {t("terminal.open")}
-      </Button>
-      <Button
-        size="sm"
-        onClick={() => {
-          panel.openTab(robot);
-          void navigate({ to: "/fleet" });
-        }}
-      >
-        {t("odd.open")}
-      </Button>
+      <div className="flex shrink-0 flex-col gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            panel.openTerminal(robot);
+            void navigate({ to: "/fleet" });
+          }}
+        >
+          <SquareTerminal data-icon="inline-start" />
+          {t("terminal.open")}
+        </Button>
+        <Button
+          size="sm"
+          onClick={() => {
+            panel.openTab(robot);
+            void navigate({ to: "/fleet" });
+          }}
+        >
+          {t("odd.open")}
+        </Button>
+      </div>
     </section>
   );
 }

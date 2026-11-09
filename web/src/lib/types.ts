@@ -226,6 +226,14 @@ export type ChatJobs = { jobs: SubagentJob[]; resuming: boolean };
 
 export type ArtifactDoc = ArtifactRef & { content: string; created_by: string; created_at: string };
 
+export type ArtifactRow = ArtifactRef & {
+  conversation_id: string;
+  conversation_title: string | null;
+  created_by: string;
+  created_at: string;
+  tags: string[];
+};
+
 export type UiPart = {
   type: string;
   text?: string;

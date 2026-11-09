@@ -29,6 +29,7 @@ const NAV: Array<{ to: string; label: string; icon: IconName }> = [
   { to: "/fleet", label: "nav.fleet", icon: "flex-robot" },
   { to: "/runs", label: "nav.runs", icon: "ot-run" },
   { to: "/automations", label: "nav.automations", icon: "timer" },
+  { to: "/reports", label: "nav.reports", icon: "folder-open" },
   { to: "/settings", label: "nav.settings", icon: "gear" },
 ];
 
@@ -61,10 +62,8 @@ export function Shell() {
     panel.setOpen(!liveOpen);
   }
 
-  const conversationId = path.startsWith("/chat/") ? path.split("/")[2] : null;
-  const title = conversationId
-    ? conversations.data?.find((item) => item.id === conversationId)?.title || t("shell.untitled")
-    : t(NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`))?.label || "nav.chat");
+  // Page chrome only — conversation titles live in Chat's own editable header.
+  const title = t(NAV.find((item) => path === item.to || path.startsWith(`${item.to}/`))?.label || "nav.chat");
 
   const panelToggle = (
     <button

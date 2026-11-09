@@ -326,8 +326,9 @@ def main():
 
         prompt = build_jira_system_prompt()
         assert "missing tip" in prompt
-        assert "Always create a new issue" not in prompt
-        assert "search for duplicates or update existing tickets" in prompt
+        assert "search_similar_issues" in prompt
+        assert "comment_seen_again" in prompt
+        assert "search for duplicates or update existing tickets" not in prompt
 
         run = {"tags": json.dumps([f"ip:{_IP}"])}
         assert runner._default_hook("summary", run) == "summary"

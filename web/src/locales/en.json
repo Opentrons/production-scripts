@@ -4,6 +4,7 @@
     "fleet": "Fleet",
     "runs": "Runs",
     "automations": "Automations",
+    "reports": "Reports",
     "settings": "Settings"
   },
   "automations": {
@@ -74,6 +75,20 @@
     "forward": "Forward",
     "reverse": "Reverse",
     "save": "Save"
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Every summary and report attached in any chat, newest first.",
+    "search": "Search titles and content",
+    "robots": "Robots",
+    "allRobots": "All robots",
+    "robotCount": "{{count}} robots",
+    "document": "Document",
+    "chat": "Chat",
+    "created": "Created",
+    "clear": "Clear",
+    "empty": "No reports in this filter",
+    "emptyHint": "Ask the chat for a run summary or a report, or widen the filter."
   },
   "common": {
     "loading": "Loading…",
@@ -252,7 +267,27 @@
     "noProtocolRuns": "No protocol runs seen on this robot.",
     "driverRuns": "Driver runs",
     "noDriverScript": "No driver script for this robot.",
-    "noDriverRuns": "No driver runs yet."
+    "noDriverRuns": "No driver runs yet.",
+    "addRobot": "Add robot",
+    "addHelp": "Enter the robot's IP. Its name and the rest come from the robot.",
+    "ip": "IP address",
+    "ipPlaceholder": "10.14.19.200",
+    "add": "Add",
+    "adding": "Asking the robot…",
+    "added": "Added {{name}}",
+    "already": "{{name}} is already on the fleet",
+    "search": "Search robots by name or IP",
+    "noMatch": "No robots match \"{{query}}\".",
+    "actions": "Actions",
+    "actionsFor": "Actions for {{name}}",
+    "pin": "Pin to top",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "delete": "Delete robot",
+    "deleteTitle": "Delete {{name}} from the fleet?",
+    "deleteBody": "It leaves the fleet page. Its run history stays. Add its IP again to bring it back.",
+    "deleted": "Deleted {{name}}",
+    "couldNotDelete": "Could not delete {{name}}: {{message}}"
   },
   "odd": {
     "title": "Touchscreen",
