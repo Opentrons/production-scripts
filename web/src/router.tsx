@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { lazy } from "react";
 import { Shell } from "./components/Shell";
+import { isStep, type Step } from "./lib/automation-steps";
 
 const ChatPage = lazy(() => import("./pages/Chat").then((mod) => ({ default: mod.ChatPage })));
 const FleetPage = lazy(() => import("./pages/Fleet").then((mod) => ({ default: mod.FleetPage })));
@@ -8,6 +9,7 @@ const RunsPage = lazy(() => import("./pages/Runs").then((mod) => ({ default: mod
 const RunDetailPage = lazy(() => import("./pages/RunDetail").then((mod) => ({ default: mod.RunDetailPage })));
 const RobotRunPage = lazy(() => import("./pages/RobotRun").then((mod) => ({ default: mod.RobotRunPage })));
 const AutomationsPage = lazy(() => import("./pages/Automations").then((mod) => ({ default: mod.AutomationsPage })));
+const AutomationWizardPage = lazy(() => import("./pages/AutomationWizard").then((mod) => ({ default: mod.AutomationWizardPage })));
 const ReportsPage = lazy(() => import("./pages/Reports").then((mod) => ({ default: mod.ReportsPage })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((mod) => ({ default: mod.SettingsPage })));
 
@@ -74,6 +76,22 @@ const automationsRoute = createRoute({
   component: AutomationsPage,
 });
 
+const stepSearch = (search: Record<string, unknown>): { step?: Step } => (isStep(search.step) ? { step: search.step } : {});
+
+const newAutomationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/automations/new",
+  validateSearch: stepSearch,
+  component: AutomationWizardPage,
+});
+
+const editAutomationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/automations/$automationId/edit",
+  validateSearch: stepSearch,
+  component: AutomationWizardPage,
+});
+
 const reportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reports",
@@ -96,6 +114,8 @@ const routeTree = rootRoute.addChildren([
   runRoute,
   robotRunRoute,
   automationsRoute,
+  newAutomationRoute,
+  editAutomationRoute,
   reportsRoute,
   settingsRoute,
 ]);
