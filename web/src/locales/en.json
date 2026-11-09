@@ -25,7 +25,6 @@
     "emptyHint": "Robots are added on the Fleet page.",
     "goToFleet": "Go to Fleet",
     "noMatch": "No robots match \"{{query}}\".",
-    "loadError": "This robot did not load: {{message}}",
     "askPlaceholder": "Ask about {{name}}…",
     "chats": "Chats",
     "activity": "Activity",
@@ -40,9 +39,7 @@
     "editNote": "Edit note",
     "deleteNote": "Delete note",
     "deleteTitle": "Delete this note?",
-    "noteDeleted": "Note deleted",
     "couldNotSave": "Could not save the note: {{message}}",
-    "couldNotDelete": "Could not delete the note: {{message}}",
     "chipNotes_one": "{{name}} · {{count}} note",
     "chipNotes_other": "{{name}} · {{count}} notes"
   },

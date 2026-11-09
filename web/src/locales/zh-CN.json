@@ -25,7 +25,6 @@
     "emptyHint": "机器人在机队页面添加。",
     "goToFleet": "前往机队",
     "noMatch": "没有与“{{query}}”匹配的机器人。",
-    "loadError": "无法加载这台机器人：{{message}}",
     "askPlaceholder": "询问 {{name}}…",
     "chats": "对话",
     "activity": "活动",
@@ -40,9 +39,7 @@
     "editNote": "编辑备注",
     "deleteNote": "删除备注",
     "deleteTitle": "删除这条备注？",
-    "noteDeleted": "备注已删除",
     "couldNotSave": "无法保存备注：{{message}}",
-    "couldNotDelete": "无法删除备注：{{message}}",
     "chipNotes_one": "{{name}} · {{count}} 条备注",
     "chipNotes_other": "{{name}} · {{count}} 条备注"
   },
