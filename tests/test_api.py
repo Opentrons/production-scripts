@@ -337,6 +337,12 @@ def main():
                 saved = client.get("/api/conversations/conv-1").json()
                 assert [message["role"] for message in saved] == ["user", "assistant"]
                 assert context in saved[1]["parts"]
+
+                hello = [{"id": "u1", "role": "user", "parts": [{"type": "text", "text": "hello"}]}]
+                assert client.post("/api/chat", json={"id": "conv-2", "robot": "abr99", "messages": hello}).status_code == 400
+                assert client.post("/api/chat", json={"id": "conv-2", "robot": "abr6", "messages": hello}).status_code == 200
+                assert [row["id"] for row in client.get("/api/conversations?robot=abr6").json()] == ["conv-2"]
+                assert {row["id"] for row in client.get("/api/conversations").json()} == {"conv-1", "conv-2"}
         finally:
             agents.Runner.run_streamed = old_run
             sandbox_mod.client = old_client

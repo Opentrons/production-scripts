@@ -124,6 +124,8 @@ _MIGRATIONS: list[list] = [
         "ALTER TABLE artifacts ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
         lambda con, state_dir: _backfill_tags(con, state_dir),
     ],
+    # 7: the fleet robot a chat is about. NULL is a general chat.
+    ["ALTER TABLE conversations ADD COLUMN robot TEXT"],
 ]
 
 _SESSION_HOURS = 8
@@ -255,15 +257,16 @@ def _user_message_text(message: dict) -> str:
     return "".join(bits)
 
 
-def ensure_conversation(state_dir: Path, conv_id: str) -> dict:
+def ensure_conversation(state_dir: Path, conv_id: str, robot: str | None = None) -> dict:
+    """The robot is only set when the chat is created; a chat never moves to another robot."""
     if not conv_id or not isinstance(conv_id, str) or len(conv_id) > 200:
         raise StoreError("bad conversation id", 400)
     now = _now()
     con = _db(state_dir)
     try:
         con.execute(
-            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at) VALUES (?,NULL,?,?)",
-            (conv_id, now, now),
+            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at, robot) VALUES (?,NULL,?,?,?)",
+            (conv_id, now, now, robot),
         )
         return _row(con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone())
     finally:
@@ -489,10 +492,15 @@ def messages_for(state_dir: Path, conv_id: str) -> list[dict]:
     return messages
 
 
-def list_conversations(state_dir: Path) -> list[dict]:
+def list_conversations(state_dir: Path, robot: str | None = None) -> list[dict]:
     con = _db(state_dir)
     try:
-        rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
+        if robot is None:
+            rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
+        else:
+            rows = con.execute(
+                "SELECT * FROM conversations WHERE robot=? ORDER BY updated_at DESC, id DESC", (robot,)
+            )
         return [_row(row) for row in rows]
     finally:
         con.close()
