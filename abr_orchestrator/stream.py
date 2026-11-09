@@ -318,8 +318,11 @@ def _context(user, conv_id: str):
             role: str
             conversation_id: str
             background: bool = False
+            name: str = ""
 
-    return OrchestratorContext(user_id=user.id, role=user.role, conversation_id=conv_id, background=True)
+    return OrchestratorContext(
+        user_id=user.id, role=user.role, conversation_id=conv_id, background=True, name=getattr(user, "name", "")
+    )
 
 
 def _max_turns() -> int:

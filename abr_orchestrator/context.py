@@ -13,3 +13,4 @@ class OrchestratorContext:
     # Web chat: sub-agents run in the background and a later turn reports them (see jobs.py).
     # The CLI has no later turn, so its tools wait for the sub-agent instead.
     background: bool = False
+    name: str = ""

@@ -256,6 +256,8 @@ def _conv_id(conv) -> str | None:
 def required_roles_for(name: str) -> list[str]:
     if name == "file_ticket":
         return ["developer", "operator", "admin"]
+    if name == "save_robot_note":
+        return ["manager", "developer", "operator", "admin"]
     return ["operator", "admin"]
 
 
