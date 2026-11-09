@@ -331,6 +331,15 @@ def _max_turns() -> int:
         return 10
 
 
+def _context_window() -> int:
+    try:
+        from abr_orchestrator.model import load_config
+
+        return int(load_config().context_window)
+    except Exception:
+        return 400_000
+
+
 def _start_invocation(user):
     # agent.activity.start_invocation(agent, trigger=None, robot_ip="") -> int | None
     try:
@@ -379,6 +388,7 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
 
     from abr_orchestrator import store
     from abr_orchestrator.agent import orchestrator, with_snapshot
+    from abr_orchestrator.context_meter import ContextMeter
     from abr_orchestrator.sandbox import client as sandbox_client
 
     state_dir = _state_dir()
@@ -400,6 +410,16 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
         state.chunks.append(part)
         return sse(part)
 
+    meter = None
+    shown = None
+
+    def context_parts():
+        nonlocal shown
+        if meter is None or meter.latest is shown:
+            return []
+        shown = meter.latest
+        return [emit({"type": "data-context", "id": "context", "data": shown})]
+
     try:
         try:
             yield emit({"type": "start", "messageId": f"msg_{uuid.uuid4().hex}"})
@@ -417,12 +437,14 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
             state.sandbox = sandbox
             await sandbox.start()
             state.invocation = _start_invocation(user)
+            meter = ContextMeter(sandbox, _context_window())
             state.result = result = Runner.run_streamed(
                 agent,
                 with_snapshot(run_input, user.id, user.role),
                 context=ctx,
                 session=session,
                 max_turns=max_turns,
+                hooks=meter,
                 run_config=RunConfig(sandbox=SandboxRunConfig(session=sandbox)),
             )
             queue: asyncio.Queue = asyncio.Queue()
@@ -465,6 +487,8 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
                         ms = round((time.monotonic() - began) * 1000)
                         yield emit({"type": "data-elapsed", "data": {"ms": ms}})
                     yield emit(part)
+                for frame in context_parts():
+                    yield frame
             if not await _disconnected(request):
                 for item in getattr(result, "interruptions", None) or []:
                     call_id, name, args = approval_call(item)
@@ -484,6 +508,8 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
                 await pump
             except (asyncio.CancelledError, Exception):
                 pass
+    for frame in context_parts():
+        yield frame
     for item_id in list(text_open):
         yield emit({"type": "text-end", "id": item_id})
     for item_id in list(_reasoning_open(call_of_item)):

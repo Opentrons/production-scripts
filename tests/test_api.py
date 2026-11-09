@@ -95,7 +95,13 @@ def main():
 
         old_run = agents.Runner.run_streamed
         old_client = sandbox_mod.client
-        agents.Runner.run_streamed = lambda *args, **kwargs: _Result()
+        reading = {"usedTokens": 30, "maxTokens": 400_000, "categories": [{"key": "conversation", "tokens": 30}]}
+
+        def _run_streamed(*args, hooks, **kwargs):
+            hooks.latest = reading
+            return _Result()
+
+        agents.Runner.run_streamed = _run_streamed
         sandbox_mod.client = lambda: _Client()
         try:
             with TestClient(app) as client:
@@ -273,10 +279,13 @@ def main():
                 assert chat.headers["x-vercel-ai-ui-message-stream"] == "v1"
                 assert "data: [DONE]" in chat.text
                 assert "Hi" in chat.text
+                context = {"type": "data-context", "id": "context", "data": reading}
+                assert chat.text.count(json.dumps(context, separators=(",", ":"))) == 1
                 assert client.get("/api/chat/conv-1/stream").status_code == 204
                 assert client.delete("/api/chat/conv-1/stream").status_code == 204
                 saved = client.get("/api/conversations/conv-1").json()
                 assert [message["role"] for message in saved] == ["user", "assistant"]
+                assert context in saved[1]["parts"]
         finally:
             agents.Runner.run_streamed = old_run
             sandbox_mod.client = old_client
