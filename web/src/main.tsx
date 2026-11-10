@@ -16,12 +16,13 @@ import { SessionProvider, useSession } from "./session";
 import "./styles/globals.css";
 
 // A 401 anywhere means the session ended: forget the user and the login page takes over.
-const unauthorized = (error: Error) => (error as Error & { status?: number }).status === 401;
+const status = (error: Error) => (error as Error & { status?: number }).status ?? 0;
 const signedOut = (error: Error) => {
-  if (unauthorized(error)) queryClient.setQueryData(["me"], null);
+  if (status(error) === 401) queryClient.setQueryData(["me"], null);
 };
+// A 4xx (signed out, not yours, gone) will not change on retry.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: (count, error) => !unauthorized(error) && count < 3 } },
+  defaultOptions: { queries: { retry: (count, error) => !(status(error) >= 400 && status(error) < 500) && count < 3 } },
   queryCache: new QueryCache({ onError: signedOut }),
   mutationCache: new MutationCache({ onError: signedOut }),
 });
