@@ -1,9 +1,11 @@
 """Chats, approvals, audit, and session cookies.
 
 The file is ``<ABR_STATE_DIR>/orchestrator.db``, separate from ``registry.db``.
-It holds every chat, with no per-user ownership:
+It holds every chat and the accounts that own them:
 
-* ``conversations`` / ``ui_turns``: the web chat.
+* ``users`` / ``sessions``: accounts and their login cookies.
+* ``conversations`` / ``ui_turns``: the web chat, one owner each. A function that takes
+  ``owner`` only sees that user's rows; ``owner=None`` is for internal callers.
 * ``chats`` / ``messages``: prompts and replies from the headless agents
   (summary, jira, dashboard, general), written through ``database.database``.
 
@@ -152,6 +154,14 @@ _MIGRATIONS: list[list] = [
         )""",
         "DELETE FROM sessions",
     ],
+    # 10: chats and notes belong to a user. Artifacts belong to their chat's owner. NULL rows
+    # predate accounts and go to the first user who registers.
+    [
+        "ALTER TABLE conversations ADD COLUMN owner_id TEXT",
+        "ALTER TABLE robot_notes ADD COLUMN owner_id TEXT",
+        "CREATE INDEX IF NOT EXISTS idx_conversations_owner ON conversations(owner_id, updated_at)",
+        "CREATE INDEX IF NOT EXISTS idx_robot_notes_owner ON robot_notes(owner_id, robot)",
+    ],
 ]
 
 _SESSION_HOURS = 8
@@ -285,20 +295,24 @@ def _user_message_text(message: dict) -> str:
     return "".join(bits)
 
 
-def ensure_conversation(state_dir: Path, conv_id: str, robot: str | None = None) -> dict:
-    """The robot is only set when the chat is created; a chat never moves to another robot."""
+def ensure_conversation(state_dir: Path, conv_id: str, robot: str | None, *, owner: str) -> dict:
+    """The robot is only set when the chat is created; a chat never moves to another robot.
+    The client picks the id, so an id that is someone else's chat is not found."""
     if not conv_id or not isinstance(conv_id, str) or len(conv_id) > 200:
         raise StoreError("bad conversation id", 400)
     now = _now()
     con = _db(state_dir)
     try:
         con.execute(
-            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at, robot) VALUES (?,NULL,?,?,?)",
-            (conv_id, now, now, robot),
+            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at, robot, owner_id) VALUES (?,NULL,?,?,?,?)",
+            (conv_id, now, now, robot, owner),
         )
-        return _row(con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone())
+        row = con.execute("SELECT * FROM conversations WHERE id=? AND owner_id=?", (conv_id, owner)).fetchone()
     finally:
         con.close()
+    if row is None:
+        raise StoreError("not found", 404)
+    return _row(row)
 
 
 def _touch(con, conv_id: str, now: str) -> None:
@@ -477,10 +491,12 @@ def _apply_approval_outcomes(messages: list[dict], approvals: list[dict]) -> Non
                 part["state"] = "approval-responded" if status == "approved" else "output-denied"
 
 
-def _get_conversation(state_dir: Path, conv_id: str) -> dict:
+def get_conversation(state_dir: Path, conv_id: str, *, owner: str | None) -> dict:
     con = _db(state_dir)
     try:
-        row = con.execute("SELECT * FROM conversations WHERE id=?", (conv_id,)).fetchone()
+        row = con.execute(
+            "SELECT * FROM conversations WHERE id=? AND (? IS NULL OR owner_id=?)", (conv_id, owner, owner)
+        ).fetchone()
     finally:
         con.close()
     if row is None:
@@ -488,8 +504,8 @@ def _get_conversation(state_dir: Path, conv_id: str) -> dict:
     return _row(row)
 
 
-def messages_for(state_dir: Path, conv_id: str) -> list[dict]:
-    _get_conversation(state_dir, conv_id)
+def messages_for(state_dir: Path, conv_id: str, *, owner: str | None) -> list[dict]:
+    get_conversation(state_dir, conv_id, owner=owner)
     con = _db(state_dir)
     try:
         turns = con.execute(
@@ -520,15 +536,14 @@ def messages_for(state_dir: Path, conv_id: str) -> list[dict]:
     return messages
 
 
-def list_conversations(state_dir: Path, robot: str | None = None) -> list[dict]:
+def list_conversations(state_dir: Path, robot: str | None = None, *, owner: str | None) -> list[dict]:
     con = _db(state_dir)
     try:
-        if robot is None:
-            rows = con.execute("SELECT * FROM conversations ORDER BY updated_at DESC, id DESC")
-        else:
-            rows = con.execute(
-                "SELECT * FROM conversations WHERE robot=? ORDER BY updated_at DESC, id DESC", (robot,)
-            )
+        rows = con.execute(
+            "SELECT * FROM conversations WHERE (? IS NULL OR robot=?) AND (? IS NULL OR owner_id=?)"
+            " ORDER BY updated_at DESC, id DESC",
+            (robot, robot, owner, owner),
+        )
         return [_row(row) for row in rows]
     finally:
         con.close()
@@ -551,8 +566,8 @@ def auto_title(state_dir: Path, conv_id: str, placeholder: str, title: str) -> b
         con.close()
 
 
-def rename_conversation(state_dir: Path, conv_id: str, title: str) -> None:
-    _get_conversation(state_dir, conv_id)
+def rename_conversation(state_dir: Path, conv_id: str, title: str, *, owner: str | None) -> None:
+    get_conversation(state_dir, conv_id, owner=owner)
     con = _db(state_dir)
     try:
         con.execute(
@@ -608,26 +623,29 @@ def save_artifact(
     return ref
 
 
-def list_artifacts(state_dir: Path, q: str = "") -> list[dict]:
-    """Every artifact, newest first, without content. q matches the title or content."""
+def list_artifacts(state_dir: Path, q: str = "", *, owner: str) -> list[dict]:
+    """The owner's artifacts (those of their chats), newest first, without content. q matches the title or content."""
     like = f"%{q.strip()}%"
     con = _db(state_dir)
     try:
         rows = con.execute(
             "SELECT a.id, a.conversation_id, a.title, a.filename, a.created_by, a.created_at, a.tags,"
-            " c.title AS conversation_title FROM artifacts a LEFT JOIN conversations c ON c.id = a.conversation_id"
-            " WHERE a.title LIKE ? OR a.content LIKE ? ORDER BY a.created_at DESC",
-            (like, like),
+            " c.title AS conversation_title FROM artifacts a JOIN conversations c ON c.id = a.conversation_id"
+            " WHERE c.owner_id=? AND (a.title LIKE ? OR a.content LIKE ?) ORDER BY a.created_at DESC",
+            (owner, like, like),
         ).fetchall()
     finally:
         con.close()
     return [{**_row(row), "tags": json.loads(row["tags"])} for row in rows]
 
 
-def get_artifact(state_dir: Path, artifact_id: str) -> dict:
+def get_artifact(state_dir: Path, artifact_id: str, *, owner: str) -> dict:
     con = _db(state_dir)
     try:
-        row = con.execute("SELECT * FROM artifacts WHERE id=?", (artifact_id,)).fetchone()
+        row = con.execute(
+            "SELECT a.* FROM artifacts a JOIN conversations c ON c.id = a.conversation_id WHERE a.id=? AND c.owner_id=?",
+            (artifact_id, owner),
+        ).fetchone()
     finally:
         con.close()
     if row is None:
@@ -642,19 +660,19 @@ def _note_text(text) -> str:
     return text
 
 
-def list_notes(state_dir: Path, robot: str) -> list[dict]:
-    """Newest first. Notes outlive the robot's place in the fleet; re-adding it brings them back."""
+def list_notes(state_dir: Path, robot: str, *, owner: str) -> list[dict]:
+    """The owner's notes, newest first. Notes outlive the robot's place in the fleet; re-adding it brings them back."""
     con = _db(state_dir)
     try:
         rows = con.execute(
-            "SELECT * FROM robot_notes WHERE robot=? ORDER BY created_at DESC, id DESC", (robot,)
+            "SELECT * FROM robot_notes WHERE robot=? AND owner_id=? ORDER BY created_at DESC, id DESC", (robot, owner)
         ).fetchall()
     finally:
         con.close()
     return [_row(row) for row in rows]
 
 
-def add_note(state_dir: Path, robot: str, text: str, created_by: str, source: str = "user") -> dict:
+def add_note(state_dir: Path, robot: str, text: str, created_by: str, source: str = "user", *, owner: str) -> dict:
     now = _now()
     note = {
         "id": f"note_{uuid.uuid4().hex[:12]}",
@@ -664,11 +682,13 @@ def add_note(state_dir: Path, robot: str, text: str, created_by: str, source: st
         "source": source,
         "created_at": now,
         "updated_at": now,
+        "owner_id": owner,
     }
     con = _db(state_dir)
     try:
         con.execute(
-            "INSERT INTO robot_notes (id, robot, text, created_by, source, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+            "INSERT INTO robot_notes (id, robot, text, created_by, source, created_at, updated_at, owner_id)"
+            " VALUES (?,?,?,?,?,?,?,?)",
             tuple(note.values()),
         )
     finally:
@@ -676,12 +696,13 @@ def add_note(state_dir: Path, robot: str, text: str, created_by: str, source: st
     return note
 
 
-def update_note(state_dir: Path, note_id: str, robot: str, text: str) -> dict:
+def update_note(state_dir: Path, note_id: str, robot: str, text: str, *, owner: str) -> dict:
     text = _note_text(text)
     con = _db(state_dir)
     try:
         cur = con.execute(
-            "UPDATE robot_notes SET text=?, updated_at=? WHERE id=? AND robot=?", (text, _now(), note_id, robot)
+            "UPDATE robot_notes SET text=?, updated_at=? WHERE id=? AND robot=? AND owner_id=?",
+            (text, _now(), note_id, robot, owner),
         )
         if not cur.rowcount:
             raise StoreError("not found", 404)
@@ -690,18 +711,18 @@ def update_note(state_dir: Path, note_id: str, robot: str, text: str) -> dict:
         con.close()
 
 
-def delete_note(state_dir: Path, note_id: str, robot: str) -> None:
+def delete_note(state_dir: Path, note_id: str, robot: str, *, owner: str) -> None:
     con = _db(state_dir)
     try:
-        cur = con.execute("DELETE FROM robot_notes WHERE id=? AND robot=?", (note_id, robot))
+        cur = con.execute("DELETE FROM robot_notes WHERE id=? AND robot=? AND owner_id=?", (note_id, robot, owner))
     finally:
         con.close()
     if not cur.rowcount:
         raise StoreError("not found", 404)
 
 
-def delete_conversation(state_dir: Path, conv_id: str) -> None:
-    _get_conversation(state_dir, conv_id)
+def delete_conversation(state_dir: Path, conv_id: str, *, owner: str | None) -> None:
+    get_conversation(state_dir, conv_id, owner=owner)
     con = _db(state_dir)
     try:
         con.execute("BEGIN IMMEDIATE")
@@ -886,11 +907,25 @@ def create_user(state_dir, username: str, password: str, name: str = ""):
     }
     con = _db(state_dir)
     try:
+        con.execute("BEGIN IMMEDIATE")
         con.execute("INSERT INTO users (id, name, password_hash, role, created_at) VALUES (?,?,?,?,?)", tuple(row.values()))
-    except sqlite3.IntegrityError:
-        raise StoreError("that username is taken", 409) from None
+        first = con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
+        if first:
+            for table in ("conversations", "robot_notes"):
+                con.execute(f"UPDATE {table} SET owner_id=? WHERE owner_id IS NULL", (username,))
+        con.execute("COMMIT")
+    except BaseException as exc:
+        con.execute("ROLLBACK")
+        if isinstance(exc, sqlite3.IntegrityError):
+            raise StoreError("that username is taken", 409) from None
+        raise
     finally:
         con.close()
+    if first:
+        from abr_runner.automations import claim_unowned
+
+        # ponytail: a separate database, so not in the transaction above; a crash between the two leaves automations unowned.
+        claim_unowned(state_dir, username)
     return _user(row)
 
 

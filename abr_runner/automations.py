@@ -103,18 +103,22 @@ def _decode(row) -> dict:
     return found
 
 
-def list_automations(state_dir: Path) -> list[dict]:
+def list_automations(state_dir: Path, *, owner: str | None) -> list[dict]:
+    """owner=None is every automation, for the scheduler."""
     con = runner._con(state_dir)
     try:
-        return [_decode(row) for row in con.execute("SELECT * FROM automations ORDER BY created_at")]
+        rows = con.execute("SELECT * FROM automations WHERE (? IS NULL OR owner_id=?) ORDER BY created_at", (owner, owner))
+        return [_decode(row) for row in rows]
     finally:
         con.close()
 
 
-def get_automation(state_dir: Path, automation_id: str) -> dict:
+def get_automation(state_dir: Path, automation_id: str, *, owner: str | None) -> dict:
     con = runner._con(state_dir)
     try:
-        row = con.execute("SELECT * FROM automations WHERE automation_id=?", (automation_id,)).fetchone()
+        row = con.execute(
+            "SELECT * FROM automations WHERE automation_id=? AND (? IS NULL OR owner_id=?)", (automation_id, owner, owner)
+        ).fetchone()
     finally:
         con.close()
     if row is None:
@@ -167,7 +171,7 @@ def _clean(body: dict) -> dict:
     }
 
 
-def save_automation(state_dir: Path, body: dict, automation_id: str | None = None, by: str = "") -> dict:
+def save_automation(state_dir: Path, body: dict, automation_id: str | None = None, by: str = "", *, owner: str) -> dict:
     fields = _clean(body)
     values = [json.dumps(fields[key]) if key in _JSON else fields[key] for key in _FIELDS]
     con = runner._con(state_dir)
@@ -175,30 +179,39 @@ def save_automation(state_dir: Path, body: dict, automation_id: str | None = Non
         if automation_id is None:
             automation_id = str(runner._uuid7())
             con.execute(
-                f"INSERT INTO automations (automation_id, {', '.join(_FIELDS)}, created_by, created_at) "
-                f"VALUES (?, {', '.join('?' for _ in _FIELDS)}, ?, ?)",
-                (automation_id, *values, by, runner._now()),
+                f"INSERT INTO automations (automation_id, {', '.join(_FIELDS)}, created_by, created_at, owner_id) "
+                f"VALUES (?, {', '.join('?' for _ in _FIELDS)}, ?, ?, ?)",
+                (automation_id, *values, by, runner._now(), owner),
             )
         else:
             # Turning the release add-on off forgets the last release, so turning it on again
             # starts from the newest release then instead of updating to one already out.
             forget = "" if fields["release_robots"] else ", release_tag=NULL"
             cur = con.execute(
-                f"UPDATE automations SET {', '.join(f'{key}=?' for key in _FIELDS)}{forget} WHERE automation_id=?",
-                (*values, automation_id),
+                f"UPDATE automations SET {', '.join(f'{key}=?' for key in _FIELDS)}{forget} WHERE automation_id=? AND owner_id=?",
+                (*values, automation_id, owner),
             )
             if not cur.rowcount:
                 raise LookupError(automation_id)
     finally:
         con.close()
-    return get_automation(state_dir, automation_id)
+    return get_automation(state_dir, automation_id, owner=owner)
 
 
-def delete_automation(state_dir: Path, automation_id: str) -> None:
+def delete_automation(state_dir: Path, automation_id: str, *, owner: str) -> None:
     con = runner._con(state_dir)
     try:
-        if not con.execute("DELETE FROM automations WHERE automation_id=?", (automation_id,)).rowcount:
+        if not con.execute("DELETE FROM automations WHERE automation_id=? AND owner_id=?", (automation_id, owner)).rowcount:
             raise LookupError(automation_id)
+    finally:
+        con.close()
+
+
+def claim_unowned(state_dir: Path, owner: str) -> None:
+    runner.init(state_dir)
+    con = runner._con(state_dir)
+    try:
+        con.execute("UPDATE automations SET owner_id=? WHERE owner_id IS NULL", (owner,))
     finally:
         con.close()
 
@@ -280,7 +293,7 @@ def tick(state_dir: Path, now: datetime | None = None) -> int:
     now = now or datetime.now()
     minute = now.strftime("%Y-%m-%dT%H:%M")
     fired = 0
-    automations = [automation for automation in list_automations(state_dir) if automation["enabled"]]
+    automations = [automation for automation in list_automations(state_dir, owner=None) if automation["enabled"]]
     for automation in automations:
         if automation["cron"] and automation["last_fired"] != minute and cron_matches(automation["cron"], now):
             fire(state_dir, automation, now=now)

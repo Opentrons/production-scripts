@@ -212,6 +212,7 @@ def main():
                     robots_api.protocol_parameters = old_parameters
 
                 _login(client, "lee")
+                assert client.get("/api/automations").json() == [], "automations are per user"
                 assert client.post("/api/automations", json=body).status_code == 403
                 assert client.delete(f"/api/automations/{auto['automation_id']}").status_code == 403
                 _login(client, "maria")
@@ -220,13 +221,14 @@ def main():
 
                 from abr_orchestrator import store
 
-                art = store.save_artifact(tmp, "conv-x", "abr6 / run summary", "# Hi", "maria (operator)")
+                store.ensure_conversation(tmp, "conv-1", None, owner="maria")
+                art = store.save_artifact(tmp, "conv-1", "abr6 / run summary", "# Hi", "maria (operator)")
                 doc = client.get(f"/api/artifacts/{art['id']}")
                 assert doc.status_code == 200 and doc.json()["content"] == "# Hi"
                 dl = client.get(f"/api/artifacts/{art['id']}/download")
                 assert dl.text == "# Hi"
                 assert dl.headers["content-disposition"] == 'attachment; filename="abr6-run-summary.md"'
-                proto = store.save_artifact(tmp, "conv-x", "abr12 · Illumina", "metadata = {}\n", "maria (operator)", "12_Illumina RNA.py")
+                proto = store.save_artifact(tmp, "conv-1", "abr12 · Illumina", "metadata = {}\n", "maria (operator)", "12_Illumina RNA.py")
                 assert proto["filename"] == "12_Illumina RNA.py"
                 assert client.get(f"/api/artifacts/{proto['id']}").json()["filename"] == "12_Illumina RNA.py"
                 dl = client.get(f"/api/artifacts/{proto['id']}/download")
@@ -344,33 +346,57 @@ def main():
                 assert client.post("/api/robots/abr99/notes", json={"text": "x"}).status_code == 404
                 assert client.post("/api/robots/abr6/notes", json={"text": "  "}).status_code == 400
                 note = client.post("/api/robots/abr6/notes", json={"text": " Gripper jaw sticks "}).json()
-                assert set(note) == {"id", "robot", "text", "created_by", "source", "created_at", "updated_at"}
-                assert (note["text"], note["created_by"], note["source"]) == ("Gripper jaw sticks", "Maria", "user")
-                _login(client, "lee")  # every role may change notes
+                assert set(note) == {"id", "robot", "text", "created_by", "source", "created_at", "updated_at", "owner_id"}
+                assert (note["text"], note["created_by"], note["source"], note["owner_id"]) == ("Gripper jaw sticks", "Maria", "user", "maria")
                 edited = client.patch(f"/api/robots/abr6/notes/{note['id']}", json={"text": "Jaw sticks"})
                 assert edited.status_code == 200 and edited.json()["text"] == "Jaw sticks", edited.text
+
+                _login(client, "lee")  # sees none of Maria's chats, artifacts or notes
+                assert client.get("/api/conversations").json() == []
+                assert client.get("/api/artifacts").json() == []
+                for method, path in (
+                    ("GET", "/api/conversations/conv-1"),
+                    ("PATCH", "/api/conversations/conv-1"),
+                    ("DELETE", "/api/conversations/conv-1"),
+                    ("GET", "/api/conversations/conv-1/jobs"),
+                    ("GET", "/api/chat/conv-1/stream"),
+                    ("DELETE", "/api/chat/conv-1/stream"),
+                    ("GET", f"/api/artifacts/{art['id']}"),
+                    ("GET", f"/api/artifacts/{art['id']}/download"),
+                    ("PATCH", f"/api/robots/abr6/notes/{note['id']}"),
+                    ("DELETE", f"/api/robots/abr6/notes/{note['id']}"),
+                ):
+                    body = {"title": "mine", "text": "mine"} if method == "PATCH" else None
+                    assert client.request(method, path, json=body).status_code == 404, (method, path)
+                assert client.post("/api/chat", json={"id": "conv-1", "messages": hello}).status_code == 404
                 other = client.post("/api/robots/abr6/notes", json={"text": "Slot C2 is shimmed"}).json()
+                abr6 = next(row for row in client.get("/api/robots").json() if row["robot"] == "abr6")
+                assert (abr6["note_count"], abr6["chat_count"], abr6["last_chat_at"]) == (1, 0, None)
+                detail = client.get("/api/robots/abr6").json()
+                assert [n["id"] for n in detail["notes"]] == [other["id"]] and detail["conversations"] == []
+
+                _login(client, "maria")
+                assert client.get("/api/conversations/conv-1").status_code == 200, "Lee's attempts changed nothing"
                 assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 204
                 assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 404
                 listed = client.get("/api/robots").json()
                 assert [row["robot"] for row in listed] == [row["robot"] for row in client.get("/api/fleet").json()]
                 abr6 = next(row for row in listed if row["robot"] == "abr6")
                 assert set(abr6) == {"robot", "ip", "model", "reachable", "note_count", "chat_count", "last_chat_at"}
-                assert (abr6["note_count"], abr6["chat_count"], abr6["model"]) == (1, 1, None) and abr6["last_chat_at"]
+                assert (abr6["note_count"], abr6["chat_count"], abr6["model"]) == (0, 1, None) and abr6["last_chat_at"]
                 detail = client.get("/api/robots/abr6").json()
                 assert set(detail) == {"robot", "ip", "model", "reachable", "active_driver", "last_finished", "notes", "conversations"}
-                assert [n["id"] for n in detail["notes"]] == [other["id"]]
+                assert detail["notes"] == []
                 assert [c["id"] for c in detail["conversations"]] == ["conv-2"]
-                assert set(detail["conversations"][0]) == {"id", "title", "created_at", "updated_at", "robot"}
+                assert set(detail["conversations"][0]) == {"id", "title", "created_at", "updated_at", "robot", "owner_id"}
                 con = store.connection(tmp)
                 actions = [row[0] for row in con.execute("SELECT action FROM audit WHERE target='abr6' ORDER BY id")]
                 con.close()
                 assert actions == ["add_note", "edit_note", "add_note", "delete_note"], actions
 
-                _login(client, "maria")
                 assert client.delete("/api/fleet/abr6").status_code == 204
                 assert client.get("/api/robots/abr6").status_code == 404
-                assert [n["id"] for n in store.list_notes(tmp, "abr6")] == [other["id"]], "notes outlive the fleet entry"
+                assert [n["id"] for n in store.list_notes(tmp, "abr6", owner="lee")] == [other["id"]], "notes outlive the fleet entry"
         finally:
             agents.Runner.run_streamed = old_run
             sandbox_mod.client = old_client

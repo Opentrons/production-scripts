@@ -119,9 +119,7 @@ async def _report(conv_id: str, jobs: list[Job]) -> None:
     from abr_runner.runner import _state
 
     try:
-        conv = next((row for row in store.list_conversations(_state()) if row["id"] == conv_id), None)
-        if conv is None:
-            raise LookupError("the chat was deleted")
+        conv = store.get_conversation(_state(), conv_id, owner=None)
     except Exception:
         logger.exception("cannot report sub-agents to %s", conv_id)
         turn_ended(conv_id)

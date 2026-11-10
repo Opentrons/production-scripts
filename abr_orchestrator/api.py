@@ -224,7 +224,7 @@ async def chat(request: Request, user: User = Depends(current_user)):
     robot = body.get("robot") or None
     if robot is not None and _robot_ip(robot) is None:
         raise HTTPException(400, f"unknown robot {robot!r}")
-    conv = store.ensure_conversation(_state(), body["id"], robot)
+    conv = store.ensure_conversation(_state(), body["id"], robot, owner=user.id)
     messages = body.get("messages") or []
     if not messages:
         raise HTTPException(400, "messages required")
@@ -246,18 +246,18 @@ async def chat(request: Request, user: User = Depends(current_user)):
 
 @app.get("/api/chat/{conv_id}/stream")
 def rejoin_chat(conv_id: str, user: User = Depends(current_user)):
-    del user
-    from abr_orchestrator import stream
+    from abr_orchestrator import store, stream
 
+    store.get_conversation(_state(), conv_id, owner=user.id)
     turn = stream.live_turn(conv_id)
     return Response(status_code=204) if turn is None else _follow(turn)
 
 
 @app.delete("/api/chat/{conv_id}/stream")
 def stop_chat(conv_id: str, user: User = Depends(current_user)):
-    del user
-    from abr_orchestrator import stream
+    from abr_orchestrator import store, stream
 
+    store.get_conversation(_state(), conv_id, owner=user.id)
     stream.stop_turn(conv_id)
     return Response(status_code=204)
 
@@ -285,44 +285,40 @@ def _approval_field(body: dict):
 
 @app.get("/api/conversations")
 def conversations(robot: str | None = None, user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
-    return store.list_conversations(_state(), robot or None)
+    return store.list_conversations(_state(), robot or None, owner=user.id)
 
 
 @app.get("/api/conversations/{conv_id}")
 def conversation(conv_id: str, user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
-    return store.messages_for(_state(), conv_id)
+    return store.messages_for(_state(), conv_id, owner=user.id)
 
 
 @app.get("/api/conversations/{conv_id}/jobs")
 def conversation_jobs(conv_id: str, user: User = Depends(current_user)):
-    del user
-    from abr_orchestrator import jobs
+    from abr_orchestrator import jobs, store
 
+    store.get_conversation(_state(), conv_id, owner=user.id)
     return jobs.status(conv_id)
 
 
 @app.patch("/api/conversations/{conv_id}")
 async def rename(conv_id: str, request: Request, user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
     body = await request.json()
-    store.rename_conversation(_state(), conv_id, body.get("title") or "")
+    store.rename_conversation(_state(), conv_id, body.get("title") or "", owner=user.id)
     return {"ok": True}
 
 
 @app.delete("/api/conversations/{conv_id}")
 def remove_conversation(conv_id: str, user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
-    store.delete_conversation(_state(), conv_id)
+    store.delete_conversation(_state(), conv_id, owner=user.id)
     return Response(status_code=204)
 
 
@@ -503,16 +499,15 @@ def _robot_rows() -> list[dict]:
 
 @app.get("/api/robots")
 def robots(user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
-    convs = store.list_conversations(_state())
+    convs = store.list_conversations(_state(), owner=user.id)
     out = []
     for row in _robot_rows():
         chats = [conv for conv in convs if conv["robot"] == row["robot"]]
         out.append({
             **{key: row[key] for key in ("robot", "ip", "model", "reachable")},
-            "note_count": len(store.list_notes(_state(), row["robot"])),
+            "note_count": len(store.list_notes(_state(), row["robot"], owner=user.id)),
             "chat_count": len(chats),
             "last_chat_at": chats[0]["updated_at"] if chats else None,
         })
@@ -521,7 +516,6 @@ def robots(user: User = Depends(current_user)):
 
 @app.get("/api/robots/{robot}")
 def robot_detail(robot: str, user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
     row = next((row for row in _robot_rows() if row["robot"] == robot), None)
@@ -529,8 +523,8 @@ def robot_detail(robot: str, user: User = Depends(current_user)):
         raise HTTPException(404, "unknown robot")
     return {
         **{key: row[key] for key in ("robot", "ip", "model", "reachable", "active_driver", "last_finished")},
-        "notes": store.list_notes(_state(), robot),
-        "conversations": store.list_conversations(_state(), robot),
+        "notes": store.list_notes(_state(), robot, owner=user.id),
+        "conversations": store.list_conversations(_state(), robot, owner=user.id),
     }
 
 
@@ -540,7 +534,7 @@ async def add_robot_note(robot: str, request: Request, user: User = Depends(curr
 
     _robot_ip_or_404(robot)
     body = await request.json()
-    note = store.add_note(_state(), robot, body.get("text") if isinstance(body, dict) else None, store._uname(user))
+    note = store.add_note(_state(), robot, body.get("text") if isinstance(body, dict) else None, store._uname(user), owner=user.id)
     store.audit(_state(), user, "add_note", robot, note["id"])
     return note
 
@@ -551,7 +545,7 @@ async def edit_robot_note(robot: str, note_id: str, request: Request, user: User
 
     _robot_ip_or_404(robot)
     body = await request.json()
-    note = store.update_note(_state(), note_id, robot, body.get("text") if isinstance(body, dict) else None)
+    note = store.update_note(_state(), note_id, robot, body.get("text") if isinstance(body, dict) else None, owner=user.id)
     store.audit(_state(), user, "edit_note", robot, note_id)
     return note
 
@@ -561,7 +555,7 @@ def delete_robot_note(robot: str, note_id: str, user: User = Depends(current_use
     from abr_orchestrator import store
 
     _robot_ip_or_404(robot)
-    store.delete_note(_state(), note_id, robot)
+    store.delete_note(_state(), note_id, robot, owner=user.id)
     store.audit(_state(), user, "delete_note", robot, note_id)
     return Response(status_code=204)
 
@@ -665,10 +659,9 @@ async def driver_parameters(script_id: str, user: User = Depends(current_user)):
 
 @app.get("/api/automations")
 def list_automations(user: User = Depends(current_user)):
-    del user
     from abr_runner import automations
 
-    return automations.list_automations(_state())
+    return automations.list_automations(_state(), owner=user.id)
 
 
 @app.post("/api/automations")
@@ -678,7 +671,7 @@ async def create_automation(request: Request, user: User = Depends(current_user)
 
     _require(user, _START_ROLES)
     try:
-        saved = automations.save_automation(_state(), await request.json(), by=_user_label(user))
+        saved = automations.save_automation(_state(), await request.json(), by=_user_label(user), owner=user.id)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
     store.audit(_state(), user, "create_automation", saved["automation_id"], saved["name"])
@@ -692,7 +685,7 @@ async def edit_automation(automation_id: str, request: Request, user: User = Dep
 
     _require(user, _START_ROLES)
     try:
-        saved = automations.save_automation(_state(), await request.json(), automation_id)
+        saved = automations.save_automation(_state(), await request.json(), automation_id, owner=user.id)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
     except LookupError:
@@ -708,7 +701,7 @@ def delete_automation(automation_id: str, user: User = Depends(current_user)):
 
     _require(user, _START_ROLES)
     try:
-        automations.delete_automation(_state(), automation_id)
+        automations.delete_automation(_state(), automation_id, owner=user.id)
     except LookupError:
         raise HTTPException(404, "not found") from None
     store.audit(_state(), user, "delete_automation", automation_id, None)
@@ -722,7 +715,7 @@ def run_automation(automation_id: str, user: User = Depends(current_user)):
 
     _require(user, _START_ROLES)
     try:
-        automation = automations.get_automation(_state(), automation_id)
+        automation = automations.get_automation(_state(), automation_id, owner=user.id)
         started = automations.fire(_state(), automation, by=_user_label(user))
     except LookupError:
         raise HTTPException(404, "not found") from None
@@ -847,29 +840,26 @@ def summary_file(name: str, user: User = Depends(current_user)):
 
 @app.get("/api/artifacts")
 def artifacts(q: str = "", user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
-    return store.list_artifacts(_state(), q)
+    return store.list_artifacts(_state(), q, owner=user.id)
 
 
 @app.get("/api/artifacts/{artifact_id}")
 def artifact(artifact_id: str, user: User = Depends(current_user)):
-    del user
     from abr_orchestrator import store
 
-    row = store.get_artifact(_state(), artifact_id)
+    row = store.get_artifact(_state(), artifact_id, owner=user.id)
     return {key: row[key] for key in ("id", "title", "content", "created_by", "created_at", "filename")}
 
 
 @app.get("/api/artifacts/{artifact_id}/download")
 def artifact_download(artifact_id: str, user: User = Depends(current_user)):
-    del user
     import re
 
     from abr_orchestrator import store
 
-    row = store.get_artifact(_state(), artifact_id)
+    row = store.get_artifact(_state(), artifact_id, owner=user.id)
     if row["filename"]:
         name = re.sub(r"[^A-Za-z0-9._-]+", "-", row["filename"]).strip("-") or "file"
         return Response(

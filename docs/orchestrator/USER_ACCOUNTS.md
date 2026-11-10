@@ -59,12 +59,14 @@ columns stop being read.
 
 **Migration 10: ownership and pins**
 
+As built, artifacts have no owner column: every artifact belongs to a chat, so it is scoped by
+joining `conversations.owner_id`. The owner columns have no foreign key, because owners only come
+from logged-in sessions and users are never deleted.
+
 ```sql
-ALTER TABLE conversations ADD COLUMN owner_id TEXT REFERENCES users(id);
-ALTER TABLE artifacts     ADD COLUMN owner_id TEXT REFERENCES users(id);
-ALTER TABLE robot_notes   ADD COLUMN owner_id TEXT REFERENCES users(id);
+ALTER TABLE conversations ADD COLUMN owner_id TEXT;
+ALTER TABLE robot_notes   ADD COLUMN owner_id TEXT;
 CREATE INDEX idx_conversations_owner ON conversations(owner_id, updated_at);
-CREATE INDEX idx_artifacts_owner     ON artifacts(owner_id);
 CREATE INDEX idx_robot_notes_owner   ON robot_notes(owner_id, robot);
 
 CREATE TABLE pins (

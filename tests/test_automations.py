@@ -41,7 +41,7 @@ def _body(**extra):
 def test_save_and_validate(tmp: Path):
     abr_runner.init(tmp)
     rtp = {"abr5": {"MiSeq Library Preparation Protocol": {"dot_bottom": 0.3, "deactivate_modules": False}}}
-    saved = automations.save_automation(tmp, _body(cron="0 8 * * 1-5", rtp=rtp), by="me")
+    saved = automations.save_automation(tmp, _body(cron="0 8 * * 1-5", rtp=rtp), by="me", owner="me")
     assert saved["robots"] == ["abr5", "abr6"] and saved["rtp"] == rtp and saved["next_run"]
     for bad in (
         {"name": ""},
@@ -54,20 +54,31 @@ def test_save_and_validate(tmp: Path):
         {"rtp": {"abr5": {"P": {"x": [1]}}}},
     ):
         try:
-            automations.save_automation(tmp, _body(**bad))
+            automations.save_automation(tmp, _body(**bad), owner="me")
         except ValueError:
             continue
         raise AssertionError(f"{bad} saved")
-    edited = automations.save_automation(tmp, _body(name="Renamed", enabled=False), saved["automation_id"])
+    edited = automations.save_automation(tmp, _body(name="Renamed", enabled=False), saved["automation_id"], owner="me")
     assert edited["name"] == "Renamed" and not edited["enabled"] and edited["next_run"] is None
-    automations.delete_automation(tmp, saved["automation_id"])
-    assert automations.list_automations(tmp) == []
+    assert automations.list_automations(tmp, owner="you") == []
+    for denied in (
+        lambda: automations.get_automation(tmp, saved["automation_id"], owner="you"),
+        lambda: automations.save_automation(tmp, _body(), saved["automation_id"], owner="you"),
+        lambda: automations.delete_automation(tmp, saved["automation_id"], owner="you"),
+    ):
+        try:
+            denied()
+        except LookupError:
+            continue
+        raise AssertionError("reached someone else's automation")
+    automations.delete_automation(tmp, saved["automation_id"], owner="me")
+    assert automations.list_automations(tmp, owner="me") == []
 
 
 def test_fire_and_tick(tmp: Path):
     abr_runner.init(tmp)
     rtp = {"abr5": {"MiSeq": {"dot_bottom": 0.3}}}
-    auto = automations.save_automation(tmp, _body(cron="0 8 * * *", rtp=rtp))
+    auto = automations.save_automation(tmp, _body(cron="0 8 * * *", rtp=rtp), owner="me")
     monday_8 = datetime(2026, 11, 2, 8, 0)
     assert automations.tick(tmp, monday_8) == 1
     assert automations.tick(tmp, monday_8) == 0, "fires once a minute"
@@ -76,20 +87,20 @@ def test_fire_and_tick(tmp: Path):
     assert json.loads(runs["abr6"]["params"]) == {"mode": "12/7", "start": "next"}
     assert runs["abr5"]["requested_by"] == "automation Nightly"
     # Both drivers are queued, so the next morning skips them instead of queuing twice.
-    assert automations.fire(tmp, automations.get_automation(tmp, auto["automation_id"])) == {"abr5": None, "abr6": None}
+    assert automations.fire(tmp, automations.get_automation(tmp, auto["automation_id"], owner="me")) == {"abr5": None, "abr6": None}
     assert len(abr_runner.query_runs(tmp)["runs"]) == 2
 
 
 def test_release(tmp: Path):
     abr_runner.init(tmp)
-    auto = automations.save_automation(tmp, _body(release_robots=["abr6"]))
+    auto = automations.save_automation(tmp, _body(release_robots=["abr6"]), owner="me")
     old = automations.flex_releases
     tags = ["v10.1.0"]
     automations.flex_releases = lambda: [{"tag_name": tag} for tag in tags]
     try:
         automations._release.update(at=None, tag=None)
         assert automations.tick(tmp) == 0, "the first release seen is the baseline"
-        assert automations.get_automation(tmp, auto["automation_id"])["release_tag"] == "v10.1.0"
+        assert automations.get_automation(tmp, auto["automation_id"], owner="me")["release_tag"] == "v10.1.0"
         tags.insert(0, "v10.2.0")
         automations._release["at"] = None
         assert automations.tick(tmp) == 1
@@ -97,8 +108,8 @@ def test_release(tmp: Path):
         assert run["script_id"] == "abr6" and json.loads(run["params"])["release"] == "v10.2.0"
         assert automations.tick(tmp) == 0
         # Turning the add-on off and on again starts from the newest release then.
-        automations.save_automation(tmp, _body(), auto["automation_id"])
-        assert automations.get_automation(tmp, auto["automation_id"])["release_tag"] is None
+        automations.save_automation(tmp, _body(), auto["automation_id"], owner="me")
+        assert automations.get_automation(tmp, auto["automation_id"], owner="me")["release_tag"] is None
     finally:
         automations.flex_releases = old
     assert runner.version_key("v10.2.0-alpha.5") < runner.version_key("10.2.0") < runner.version_key("v10.2.1")
