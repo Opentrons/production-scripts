@@ -13,14 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from abr_orchestrator import store
-from abr_orchestrator.auth import (
-    clear_session_cookie,
-    load_users,
-    open_session,
-    session_cookie,
-    user_for_cookie,
-    user_for_token,
-)
+from abr_orchestrator.auth import AuthError, check_lock, clear_failures, record_failure, verify_password
 from abr_orchestrator.store import StoreError, fold_chunks
 
 
@@ -179,9 +172,17 @@ def main():
         else:
             raise AssertionError("deleted conversation still readable")
 
-        token = store.create_session_token(state, owner)
+        orphan = store.create_session_token(state, owner)
+        assert store.user_for_session(state, orphan) is None, "no users row"
+        store.drop_session(state, orphan)
+        os.environ["ABR_DEFAULT_ROLE"] = "developer"
+        try:
+            ada = store.create_user(state, "Ada", "correct horse", " Ada L ")
+        finally:
+            os.environ.pop("ABR_DEFAULT_ROLE")
+        token = store.create_session_token(state, ada)
         found = store.user_for_session(state, token)
-        assert found.id == "ada" and found.role == "developer"
+        assert (found.id, found.name, found.role) == ("ada", "Ada L", "developer")
         con = sqlite3.connect(state / "orchestrator.db")
         session = con.execute("SELECT token, expires_at FROM sessions").fetchone()
         con.close()
@@ -196,36 +197,49 @@ def main():
         session_mod = store.sdk_session(state, "conv-1")
         assert type(session_mod).__name__ == "SQLiteSession"
 
-        users = state / "users.json"
-        os.environ["ABR_USERS"] = str(users)
-        secret = "lab-token-value"
-        users.write_text(
-            json.dumps(
-                {
-                    "users": [
-                        {
-                            "id": "maria",
-                            "name": "Maria",
-                            "role": "operator",
-                            "token_sha256": hashlib.sha256(secret.encode()).hexdigest(),
-                        }
-                    ]
-                }
-            )
-        )
-        assert user_for_token("nope", users) is None
-        maria = user_for_token(secret, users)
-        assert maria.id == "maria" and not hasattr(maria, "token_sha256")
-        assert load_users(users)[0].name == "Maria"
-        assert "Secure" in session_cookie("abc", secure=True)
-        assert "Secure" not in session_cookie("abc", secure=False)
-        assert "HttpOnly" in session_cookie("abc", secure=False)
-        assert clear_session_cookie(secure=True).startswith("abr_session=")
-        logged, header = open_session(state, secret, secure=True)
-        assert logged.id == "maria"
-        assert "Secure" in header
-        cookie = header.split(";", 1)[0].split("=", 1)[1]
-        assert user_for_cookie(state, f"other=1; abr_session={cookie}").role == "operator"
+        maria = store.create_user(state, "maria", "pipette-tips")
+        assert (maria.name, maria.role) == ("maria", "operator")
+        for username, password in (("MARIA", "pipette-tips"), ("ada", "whatever1")):
+            try:
+                store.create_user(state, username, password)
+            except StoreError as exc:
+                assert exc.status == 409
+            else:
+                raise AssertionError(f"{username} is taken regardless of case")
+        for username, password in (("ab", "long enough"), ("no spaces", "long enough"), ("maria2", "short")):
+            try:
+                store.create_user(state, username, password)
+            except AuthError as exc:
+                assert exc.status == 400
+            else:
+                raise AssertionError(f"{username!r}/{password!r} is refused")
+        con = sqlite3.connect(state / "orchestrator.db")
+        stored = con.execute("SELECT password_hash FROM users WHERE id=?", (maria.id,)).fetchone()[0]
+        con.close()
+        assert stored.startswith("scrypt$") and "pipette-tips" not in stored
+        assert store.user_for_login(state, " Maria ", "pipette-tips").id == "maria"
+        assert store.user_for_login(state, "maria", "pipette-tipz") is None
+        assert store.user_for_login(state, "nobody", "pipette-tips") is None
+        assert not verify_password("x", "garbage")
+
+        kept = store.create_session_token(state, maria)
+        store.set_password(state, "maria", "new-tips-please")
+        assert store.user_for_session(state, kept) is None, "a new password ends old sessions"
+        assert store.user_for_login(state, "maria", "pipette-tips") is None
+        assert store.user_for_login(state, "maria", "new-tips-please").id == maria.id
+
+        key = "maria@1.2.3.4"
+        for _ in range(5):
+            check_lock(key)
+            record_failure(key)
+        try:
+            check_lock(key)
+        except AuthError as exc:
+            assert exc.status == 429
+        else:
+            raise AssertionError("five failures lock the login")
+        clear_failures(key)
+        check_lock(key)
 
 
 def upgrade_old_db():

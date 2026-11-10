@@ -44,8 +44,7 @@ shared.
 
 ```sql
 CREATE TABLE users (
-  id TEXT PRIMARY KEY,                       -- uuid
-  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  id TEXT PRIMARY KEY,                       -- the lowercased username; never changes
   name TEXT NOT NULL,                        -- display name, defaults to username
   password_hash TEXT NOT NULL,               -- scrypt$n$r$p$salt_hex$hash_hex
   role TEXT NOT NULL DEFAULT 'operator',
@@ -111,8 +110,9 @@ helpers (lines 61-102) are deleted.
 
 - `hash_password(pw) -> str` and `verify_password(pw, stored) -> bool` use scrypt with `n=2**14`,
   `r=8` and `p=1`, a 16-byte salt, and `hmac.compare_digest`.
-- Validation: the username is 3-32 characters of `[a-z0-9._-]` and is stored as typed; uniqueness
-  ignores case. The password is at least 8 characters.
+- Validation: the username is lowercased and must be 3-32 characters of `[a-z0-9._-]`. It is the
+  user id, so existing labels such as `requested_by = "maria (operator)"` stay readable. The
+  password is at least 8 characters.
 - Lookups on unknown users still run a dummy verify, so response time does not reveal which
   usernames exist.
 - An in-memory failure counter per username and IP locks login for 60 s after 5 failures. It is
@@ -154,7 +154,7 @@ unscoped internal list.
 | `POST /api/users` | `{username, password, name?}` | Registers, claims data if first, sets the cookie, returns the user. 409 if the username is taken. |
 | `POST /api/session` | `{username, password}` | Logs in; replaces the token login. 401 on bad credentials, 429 when locked. |
 | `DELETE /api/session` | none | Unchanged. |
-| `GET /api/me` | none | Adds `username` and `prefs`. |
+| `GET /api/me` | none | `{id, name, role}`; `prefs` is added in step 3. |
 | `PATCH /api/me` | `{name?, prefs?}` | `prefs` is merged, and only known keys are accepted. |
 | `POST /api/me/password` | `{current, new}` | Changing the password also drops this user's other sessions. |
 | `GET /api/pins` | none | Returns `[{kind, target}]`. |

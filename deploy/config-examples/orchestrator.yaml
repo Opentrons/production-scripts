@@ -13,4 +13,3 @@ web:
   host: 127.0.0.1
   port: 8765
   static_dir: web/dist
-  users_file: /etc/abr/users.json

@@ -189,7 +189,21 @@ def main(argv: list[str] | None = None) -> None:
     ok_p.add_argument("approval_id")
     no_p = sub.add_parser("deny")
     no_p.add_argument("approval_id")
+    reset_p = sub.add_parser("reset-password")
+    reset_p.add_argument("username")
     args = parser.parse_args(argv)
+    if args.cmd == "reset-password":
+        from abr_orchestrator import auth, store
+
+        password = getpass.getpass(f"new password for {args.username}: ")
+        if password != getpass.getpass("again: "):
+            raise SystemExit("passwords differ")
+        try:
+            store.set_password(_state(), args.username, password)
+        except (auth.AuthError, store.StoreError) as exc:
+            raise SystemExit(str(exc)) from None
+        print(f"password changed; {args.username} is logged out everywhere")
+        return
     if args.cmd == "ask":
         print(ask(args.question, confirm=True))
     elif args.cmd == "chat":

@@ -1,21 +1,27 @@
-"""Users file and session cookie helpers.
+"""Accounts: password hashing, sign-up rules and login lockout.
 
-Users live in JSON (``ABR_USERS``, default ``/etc/abr/users.json``). Only
-sha256 hex digests are compared. Raw tokens are never stored.
+Users live in the ``users`` table of ``orchestrator.db`` (see ``store``). Passwords are
+stored as scrypt hashes with a per-user salt; raw passwords are never stored.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import os
+import re
+import secrets
+import time
 from dataclasses import dataclass
-from pathlib import Path
 
 
 COOKIE = "abr_session"
-_MAX_AGE = 8 * 3600
+_USERNAME = re.compile(r"^[a-z0-9._-]{3,32}$")
+_MIN_PASSWORD = 8
+_N, _R, _P = 2**14, 8, 1
+_LOCK_AFTER, _LOCK_S = 5, 60
+# ponytail: in-memory and per process; move to the database if the API ever runs more than one worker.
+_failures: dict[str, list[float]] = {}
 
 
 @dataclass
@@ -26,77 +32,55 @@ class User:
 
 
 class AuthError(Exception):
-    def __init__(self, message: str, status: int = 401):
+    def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
 
 
-def users_path() -> Path:
-    return Path(os.environ.get("ABR_USERS", "/etc/abr/users.json"))
+def default_role() -> str:
+    role = os.environ.get("ABR_DEFAULT_ROLE", "operator")
+    return role if role in ("manager", "developer", "operator", "admin") else "operator"
 
 
-def _records(path: Path | None = None) -> list[dict]:
-    path = path or users_path()
-    if not path.is_file():
-        return []
-    data = json.loads(path.read_text())
-    return list(data.get("users") or [])
+def check_new(username: str, password: str) -> None:
+    if not _USERNAME.match(username):
+        raise AuthError("username must be 3-32 letters, digits, '.', '_' or '-'")
+    if len(password) < _MIN_PASSWORD:
+        raise AuthError(f"password must be at least {_MIN_PASSWORD} characters")
 
 
-def load_users(path: Path | None = None) -> list[User]:
-    return [User(id=row["id"], name=row["name"], role=row["role"]) for row in _records(path)]
+def _scrypt(password: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P)
 
 
-def user_for_token(raw_token: str, path: Path | None = None) -> User | None:
-    if not raw_token:
-        return None
-    digest = hashlib.sha256(raw_token.encode()).hexdigest()
-    for row in _records(path):
-        stored = row.get("token_sha256") or ""
-        if len(stored) == len(digest) and hmac.compare_digest(stored, digest):
-            return User(id=row["id"], name=row["name"], role=row["role"])
-    return None
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    return f"scrypt${_N}${_R}${_P}${salt.hex()}${_scrypt(password, salt).hex()}"
 
 
-def session_cookie(token: str, *, secure: bool) -> str:
-    parts = [f"{COOKIE}={token}", "HttpOnly", "SameSite=Strict", "Path=/", f"Max-Age={_MAX_AGE}"]
-    if secure:
-        parts.append("Secure")
-    return "; ".join(parts)
+_DUMMY = hash_password(secrets.token_hex(8))
 
 
-def clear_session_cookie(*, secure: bool) -> str:
-    parts = [f"{COOKIE}=", "HttpOnly", "SameSite=Strict", "Path=/", "Max-Age=0"]
-    if secure:
-        parts.append("Secure")
-    return "; ".join(parts)
+def verify_password(password: str, stored: str | None) -> bool:
+    """A missing user still pays for one scrypt, so timing does not reveal which usernames exist."""
+    try:
+        _, n, r, p, salt, digest = (stored or _DUMMY).split("$")
+        found = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p))
+    except ValueError:
+        return False
+    return stored is not None and hmac.compare_digest(found.hex(), digest)
 
 
-def token_from_cookie(header: str | None) -> str | None:
-    if not header:
-        return None
-    for bit in header.split(";"):
-        name, _, value = bit.strip().partition("=")
-        if name == COOKIE and value:
-            return value
-    return None
+def check_lock(key: str) -> None:
+    recent = [at for at in _failures.get(key, []) if time.monotonic() - at < _LOCK_S]
+    _failures[key] = recent
+    if len(recent) >= _LOCK_AFTER:
+        raise AuthError("too many attempts, try again in a minute", 429)
 
 
-def open_session(state_dir, raw_token: str, *, secure: bool) -> tuple[User, str]:
-    """Check the users file, store an 8-hour session, return the Set-Cookie value."""
-    from abr_orchestrator import store
-
-    user = user_for_token(raw_token)
-    if user is None:
-        raise AuthError("invalid token")
-    token = store.create_session_token(state_dir, user)
-    return user, session_cookie(token, secure=secure)
+def record_failure(key: str) -> None:
+    _failures.setdefault(key, []).append(time.monotonic())
 
 
-def user_for_cookie(state_dir, cookie_header: str | None) -> User | None:
-    from abr_orchestrator import store
-
-    token = token_from_cookie(cookie_header)
-    if not token:
-        return None
-    return store.user_for_session(state_dir, token)
+def clear_failures(key: str) -> None:
+    _failures.pop(key, None)

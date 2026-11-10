@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSock
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 import abr_runner
-from abr_orchestrator.auth import User, user_for_token
+from abr_orchestrator.auth import COOKIE, AuthError, User
 from abr_orchestrator.store import StoreError
 from abr_orchestrator.model import configure_model, load_config, load_web_config
 from abr_runner.runner import _load_env, _repo, _state
@@ -36,28 +36,17 @@ def _static_dir() -> Path:
     return configured
 
 
-def _local_user() -> User:
-    import getpass
-
-    role = os.environ.get("ABR_ROLE", "operator")
-    if role not in ("manager", "developer", "operator", "admin"):
-        role = "operator"
-    name = getpass.getuser()
-    return User(id=name, name=name, role=role)
-
-
 async def current_user(request: Request) -> User:
-    return _session_user(request.cookies.get("abr_session"))
+    user = _session_user(request.cookies.get(COOKIE))
+    if user is None:
+        raise HTTPException(401, "not logged in")
+    return user
 
 
-def _session_user(token: str | None) -> User:
-    if token:
-        from abr_orchestrator import store
+def _session_user(token: str | None) -> User | None:
+    from abr_orchestrator import store
 
-        found = store.user_for_session(_state(), token)
-        if found is not None:
-            return found
-    return _local_user()
+    return store.user_for_session(_state(), token) if token else None
 
 
 def _require(user: User, roles: tuple[str, ...]) -> None:
@@ -151,19 +140,22 @@ def health():
     return {"ok": True}
 
 
-@app.post("/api/session")
-async def login(request: Request):
+@app.exception_handler(AuthError)
+async def _auth_error(_request: Request, exc: AuthError):
+    return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+
+def _me(user: User) -> dict:
+    return {"id": user.id, "name": user.name, "role": user.role}
+
+
+def _logged_in(request: Request, user: User) -> JSONResponse:
     from abr_orchestrator import store
 
-    body = await request.json()
-    user = user_for_token(body.get("token") or "")
-    if user is None:
-        raise HTTPException(401, "unknown token")
-    token = store.create_session_token(_state(), user)
-    response = Response(content=json.dumps({"id": user.id, "name": user.name, "role": user.role}), media_type="application/json")
+    response = JSONResponse(_me(user))
     response.set_cookie(
-        "abr_session",
-        token,
+        COOKIE,
+        store.create_session_token(_state(), user),
         httponly=True,
         samesite="strict",
         secure=request.url.scheme == "https",
@@ -173,21 +165,55 @@ async def login(request: Request):
     return response
 
 
+def _credentials(body) -> tuple[str, str]:
+    if not isinstance(body, dict):
+        raise HTTPException(400, "expected a JSON object")
+    username, password = body.get("username"), body.get("password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        raise HTTPException(400, "username and password are required")
+    return username.strip(), password
+
+
+@app.post("/api/users")
+async def register(request: Request):
+    from abr_orchestrator import store
+
+    body = await request.json()
+    username, password = _credentials(body)
+    name = body.get("name") if isinstance(body.get("name"), str) else ""
+    return _logged_in(request, store.create_user(_state(), username, password, name))
+
+
+@app.post("/api/session")
+async def login(request: Request):
+    from abr_orchestrator import auth, store
+
+    username, password = _credentials(await request.json())
+    key = f"{username.lower()}@{request.client.host if request.client else ''}"
+    auth.check_lock(key)
+    user = store.user_for_login(_state(), username, password)
+    if user is None:
+        auth.record_failure(key)
+        raise HTTPException(401, "wrong username or password")
+    auth.clear_failures(key)
+    return _logged_in(request, user)
+
+
 @app.delete("/api/session")
 async def logout(request: Request):
     from abr_orchestrator import store
 
-    token = request.cookies.get("abr_session")
+    token = request.cookies.get(COOKIE)
     if token:
         store.drop_session(_state(), token)
     response = Response(status_code=204)
-    response.delete_cookie("abr_session", path="/")
+    response.delete_cookie(COOKIE, path="/")
     return response
 
 
 @app.get("/api/me")
 def me(user: User = Depends(current_user)):
-    return {"id": user.id, "name": user.name, "role": user.role}
+    return _me(user)
 
 
 @app.post("/api/chat")
@@ -401,9 +427,12 @@ async def robot_odd_screen(robot: str, ws: WebSocket):
 
     from abr_orchestrator import odd_screen, robots_api, store
 
-    user = _session_user(ws.cookies.get("abr_session"))
-    control = user.role in _START_ROLES
+    user = _session_user(ws.cookies.get(COOKIE))
     await ws.accept()
+    if user is None:
+        await ws.close(4401, "not logged in")
+        return
+    control = user.role in _START_ROLES
     ip = _robot_ip(robot)
     if not ip:
         await ws.close(4404, "unknown robot")
@@ -432,8 +461,11 @@ async def robot_odd_screen(robot: str, ws: WebSocket):
 async def robot_terminal_socket(robot: str, ws: WebSocket):
     from abr_orchestrator import fleet, robot_terminal, store
 
-    user = _session_user(ws.cookies.get("abr_session"))
+    user = _session_user(ws.cookies.get(COOKIE))
     await ws.accept()
+    if user is None:
+        await ws.close(4401, "not logged in")
+        return
     ip = _robot_ip(robot)
     if not ip:
         await ws.close(4404, "unknown robot")

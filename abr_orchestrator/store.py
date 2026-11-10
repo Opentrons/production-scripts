@@ -139,6 +139,19 @@ _MIGRATIONS: list[list] = [
         )""",
         "CREATE INDEX IF NOT EXISTS idx_robot_notes_robot ON robot_notes(robot)",
     ],
+    # 9: accounts. The id is the lowercased username, which never changes; name is for display.
+    # Sessions now name a row here, so sessions from the old token users are dropped.
+    [
+        """CREATE TABLE IF NOT EXISTS users (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'operator',
+          prefs TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL
+        )""",
+        "DELETE FROM sessions",
+    ],
 ]
 
 _SESSION_HOURS = 8
@@ -853,10 +866,59 @@ def sdk_session(state_dir, conversation_id: str):
     return SQLiteSession(str(conversation_id), path)
 
 
-def _session_user(row) -> object:
+def _user(row):
     from abr_orchestrator.auth import User
 
-    return User(id=row["user_id"], name=row["name"] or row["user_id"], role=row["role"])
+    return User(id=row["id"], name=row["name"], role=row["role"])
+
+
+def create_user(state_dir, username: str, password: str, name: str = ""):
+    from abr_orchestrator import auth
+
+    username = username.strip().lower()
+    auth.check_new(username, password)
+    row = {
+        "id": username,
+        "name": name.strip()[:80] or username,
+        "password_hash": auth.hash_password(password),
+        "role": auth.default_role(),
+        "created_at": _now(),
+    }
+    con = _db(state_dir)
+    try:
+        con.execute("INSERT INTO users (id, name, password_hash, role, created_at) VALUES (?,?,?,?,?)", tuple(row.values()))
+    except sqlite3.IntegrityError:
+        raise StoreError("that username is taken", 409) from None
+    finally:
+        con.close()
+    return _user(row)
+
+
+def user_for_login(state_dir, username: str, password: str):
+    from abr_orchestrator import auth
+
+    con = _db(state_dir)
+    try:
+        row = con.execute("SELECT * FROM users WHERE id=?", (username.strip().lower(),)).fetchone()
+    finally:
+        con.close()
+    ok = auth.verify_password(password, row["password_hash"] if row else None)
+    return _user(row) if ok else None
+
+
+def set_password(state_dir, username: str, password: str) -> None:
+    """Also ends every session of that user."""
+    from abr_orchestrator import auth
+
+    username = username.strip().lower()
+    auth.check_new(username, password)
+    con = _db(state_dir)
+    try:
+        if not con.execute("UPDATE users SET password_hash=? WHERE id=?", (auth.hash_password(password), username)).rowcount:
+            raise StoreError(f"no user {username!r}", 404)
+        con.execute("DELETE FROM sessions WHERE user_id=?", (username,))
+    finally:
+        con.close()
 
 
 def _digest(token: str) -> str:
@@ -882,7 +944,10 @@ def user_for_session(state_dir, token: str):
         return None
     con = _db(state_dir)
     try:
-        row = con.execute("SELECT * FROM sessions WHERE token=?", (_digest(token),)).fetchone()
+        row = con.execute(
+            "SELECT s.token, s.expires_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token=?",
+            (_digest(token),),
+        ).fetchone()
         if row is None:
             return None
         try:
@@ -892,7 +957,7 @@ def user_for_session(state_dir, token: str):
         if expires <= datetime.now(timezone.utc):
             con.execute("DELETE FROM sessions WHERE token=?", (row["token"],))
             return None
-        return _session_user(row)
+        return _user(row)
     finally:
         con.close()
 
