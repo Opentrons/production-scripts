@@ -890,7 +890,46 @@ def sdk_session(state_dir, conversation_id: str):
 def _user(row):
     from abr_orchestrator.auth import User
 
-    return User(id=row["id"], name=row["name"], role=row["role"])
+    prefs = json.loads(row["prefs"]) if "prefs" in row.keys() else {}
+    return User(id=row["id"], name=row["name"], role=row["role"], prefs=prefs)
+
+
+_PIN_KINDS, _MAX_PINS = ("robot", "chat"), 200
+
+
+def _clean_prefs(patch) -> dict:
+    """The known preference keys from a request, or StoreError naming the bad one."""
+    if not isinstance(patch, dict) or set(patch) - {"locale", "pins"}:
+        raise StoreError("prefs may only set locale and pins", 400)
+    if "locale" in patch and patch["locale"] not in ("en", "zh-CN"):
+        raise StoreError("locale must be en or zh-CN", 400)
+    pins = patch.get("pins", {})
+    if not isinstance(pins, dict) or set(pins) - set(_PIN_KINDS) or not all(
+        isinstance(ids, list) and len(ids) <= _MAX_PINS and all(isinstance(i, str) and 0 < len(i) <= 200 for i in ids)
+        for ids in pins.values()
+    ):
+        raise StoreError(f"pins is {{robot|chat: [id, ...]}}, at most {_MAX_PINS} each", 400)
+    return patch
+
+
+def update_prefs(state_dir, user_id: str, patch) -> dict:
+    """Merge top-level keys into the user's prefs; pins replaces the lists it names."""
+    patch = _clean_prefs(patch)
+    con = _db(state_dir)
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        prefs = json.loads(con.execute("SELECT prefs FROM users WHERE id=?", (user_id,)).fetchone()["prefs"])
+        prefs.update({key: value for key, value in patch.items() if key != "pins"})
+        if "pins" in patch:
+            prefs["pins"] = {**prefs.get("pins", {}), **patch["pins"]}
+        con.execute("UPDATE users SET prefs=? WHERE id=?", (json.dumps(prefs), user_id))
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
+    finally:
+        con.close()
+    return prefs
 
 
 def create_user(state_dir, username: str, password: str, name: str = ""):

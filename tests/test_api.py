@@ -107,7 +107,7 @@ def main():
 
                 made = client.post("/api/users", json={"username": " Maria ", "password": _PASSWORDS["maria"], "name": "Maria"})
                 assert made.status_code == 200, made.text
-                assert made.json() == {"id": "maria", "name": "Maria", "role": "operator"}
+                assert made.json() == {"id": "maria", "name": "Maria", "role": "operator", "prefs": {}}
                 assert client.get("/api/me").json()["id"] == "maria", "registering logs in"
                 assert client.post("/api/users", json={"username": "MARIA", "password": "another-one"}).status_code == 409
                 assert client.post("/api/users", json={"username": "x", "password": "another-one"}).status_code == 400
@@ -135,7 +135,17 @@ def main():
 
                 _login(client, "maria")
                 me = client.get("/api/me").json()
-                assert me == {"id": "maria", "name": "Maria", "role": "operator"}
+                assert me == {"id": "maria", "name": "Maria", "role": "operator", "prefs": {}}
+                pinned = client.patch("/api/me", json={"prefs": {"locale": "zh-CN", "pins": {"robot": ["abr6"]}}})
+                assert pinned.status_code == 200 and pinned.json()["prefs"] == {"locale": "zh-CN", "pins": {"robot": ["abr6"]}}
+                merged = client.patch("/api/me", json={"prefs": {"pins": {"chat": ["conv-1"]}}}).json()["prefs"]
+                assert merged == {"locale": "zh-CN", "pins": {"robot": ["abr6"], "chat": ["conv-1"]}}
+                assert client.get("/api/me").json()["prefs"] == merged
+                for bad in ({"theme": "dark"}, {"locale": "fr"}, {"pins": {"run": ["x"]}}, {"pins": {"robot": "abr6"}}, {"pins": {"chat": ["x"] * 201}}, None):
+                    assert client.patch("/api/me", json={"prefs": bad}).status_code == 400, bad
+                _login(client, "lee")
+                assert client.get("/api/me").json()["prefs"] == {}, "prefs are per user"
+                _login(client, "maria")
                 assert client.get("/api/fleet/nope/odd-devtools").status_code == 404
                 assert _closed_with(client, "/api/fleet/nope/odd-screen") == 4404
                 assert _closed_with(client, "/api/fleet/nope/terminal") == 4404

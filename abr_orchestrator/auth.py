@@ -12,7 +12,7 @@ import os
 import re
 import secrets
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 COOKIE = "abr_session"
@@ -29,6 +29,7 @@ class User:
     id: str
     name: str
     role: str
+    prefs: dict = field(default_factory=dict)
 
 
 class AuthError(Exception):

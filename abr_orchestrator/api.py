@@ -146,7 +146,7 @@ async def _auth_error(_request: Request, exc: AuthError):
 
 
 def _me(user: User) -> dict:
-    return {"id": user.id, "name": user.name, "role": user.role}
+    return {"id": user.id, "name": user.name, "role": user.role, "prefs": user.prefs}
 
 
 def _logged_in(request: Request, user: User) -> JSONResponse:
@@ -213,6 +213,15 @@ async def logout(request: Request):
 
 @app.get("/api/me")
 def me(user: User = Depends(current_user)):
+    return _me(user)
+
+
+@app.patch("/api/me")
+async def update_me(request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+
+    body = await request.json()
+    user.prefs = store.update_prefs(_state(), user.id, body.get("prefs") if isinstance(body, dict) else None)
     return _me(user)
 
 
