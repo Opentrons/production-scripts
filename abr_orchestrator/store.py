@@ -912,6 +912,19 @@ def _clean_prefs(patch) -> dict:
     return patch
 
 
+def set_name(state_dir, user_id: str, name) -> str:
+    name = name.strip() if isinstance(name, str) else ""
+    if not 0 < len(name) <= 80:
+        raise StoreError("name must be 1-80 characters", 400)
+    con = _db(state_dir)
+    try:
+        con.execute("UPDATE users SET name=? WHERE id=?", (name, user_id))
+        con.commit()
+    finally:
+        con.close()
+    return name
+
+
 def update_prefs(state_dir, user_id: str, patch) -> dict:
     """Merge top-level keys into the user's prefs; pins replaces the lists it names."""
     patch = _clean_prefs(patch)

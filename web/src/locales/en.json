@@ -348,6 +348,10 @@
     "title": "Settings",
     "language": "Language",
     "languageHelp": "Choose the language for buttons, labels, and other interface text.",
+    "name": "Display name",
+    "nameHelp": "Shown in the sidebar and next to the things you ask for. Your username stays the same.",
+    "saveName": "Save name",
+    "nameSaved": "Name saved",
     "timeZone": "Times are shown in {{zone}}. The API sends UTC."
   },
   "fleet": {

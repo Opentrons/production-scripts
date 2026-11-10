@@ -221,7 +221,13 @@ async def update_me(request: Request, user: User = Depends(current_user)):
     from abr_orchestrator import store
 
     body = await request.json()
-    user.prefs = store.update_prefs(_state(), user.id, body.get("prefs") if isinstance(body, dict) else None)
+    if not isinstance(body, dict) or not {"name", "prefs"} & set(body):
+        raise HTTPException(400, "send name and/or prefs")
+    # ponytail: not atomic; a bad prefs after a good name leaves the rename saved.
+    if "name" in body:
+        user.name = store.set_name(_state(), user.id, body["name"])
+    if "prefs" in body:
+        user.prefs = store.update_prefs(_state(), user.id, body["prefs"])
     return _me(user)
 
 

@@ -348,6 +348,10 @@
     "title": "设置",
     "language": "语言",
     "languageHelp": "选择按钮、标签和其他界面文字的语言。",
+    "name": "显示名称",
+    "nameHelp": "显示在侧边栏和你发起的操作旁。用户名保持不变。",
+    "saveName": "保存名称",
+    "nameSaved": "名称已保存",
     "timeZone": "时间按 {{zone}} 显示。接口发送的是 UTC。"
   },
   "fleet": {

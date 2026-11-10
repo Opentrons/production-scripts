@@ -143,9 +143,16 @@ def main():
                 assert client.get("/api/me").json()["prefs"] == merged
                 for bad in ({"theme": "dark"}, {"locale": "fr"}, {"pins": {"run": ["x"]}}, {"pins": {"robot": "abr6"}}, {"pins": {"chat": ["x"] * 201}}, None):
                     assert client.patch("/api/me", json={"prefs": bad}).status_code == 400, bad
+                renamed = client.patch("/api/me", json={"name": "  Maria Lopez "})
+                assert renamed.status_code == 200 and renamed.json()["name"] == "Maria Lopez"
+                assert client.get("/api/me").json()["name"] == "Maria Lopez"
+                for bad in ({"name": "  "}, {"name": "x" * 81}, {"name": 7}, {}):
+                    assert client.patch("/api/me", json=bad).status_code == 400, bad
                 _login(client, "lee")
                 assert client.get("/api/me").json()["prefs"] == {}, "prefs are per user"
                 _login(client, "maria")
+                assert client.get("/api/me").json()["name"] == "Maria Lopez", "name survives a new session"
+                client.patch("/api/me", json={"name": "Maria"})
                 assert client.get("/api/fleet/nope/odd-devtools").status_code == 404
                 assert _closed_with(client, "/api/fleet/nope/odd-screen") == 4404
                 assert _closed_with(client, "/api/fleet/nope/terminal") == 4404

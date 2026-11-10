@@ -38,6 +38,7 @@ async function download(path: string): Promise<void> {
 export const api = {
   me: () => read<User>("/api/me"),
   savePrefs: (prefs: Prefs) => read<User>("/api/me", json("PATCH", { prefs })),
+  renameMe: (name: string) => read<User>("/api/me", json("PATCH", { name })),
   login: (username: string, password: string) => read<User>("/api/session", json("POST", { username, password })),
   register: (username: string, password: string, name: string) => read<User>("/api/users", json("POST", { username, password, name })),
   logout: () => read<void>("/api/session", { method: "DELETE" }),
