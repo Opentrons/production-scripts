@@ -4,17 +4,17 @@ import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-route
 import { Icon, ListItem, StyledText, type IconName } from "@opentrons/components";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PanelRight, PanelRightClose } from "lucide-react";
+import { PanelRight, PanelRightClose, Pin } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { elapsed } from "../lib/time";
 import type { AgentInstance } from "../lib/types";
 import { useLiveFeed } from "../live";
 import { LIVE_TAB, usePanel } from "../panel";
-import { useSession } from "../session";
+import { usePins, useSession } from "../session";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { usePanelRef } from "react-resizable-panels";
 import { SidePanel } from "./SidePanel";
@@ -45,6 +45,7 @@ export function Shell() {
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet, refetchInterval: live.connected === "open" ? false : 5000 });
   const agents = useQuery({ queryKey: ["agents"], queryFn: api.agents, refetchInterval: live.connected === "open" ? false : 5000 });
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: api.conversations, enabled: !!user });
+  const chatPins = usePins("chat");
   const running = useQuery({ queryKey: ["agents-live"], queryFn: async () => [] as AgentInstance[], enabled: false });
   const [palette, setPalette] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -180,7 +181,10 @@ export function Shell() {
                 {conversations.data?.length === 0 && (
                   <StyledText desktopStyle="captionRegular" className="px-2 py-1 text-sidebar-foreground/70">{t("shell.noChats")}</StyledText>
                 )}
-                {(conversations.data || []).map((item) => (
+                {(conversations.data || [])
+                  .map((item) => ({ ...item, pinned: chatPins.pins.includes(item.id) }))
+                  .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+                  .map((item) => (
                   <SidebarMenuItem key={item.id}>
                     <SidebarMenuButton asChild isActive={path === `/chat/${item.id}`} className="h-8 data-[active=true]:font-semibold data-[active=true]:text-white">
                       <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={item.title || t("shell.untitled")}>
@@ -189,6 +193,16 @@ export function Shell() {
                         {item.robot && <span className="ml-auto shrink-0 text-[11px] text-sidebar-foreground/60">{robotName(item.robot)}</span>}
                       </Link>
                     </SidebarMenuButton>
+                    <SidebarMenuAction
+                      showOnHover={!item.pinned}
+                      aria-pressed={item.pinned}
+                      aria-label={`${t(item.pinned ? "fleet.unpin" : "fleet.pin")}: ${item.title || t("shell.untitled")}`}
+                      title={t(item.pinned ? "fleet.unpin" : "fleet.pin")}
+                      onClick={() => chatPins.toggle(item.id)}
+                      className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
+                    >
+                      <Pin className={item.pinned ? "fill-current" : ""} />
+                    </SidebarMenuAction>
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

@@ -20,25 +20,6 @@ import { api } from "../lib/api";
 import { robotName } from "../lib/robot";
 import { useSession } from "../session";
 
-const PINS = "fleet.pins";
-
-export function usePins() {
-  const [pins, setPins] = useState<string[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(PINS) || "[]");
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
-  function toggle(robot: string, on = !pins.includes(robot)) {
-    const next = on ? [...new Set([...pins, robot])] : pins.filter((name) => name !== robot);
-    setPins(next);
-    localStorage.setItem(PINS, JSON.stringify(next));
-  }
-  return { pins, toggle };
-}
-
 export function RobotMenu({ robot, pinned, onPin }: { robot: string; pinned: boolean; onPin: (on: boolean) => void }) {
   const { t } = useTranslation();
   const { user } = useSession();

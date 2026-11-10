@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, Note, OddDevtools, Robot, RobotCommand, RobotDetail, RobotLive, RobotRunDetail, RobotSummary, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, Note, OddDevtools, Prefs, Robot, RobotCommand, RobotDetail, RobotLive, RobotRunDetail, RobotSummary, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -37,6 +37,7 @@ async function download(path: string): Promise<void> {
 
 export const api = {
   me: () => read<User>("/api/me"),
+  savePrefs: (prefs: Prefs) => read<User>("/api/me", json("PATCH", { prefs })),
   login: (username: string, password: string) => read<User>("/api/session", json("POST", { username, password })),
   register: (username: string, password: string, name: string) => read<User>("/api/users", json("POST", { username, password, name })),
   logout: () => read<void>("/api/session", { method: "DELETE" }),

@@ -48,7 +48,7 @@ CREATE TABLE users (
   name TEXT NOT NULL,                        -- display name, defaults to username
   password_hash TEXT NOT NULL,               -- scrypt$n$r$p$salt_hex$hash_hex
   role TEXT NOT NULL DEFAULT 'operator',
-  prefs TEXT NOT NULL DEFAULT '{}',          -- {"locale", "timezone", "panel"}
+  prefs TEXT NOT NULL DEFAULT '{}',          -- {"locale", "pins": {"robot": [...], "chat": [...]}}
   created_at TEXT NOT NULL
 );
 ```
@@ -57,7 +57,7 @@ CREATE TABLE users (
 `users`, so renames and deleted accounts take effect immediately. The copied `role` and `name`
 columns stop being read.
 
-**Migration 10: ownership and pins**
+**Migration 10: ownership**
 
 As built, artifacts have no owner column: every artifact belongs to a chat, so it is scoped by
 joining `conversations.owner_id`. The owner columns have no foreign key, because owners only come
@@ -68,20 +68,15 @@ ALTER TABLE conversations ADD COLUMN owner_id TEXT;
 ALTER TABLE robot_notes   ADD COLUMN owner_id TEXT;
 CREATE INDEX idx_conversations_owner ON conversations(owner_id, updated_at);
 CREATE INDEX idx_robot_notes_owner   ON robot_notes(owner_id, robot);
-
-CREATE TABLE pins (
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('robot', 'chat')),
-  target TEXT NOT NULL,                      -- robot name or conversation id
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, kind, target)
-);
 ```
+
+As built, pins have no table: they are id lists in `users.prefs`. A pin only changes how the user's
+own lists sort, so a stale or foreign id does nothing and needs no ownership check or cascade.
 
 `owner_id` is nullable: NULL means "not yet claimed" (data from before this change). Nothing serves
 NULL-owner rows to the web except through the claim below.
 
-`delete_conversation` also deletes that chat's pins and its `agent_sessions`/`agent_messages` rows.
+`delete_conversation` should also delete that chat's `agent_sessions`/`agent_messages` rows.
 It does not delete the SDK session rows today.
 
 ### `registry.db` (`abr_runner/migrations/006_automation_owner.sql`)
@@ -124,7 +119,7 @@ helpers (lines 61-102) are deleted.
 
 - `create_user`, `user_by_username`, `get_user`, `update_user(name=, prefs=)`, `set_password`
 - `claim_unowned(con, user_id)`
-- `list_pins(user)`, `add_pin(user, kind, target)`, `remove_pin(user, kind, target)`
+- `update_prefs(state, user_id, patch)` (as built): merges `locale`, and replaces each `pins` list it names
 - Ownership is a required argument on these, not a separate check:
   - `ensure_conversation(state, conv_id, robot, owner)` inserts with the owner. If the id already
     exists under another owner, it raises `StoreError(404)`. The client chooses conversation ids,
@@ -156,11 +151,9 @@ unscoped internal list.
 | `POST /api/users` | `{username, password, name?}` | Registers, claims data if first, sets the cookie, returns the user. 409 if the username is taken. |
 | `POST /api/session` | `{username, password}` | Logs in; replaces the token login. 401 on bad credentials, 429 when locked. |
 | `DELETE /api/session` | none | Unchanged. |
-| `GET /api/me` | none | `{id, name, role}`; `prefs` is added in step 3. |
-| `PATCH /api/me` | `{name?, prefs?}` | `prefs` is merged, and only known keys are accepted. |
-| `POST /api/me/password` | `{current, new}` | Changing the password also drops this user's other sessions. |
-| `GET /api/pins` | none | Returns `[{kind, target}]`. |
-| `PUT` and `DELETE /api/pins/{kind}/{target}` | none | A chat pin checks that the user owns the conversation. A robot pin checks that the robot is in the fleet. |
+| `GET /api/me` | none | `{id, name, role, prefs}` |
+| `PATCH /api/me` | `{prefs}` | Built: `locale` and `pins` only; anything else is 400. `name` is not built. |
+| `POST /api/me/password` | `{current, new}` | Not built yet. Changing the password also drops this user's other sessions. |
 
 **Endpoints to scope.** Each of these stops discarding the user (`del user`) and passes it to the
 store:
@@ -218,17 +211,19 @@ user's sessions.
 - The sidebar footer (`Shell.tsx:197-202`) gets a "Log out" item.
 
 **Pins**
-- `usePins()` in `RobotMenu.tsx` reads `["pins"]` through React Query and updates optimistically.
-- On first load after login, any `localStorage["fleet.pins"]` entries are uploaded once, and then
-  the key is removed.
-- Chats get a pin and unpin action in the sidebar row menu and the chat header.
-- The sidebar (`Shell.tsx:171-196`) shows a "Pinned" group above recent chats.
+As built:
+- `usePins(kind)` in `session.tsx` reads `me.prefs.pins` and saves optimistically through
+  `PATCH /api/me`.
+- Robot pins still in `localStorage["fleet.pins"]` show until the first toggle saves them to the
+  account and removes the key.
+- Each sidebar chat row has a pin button. Pinned chats sort first with a filled pin, the same way
+  Fleet sorts pinned robots.
 
 **Preferences**
-- Locale (`i18n.ts`), time zone (`Settings.tsx`) and panel tabs (`panel.tsx`) read from
-  `me.prefs`, falling back to `localStorage`.
-- Changes are written with `PATCH /api/me`.
-- `localStorage` stays as a cache so the login page uses the last language.
+- As built, only the locale syncs. Logging in applies `me.prefs.locale`, and the language switch
+  saves it. `localStorage` stays as a cache so the login page uses the last language.
+- Panel tabs stay per browser, because terminal tabs belong to the page that opened them. Time zone
+  is shown, not chosen, so there is nothing to sync.
 - Settings gets "Display name" and "Change password".
 
 **i18n.** Add `auth.*` keys (login, register, logout, errors, password) and `shell.pinned` to
@@ -240,7 +235,6 @@ user's sessions.
   - hash and verify round trip, and wrong-password rejection
   - migrating a v8 database that holds data: rows end up with NULL owners and the first user
     claims them
-  - pins, including cascade on conversation delete
 - `tests/test_api.py`:
   - Replace `_login(token)` with register and log in. Drop the `users.json` fixture.
   - A request without a cookie gets 401 on every scoped route, and the WebSocket closes with 4401.
@@ -248,8 +242,7 @@ user's sessions.
     jobs on A's chat. It also gets 404 on A's artifact and download, A's note and A's automation.
   - B posting to `/api/chat` with A's conversation id gets 404.
   - `/api/robots` counts are per user.
-  - Pins: add, list and remove; a pin on someone else's chat is rejected.
-  - Prefs are merged; changing the password drops other sessions; lockout returns 429.
+  - Prefs are merged per user, and unknown keys or bad pins are rejected; lockout returns 429.
   - Update the assertion at line 345, which expects to see every conversation.
 
 ## Docs and deploy
@@ -276,7 +269,7 @@ Each step is one reviewable PR into `feat/user-auth`, or straight to `main`:
    - scope the store and every endpoint
    - stream, jobs and agent note scoping
    - isolation tests
-3. **Pins and prefs (backend):** pins table and endpoints, and `PATCH /api/me`.
+3. **Pins and prefs:** pins and locale in `users.prefs` through `PATCH /api/me`, plus the web side.
 4. **Frontend:** login and register, route guard, 401 handling, logout, pins (robots and chats),
    prefs, Settings, i18n.
 5. **Cleanup:** docs, `example.env`, and remove the token and `users.json` path.
