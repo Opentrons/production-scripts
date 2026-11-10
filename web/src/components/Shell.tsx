@@ -39,7 +39,7 @@ const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/fleet");
 
 export function Shell() {
   const { t } = useTranslation();
-  const { user } = useSession();
+  const { user, logout } = useSession();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const live = useLiveFeed(!!user);
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet, refetchInterval: live.connected === "open" ? false : 5000 });
@@ -199,6 +199,9 @@ export function Shell() {
           <StyledText desktopStyle="bodyDefaultSemiBold" className="text-white">{user?.name}</StyledText>
           <StyledText desktopStyle="captionRegular" className="text-sidebar-foreground">{roleLabel(user?.role)}</StyledText>
           <LanguageSwitch className="mt-3 h-8 w-full border-sidebar-border bg-transparent text-white" />
+          <button type="button" onClick={() => void logout()} className="mt-2 h-8 rounded-md text-left text-sidebar-foreground hover:text-white">
+            {t("auth.logout")}
+          </button>
         </SidebarFooter>
       </Sidebar>}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

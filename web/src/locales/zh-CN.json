@@ -334,6 +334,16 @@
     "conversations": "对话",
     "protocolRuns": "{{robot}} 的协议运行"
   },
+  "auth": {
+    "login": "登录",
+    "register": "创建账户",
+    "username": "用户名",
+    "name": "显示名称（可选）",
+    "password": "密码",
+    "needAccount": "新用户？创建账户",
+    "haveAccount": "已有账户？登录",
+    "logout": "退出登录"
+  },
   "settings": {
     "title": "设置",
     "language": "语言",

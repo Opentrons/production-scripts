@@ -334,6 +334,16 @@
     "conversations": "Conversations",
     "protocolRuns": "{{robot}} protocol runs"
   },
+  "auth": {
+    "login": "Log in",
+    "register": "Create account",
+    "username": "Username",
+    "name": "Display name (optional)",
+    "password": "Password",
+    "needAccount": "New here? Create an account",
+    "haveAccount": "Have an account? Log in",
+    "logout": "Log out"
+  },
   "settings": {
     "title": "Settings",
     "language": "Language",
