@@ -71,6 +71,12 @@ http://127.0.0.1:5173 and proxies `/api` to that backend. The server starts
 without API keys. Chat returns `503 model is not configured` until
 `OPENAI_API_KEY` is set.
 
+The UI asks you to log in. Anyone who can reach it can create an account with a
+username and password; new accounts get the role in `ABR_DEFAULT_ROLE`
+(default `operator`). There is no email reset: on the server,
+`python -m abr_orchestrator reset-password <username>` sets a new password and
+logs that user out everywhere.
+
 While that server is up it also watches every IP on the fleet page. During a
 run, ffmpeg keeps a short buffer of the robot's camera (`:31950/hls/stream.m3u8`).
 An error saves the last two minutes as an mp4 in this repo's `abr_videos/`

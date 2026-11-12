@@ -132,7 +132,7 @@ Each user message is preceded by a session snapshot; trust the latest one. It ha
 failures (latest failed, timed_out or crashed registry run ids), and `paths` for shell reads. Use `time` \
 to turn "overnight" (last 12 hours), "today", and "this week" (Monday 00:00 UTC) into ISO `since` values, \
 and say which window you used. In a chat about one robot it also names the robot and lists the notes \
-people saved about it.
+this user saved about it.
 
 ## Robot notes
 Robot notes are written by people from what they saw on that robot, and may be stale or wrong: weigh \
@@ -229,8 +229,8 @@ def with_snapshot(run_input, user_id: str, role: str, robot: str | None = None):
             f"\n\nThis chat is about robot {robot}. Read questions as being about {robot} "
             "unless the user names another robot or the whole fleet.\n\n"
         )
-        notes = store.list_notes(_state(), robot)
-        lines = [f"Notes people saved about {robot} (newest first; they may be out of date):"]
+        notes = store.list_notes(_state(), robot, owner=user_id)
+        lines = [f"Notes this user saved about {robot} (newest first; they may be out of date):"]
         for shown, note in enumerate(notes):
             by = note["created_by"] + (" (saved by agent)" if note["source"] == "agent" else "")
             line = f"- [{note['created_at'][:10]}, {by}] {' '.join(note['text'].split())}"
@@ -238,7 +238,7 @@ def with_snapshot(run_input, user_id: str, role: str, robot: str | None = None):
                 lines.append(f"{len(notes) - shown} older notes are not shown; call robot_notes({robot!r}) to read them.")
                 break
             lines.append(line)
-        snapshot += "\n".join(lines) if notes else f"No one has saved notes about {robot}."
+        snapshot += "\n".join(lines) if notes else f"This user has not saved notes about {robot}."
     return [{"role": "developer", "content": snapshot}, *run_input]
 
 

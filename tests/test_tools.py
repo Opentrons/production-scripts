@@ -82,7 +82,7 @@ def _robot_protocol(tmp, tools, store, manager):
         robots_api._active = saved
     assert out["robot"] == "abr12" and out["run_id"] == "r-live" and out["source"] == "metadata = {}\n"
     assert out["artifact"]["filename"] == "12_Illumina.py" and out["artifact"]["title"] == "abr12 · Illumina RNA"
-    doc = store.get_artifact(tmp, out["artifact"]["id"])
+    doc = store.get_artifact(tmp, out["artifact"]["id"], owner=_USER)
     assert doc["content"] == "metadata = {}\n" and doc["filename"] == "12_Illumina.py"
 
 
@@ -233,11 +233,13 @@ def main():
         assert made == {"robot": "ABR1", "ip": _IP, "summary": "ok"}
         from abr_orchestrator import store
 
-        saved = store.get_artifact(tmp, artifact["id"])
+        store.ensure_conversation(tmp, "conv", None, owner=_USER)
+        saved = store.get_artifact(tmp, artifact["id"], owner=_USER)
+        _raises(lambda: store.get_artifact(tmp, artifact["id"], owner="someone-else"), store.StoreError)
         assert saved["content"] == "ok" and saved["title"] == "ABR1 protocol run summary"
         assert saved["conversation_id"] == "conv" and saved["created_by"] == f"{_USER} (developer)"
         attached = json.loads(_call(tools.read_summary, manager, a))
-        assert store.get_artifact(tmp, attached["artifact"]["id"])["content"] == "x" * 1600
+        assert store.get_artifact(tmp, attached["artifact"]["id"], owner=_USER)["content"] == "x" * 1600
         assert attached["artifact"]["title"] == "summary" and attached["summary"] == "x" * 1600
         summary.write_text("y" * 8100)
         long = json.loads(_call(tools.read_summary, manager, a))["summary"]
@@ -257,7 +259,7 @@ def main():
         store.save_artifact = real_save
         del summary_calls[-1]  # the extra call made above
         made_doc = json.loads(_call(tools.create_artifact, manager, "Weekly", "# Week"))
-        assert store.get_artifact(tmp, made_doc["artifact"]["id"])["content"] == "# Week"
+        assert store.get_artifact(tmp, made_doc["artifact"]["id"], owner=_USER)["content"] == "# Week"
         _robot_protocol(tmp, tools, store, manager)
         assert summary_calls == [(_IP, None, f"orchestrator:{_USER}")]
         assert json.loads(_call(tools.summarize, manager, "abr6"))["ip"] == "10.14.19.114"
@@ -328,8 +330,9 @@ def main():
         lee = RunContextWrapper(OrchestratorContext("lee", "manager", "conv", name="Lee"))
         saved = json.loads(_call(tools.save_robot_note, lee, "ABR6", " Jaw sticks after ~200 cycles "))
         assert (saved["robot"], saved["text"], saved["created_by"], saved["source"]) == ("abr6", "Jaw sticks after ~200 cycles", "Lee", "agent")
-        assert [n["id"] for n in json.loads(tools.robot_notes("abr6"))] == [saved["id"]]
-        _raises(lambda: tools.robot_notes("abr99"), ValueError)
+        assert [n["id"] for n in json.loads(tools.robot_notes(lee, "abr6"))] == [saved["id"]]
+        assert json.loads(tools.robot_notes(_ctx("operator", "maria"), "abr6")) == [], "notes are per user"
+        _raises(lambda: tools.robot_notes(lee, "abr99"), ValueError)
         _raises(lambda: _call(tools.save_robot_note, lee, "abr6", " "), store.StoreError)
 
         _driver_repair(tmp, tools, adapters, developer, operator, manager)

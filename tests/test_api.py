@@ -1,6 +1,5 @@
 """python tests/test_api.py"""
 
-import hashlib
 import json
 import os
 import sys
@@ -14,10 +13,6 @@ from fastapi.testclient import TestClient
 
 import abr_runner
 from abr_orchestrator.api import app
-
-
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 class _Ev:
@@ -54,36 +49,35 @@ class _Result:
         yield _Ev(type="raw_response_event", data=_Ev(type="response.output_text.done", item_id="m1"))
 
 
-def _users(path: Path) -> None:
-    path.write_text(
-        json.dumps(
-            {
-                "users": [
-                    {"id": "maria", "name": "Maria", "role": "operator", "token_sha256": _hash("op-token")},
-                    {"id": "lee", "name": "Lee", "role": "manager", "token_sha256": _hash("mgr-token")},
-                ]
-            }
-        )
-    )
+_PASSWORDS = {"maria": "maria-password", "lee": "lee-password"}
 
 
-def _login(client: TestClient, token: str) -> None:
-    response = client.post("/api/session", json={"token": token})
+def _login(client: TestClient, username: str) -> None:
+    client.cookies.clear()
+    response = client.post("/api/session", json={"username": username, "password": _PASSWORDS[username]})
     assert response.status_code == 200, response.text
-    assert response.json()["id"]
+    assert response.json()["id"] == username
+
+
+def _closed_with(client: TestClient, path: str) -> int:
+    from starlette.websockets import WebSocketDisconnect
+
+    with client.websocket_connect(path) as socket:
+        try:
+            socket.receive_json()
+        except WebSocketDisconnect as closed:
+            return closed.code
+    raise AssertionError(f"{path} stayed open")
 
 
 def main():
     with tempfile.TemporaryDirectory() as raw:
         tmp = Path(raw)
-        users = tmp / "users.json"
-        _users(users)
         old = {
             key: os.environ.get(key)
-            for key in ("ABR_STATE_DIR", "ABR_USERS", "ABR_ROBOT_POLL", "ABR_EMBED_RUNNER", "ABR_VIDEO_MONITOR", "OPENAI_API_KEY")
+            for key in ("ABR_STATE_DIR", "ABR_DEFAULT_ROLE", "ABR_ROBOT_POLL", "ABR_EMBED_RUNNER", "ABR_VIDEO_MONITOR", "OPENAI_API_KEY")
         }
         os.environ["ABR_STATE_DIR"] = str(tmp)
-        os.environ["ABR_USERS"] = str(users)
         os.environ["ABR_ROBOT_POLL"] = "0"
         os.environ["ABR_EMBED_RUNNER"] = "0"
         os.environ["ABR_VIDEO_MONITOR"] = "0"
@@ -106,36 +100,62 @@ def main():
         try:
             with TestClient(app) as client:
                 assert client.get("/api/health").json() == {"ok": True}
-                assert client.get("/api/fleet").status_code == 200
-                assert client.get("/api/me").status_code == 200
-                assert client.post("/api/session", json={"token": "nope"}).status_code == 401
+                for path in ("/api/me", "/api/fleet", "/api/conversations", "/api/automations", "/api/live"):
+                    assert client.get(path).status_code == 401, path
+                assert _closed_with(client, "/api/fleet/abr1/terminal") == 4401
+                assert _closed_with(client, "/api/fleet/abr1/odd-screen") == 4401
 
-                _login(client, "mgr-token")
+                made = client.post("/api/users", json={"username": " Maria ", "password": _PASSWORDS["maria"], "name": "Maria"})
+                assert made.status_code == 200, made.text
+                assert made.json() == {"id": "maria", "name": "Maria", "role": "operator", "prefs": {}}
+                assert client.get("/api/me").json()["id"] == "maria", "registering logs in"
+                assert client.post("/api/users", json={"username": "MARIA", "password": "another-one"}).status_code == 409
+                assert client.post("/api/users", json={"username": "x", "password": "another-one"}).status_code == 400
+                assert client.post("/api/users", json={"username": "kim", "password": "short"}).status_code == 400
+                assert client.post("/api/users", json={"username": "kim"}).status_code == 400
+                os.environ["ABR_DEFAULT_ROLE"] = "manager"
+                assert client.post("/api/users", json={"username": "lee", "password": _PASSWORDS["lee"], "name": "Lee"}).status_code == 200
+                os.environ.pop("ABR_DEFAULT_ROLE")
+
+                assert client.delete("/api/session").status_code == 204
+                assert client.get("/api/me").status_code == 401
+                assert client.post("/api/session", json={"username": "maria", "password": "wrong-password"}).status_code == 401
+                for _ in range(4):
+                    assert client.post("/api/session", json={"username": "lee", "password": "wrong-password"}).status_code == 401
+                assert client.post("/api/session", json={"username": "lee", "password": "wrong-password"}).status_code == 401
+                assert client.post("/api/session", json={"username": "lee", "password": _PASSWORDS["lee"]}).status_code == 429
+                from abr_orchestrator import auth
+
+                auth._failures.clear()
+
+                _login(client, "lee")
                 assert client.get("/api/me").json()["role"] == "manager"
                 assert client.post("/api/fleet/abr1/start", json={"reason": "no"}).status_code == 403
                 assert client.get("/api/fleet/abr1/odd-devtools").status_code == 403
 
-                client.cookies.clear()
-                _login(client, "op-token")
+                _login(client, "maria")
                 me = client.get("/api/me").json()
-                assert me == {"id": "maria", "name": "Maria", "role": "operator"}
+                assert me == {"id": "maria", "name": "Maria", "role": "operator", "prefs": {}}
+                pinned = client.patch("/api/me", json={"prefs": {"locale": "zh-CN", "pins": {"robot": ["abr6"]}}})
+                assert pinned.status_code == 200 and pinned.json()["prefs"] == {"locale": "zh-CN", "pins": {"robot": ["abr6"]}}
+                merged = client.patch("/api/me", json={"prefs": {"pins": {"chat": ["conv-1"]}}}).json()["prefs"]
+                assert merged == {"locale": "zh-CN", "pins": {"robot": ["abr6"], "chat": ["conv-1"]}}
+                assert client.get("/api/me").json()["prefs"] == merged
+                for bad in ({"theme": "dark"}, {"locale": "fr"}, {"pins": {"run": ["x"]}}, {"pins": {"robot": "abr6"}}, {"pins": {"chat": ["x"] * 201}}, None):
+                    assert client.patch("/api/me", json={"prefs": bad}).status_code == 400, bad
+                renamed = client.patch("/api/me", json={"name": "  Maria Lopez "})
+                assert renamed.status_code == 200 and renamed.json()["name"] == "Maria Lopez"
+                assert client.get("/api/me").json()["name"] == "Maria Lopez"
+                for bad in ({"name": "  "}, {"name": "x" * 81}, {"name": 7}, {}):
+                    assert client.patch("/api/me", json=bad).status_code == 400, bad
+                _login(client, "lee")
+                assert client.get("/api/me").json()["prefs"] == {}, "prefs are per user"
+                _login(client, "maria")
+                assert client.get("/api/me").json()["name"] == "Maria Lopez", "name survives a new session"
+                client.patch("/api/me", json={"name": "Maria"})
                 assert client.get("/api/fleet/nope/odd-devtools").status_code == 404
-                from starlette.websockets import WebSocketDisconnect
-
-                with client.websocket_connect("/api/fleet/nope/odd-screen") as screen:
-                    try:
-                        screen.receive_json()
-                    except WebSocketDisconnect as closed:
-                        assert closed.code == 4404
-                    else:
-                        raise AssertionError("an unknown robot closes the screen socket")
-                with client.websocket_connect("/api/fleet/nope/terminal") as term:
-                    try:
-                        term.receive_json()
-                    except WebSocketDisconnect as closed:
-                        assert closed.code == 4404
-                    else:
-                        raise AssertionError("an unknown robot closes the terminal socket")
+                assert _closed_with(client, "/api/fleet/nope/odd-screen") == 4404
+                assert _closed_with(client, "/api/fleet/nope/terminal") == 4404
                 from abr_orchestrator import robot_terminal
 
                 old_argv = robot_terminal.ssh_argv
@@ -156,13 +176,11 @@ def main():
                 run_id = started.json()["run_id"]
                 assert abr_runner.get_run(tmp, run_id)["requested_by"] == "maria (operator)"
 
-                client.cookies.clear()
-                _login(client, "mgr-token")
+                _login(client, "lee")
                 denied = client.post(f"/api/runs/{run_id}/cancel")
                 assert denied.status_code == 403, denied.text
 
-                client.cookies.clear()
-                _login(client, "op-token")
+                _login(client, "maria")
                 stopped = client.post(f"/api/runs/{run_id}/cancel")
                 assert stopped.status_code == 200, stopped.text
                 assert stopped.json()["status"] == "cancel_requested"
@@ -210,24 +228,24 @@ def main():
                 finally:
                     robots_api.protocol_parameters = old_parameters
 
-                client.cookies.clear()
-                _login(client, "mgr-token")
+                _login(client, "lee")
+                assert client.get("/api/automations").json() == [], "automations are per user"
                 assert client.post("/api/automations", json=body).status_code == 403
                 assert client.delete(f"/api/automations/{auto['automation_id']}").status_code == 403
-                client.cookies.clear()
-                _login(client, "op-token")
+                _login(client, "maria")
                 assert client.delete(f"/api/automations/{auto['automation_id']}").status_code == 204
                 assert client.get("/api/automations").json() == []
 
                 from abr_orchestrator import store
 
-                art = store.save_artifact(tmp, "conv-x", "abr6 / run summary", "# Hi", "maria (operator)")
+                store.ensure_conversation(tmp, "conv-1", None, owner="maria")
+                art = store.save_artifact(tmp, "conv-1", "abr6 / run summary", "# Hi", "maria (operator)")
                 doc = client.get(f"/api/artifacts/{art['id']}")
                 assert doc.status_code == 200 and doc.json()["content"] == "# Hi"
                 dl = client.get(f"/api/artifacts/{art['id']}/download")
                 assert dl.text == "# Hi"
                 assert dl.headers["content-disposition"] == 'attachment; filename="abr6-run-summary.md"'
-                proto = store.save_artifact(tmp, "conv-x", "abr12 · Illumina", "metadata = {}\n", "maria (operator)", "12_Illumina RNA.py")
+                proto = store.save_artifact(tmp, "conv-1", "abr12 · Illumina", "metadata = {}\n", "maria (operator)", "12_Illumina RNA.py")
                 assert proto["filename"] == "12_Illumina RNA.py"
                 assert client.get(f"/api/artifacts/{proto['id']}").json()["filename"] == "12_Illumina RNA.py"
                 dl = client.get(f"/api/artifacts/{proto['id']}/download")
@@ -298,12 +316,10 @@ def main():
                     assert client.post("/api/fleet", json={"ip": "not-an-ip"}).status_code == 400
                     _RobotHttp.health = None
                     assert client.post("/api/fleet", json={"ip": "10.14.19.202"}).status_code == 502
-                    client.cookies.clear()
-                    _login(client, "mgr-token")
+                    _login(client, "lee")
                     assert client.post("/api/fleet", json={"ip": "10.14.19.203"}).status_code == 403
                     assert client.delete("/api/fleet/abr1").status_code == 403
-                    client.cookies.clear()
-                    _login(client, "op-token")
+                    _login(client, "maria")
                     assert client.delete("/api/fleet/Bench%20Flex").status_code == 204
                     assert client.delete("/api/fleet/abr1").status_code == 204
                     assert client.delete("/api/fleet/abr1").status_code == 404
@@ -316,8 +332,7 @@ def main():
                     assert len(client.get("/api/fleet").json()) == 14
                 finally:
                     httpx2.AsyncClient = old_http
-                client.cookies.clear()
-                _login(client, "op-token")
+                _login(client, "maria")
 
                 chat = client.post(
                     "/api/chat",
@@ -348,35 +363,57 @@ def main():
                 assert client.post("/api/robots/abr99/notes", json={"text": "x"}).status_code == 404
                 assert client.post("/api/robots/abr6/notes", json={"text": "  "}).status_code == 400
                 note = client.post("/api/robots/abr6/notes", json={"text": " Gripper jaw sticks "}).json()
-                assert set(note) == {"id", "robot", "text", "created_by", "source", "created_at", "updated_at"}
-                assert (note["text"], note["created_by"], note["source"]) == ("Gripper jaw sticks", "Maria", "user")
-                client.cookies.clear()
-                _login(client, "mgr-token")  # every role may change notes
+                assert set(note) == {"id", "robot", "text", "created_by", "source", "created_at", "updated_at", "owner_id"}
+                assert (note["text"], note["created_by"], note["source"], note["owner_id"]) == ("Gripper jaw sticks", "Maria", "user", "maria")
                 edited = client.patch(f"/api/robots/abr6/notes/{note['id']}", json={"text": "Jaw sticks"})
                 assert edited.status_code == 200 and edited.json()["text"] == "Jaw sticks", edited.text
+
+                _login(client, "lee")  # sees none of Maria's chats, artifacts or notes
+                assert client.get("/api/conversations").json() == []
+                assert client.get("/api/artifacts").json() == []
+                for method, path in (
+                    ("GET", "/api/conversations/conv-1"),
+                    ("PATCH", "/api/conversations/conv-1"),
+                    ("DELETE", "/api/conversations/conv-1"),
+                    ("GET", "/api/conversations/conv-1/jobs"),
+                    ("GET", "/api/chat/conv-1/stream"),
+                    ("DELETE", "/api/chat/conv-1/stream"),
+                    ("GET", f"/api/artifacts/{art['id']}"),
+                    ("GET", f"/api/artifacts/{art['id']}/download"),
+                    ("PATCH", f"/api/robots/abr6/notes/{note['id']}"),
+                    ("DELETE", f"/api/robots/abr6/notes/{note['id']}"),
+                ):
+                    body = {"title": "mine", "text": "mine"} if method == "PATCH" else None
+                    assert client.request(method, path, json=body).status_code == 404, (method, path)
+                assert client.post("/api/chat", json={"id": "conv-1", "messages": hello}).status_code == 404
                 other = client.post("/api/robots/abr6/notes", json={"text": "Slot C2 is shimmed"}).json()
+                abr6 = next(row for row in client.get("/api/robots").json() if row["robot"] == "abr6")
+                assert (abr6["note_count"], abr6["chat_count"], abr6["last_chat_at"]) == (1, 0, None)
+                detail = client.get("/api/robots/abr6").json()
+                assert [n["id"] for n in detail["notes"]] == [other["id"]] and detail["conversations"] == []
+
+                _login(client, "maria")
+                assert client.get("/api/conversations/conv-1").status_code == 200, "Lee's attempts changed nothing"
                 assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 204
                 assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 404
                 listed = client.get("/api/robots").json()
                 assert [row["robot"] for row in listed] == [row["robot"] for row in client.get("/api/fleet").json()]
                 abr6 = next(row for row in listed if row["robot"] == "abr6")
                 assert set(abr6) == {"robot", "ip", "model", "reachable", "note_count", "chat_count", "last_chat_at"}
-                assert (abr6["note_count"], abr6["chat_count"], abr6["model"]) == (1, 1, None) and abr6["last_chat_at"]
+                assert (abr6["note_count"], abr6["chat_count"], abr6["model"]) == (0, 1, None) and abr6["last_chat_at"]
                 detail = client.get("/api/robots/abr6").json()
                 assert set(detail) == {"robot", "ip", "model", "reachable", "active_driver", "last_finished", "notes", "conversations"}
-                assert [n["id"] for n in detail["notes"]] == [other["id"]]
+                assert detail["notes"] == []
                 assert [c["id"] for c in detail["conversations"]] == ["conv-2"]
-                assert set(detail["conversations"][0]) == {"id", "title", "created_at", "updated_at", "robot"}
+                assert set(detail["conversations"][0]) == {"id", "title", "created_at", "updated_at", "robot", "owner_id"}
                 con = store.connection(tmp)
                 actions = [row[0] for row in con.execute("SELECT action FROM audit WHERE target='abr6' ORDER BY id")]
                 con.close()
                 assert actions == ["add_note", "edit_note", "add_note", "delete_note"], actions
 
-                client.cookies.clear()
-                _login(client, "op-token")
                 assert client.delete("/api/fleet/abr6").status_code == 204
                 assert client.get("/api/robots/abr6").status_code == 404
-                assert [n["id"] for n in store.list_notes(tmp, "abr6")] == [other["id"]], "notes outlive the fleet entry"
+                assert [n["id"] for n in store.list_notes(tmp, "abr6", owner="lee")] == [other["id"]], "notes outlive the fleet entry"
         finally:
             agents.Runner.run_streamed = old_run
             sandbox_mod.client = old_client

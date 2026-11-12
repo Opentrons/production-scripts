@@ -334,10 +334,24 @@
     "conversations": "Conversations",
     "protocolRuns": "{{robot}} protocol runs"
   },
+  "auth": {
+    "login": "Log in",
+    "register": "Create account",
+    "username": "Username",
+    "name": "Display name (optional)",
+    "password": "Password",
+    "needAccount": "New here? Create an account",
+    "haveAccount": "Have an account? Log in",
+    "logout": "Log out"
+  },
   "settings": {
     "title": "Settings",
     "language": "Language",
     "languageHelp": "Choose the language for buttons, labels, and other interface text.",
+    "name": "Display name",
+    "nameHelp": "Shown in the sidebar and next to the things you ask for. Your username stays the same.",
+    "saveName": "Save name",
+    "nameSaved": "Name saved",
     "timeZone": "Times are shown in {{zone}}. The API sends UTC."
   },
   "fleet": {

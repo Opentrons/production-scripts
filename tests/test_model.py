@@ -60,7 +60,6 @@ def test_example():
     assert cfg.context_window == 400_000
     web = load_web_config()
     assert (web.host, web.port, web.static_dir) == ("127.0.0.1", 8765, "web/dist")
-    assert web.users_file == "/etc/abr/users.json"
     with _Env(ABR_BEDROCK_BASE_URL="https://override.example/v1", ABR_ORCHESTRATOR_CONFIG=None):
         assert load_config().base_url == "https://override.example/v1"
         assert load_config().model_id == cfg.model_id

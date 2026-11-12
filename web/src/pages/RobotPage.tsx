@@ -25,7 +25,7 @@ import { DriverBadge } from "../components/DriverBadge";
 import { OddCard } from "../components/OddCard";
 import { ProtocolDownload } from "../components/ProtocolDownload";
 import { RobotLive } from "../components/RobotLive";
-import { RobotMenu, usePins } from "../components/RobotMenu";
+import { RobotMenu } from "../components/RobotMenu";
 import { StopDriver } from "../components/StopDriver";
 import { api } from "../lib/api";
 import { newId } from "../lib/id";
@@ -33,7 +33,7 @@ import { robotName } from "../lib/robot";
 import { driverTone, wellWord } from "../lib/status";
 import { ago, localTime } from "../lib/time";
 import type { DriverMode, Note, Robot } from "../lib/types";
-import { useSession } from "../session";
+import { usePins, useSession } from "../session";
 
 export function RobotPage() {
   const { t } = useTranslation();
@@ -44,7 +44,7 @@ export function RobotPage() {
   const entry = fleet.data?.find((item) => [item.robot, item.ip, ...item.drivers].some((id) => id.toLowerCase() === key));
   const robot = entry?.robot || param;
   const detail = useQuery({ queryKey: ["robot", robot], queryFn: () => api.robot(robot), enabled: fleet.isFetched });
-  const { pins, toggle } = usePins();
+  const { pins, toggle } = usePins("robot");
   const name = robotName(robot);
   const data = detail.data;
   const runs = (entry?.protocol_runs || [])

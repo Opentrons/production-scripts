@@ -1,7 +1,7 @@
 model:
   provider: bedrock
   base_url: https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1
-  model_id: us.openai.gpt-6.1-luna
+  model_id: us.openai.gpt-6.1-terra
   reasoning_effort: high  # none|low|medium|high|xhigh|max
   api: responses
   max_turns: 20
@@ -13,4 +13,3 @@ web:
   host: 127.0.0.1
   port: 8765
   static_dir: web/dist
-  users_file: /etc/abr/users.json

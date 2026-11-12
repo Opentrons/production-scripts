@@ -13,14 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from abr_orchestrator import store
-from abr_orchestrator.auth import (
-    clear_session_cookie,
-    load_users,
-    open_session,
-    session_cookie,
-    user_for_cookie,
-    user_for_token,
-)
+from abr_orchestrator.auth import AuthError, check_lock, clear_failures, record_failure, verify_password
 from abr_orchestrator.store import StoreError, fold_chunks
 
 
@@ -73,45 +66,53 @@ def main():
         assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         columns = [row[1] for row in con.execute("PRAGMA table_info(conversations)")]
         con.close()
-        assert columns == ["id", "title", "created_at", "updated_at", "robot"]
+        assert columns == ["id", "title", "created_at", "updated_at", "robot", "owner_id"]
 
-        conv = store.ensure_conversation(state, "conv-1")
-        assert conv["title"] is None and "user_id" not in conv and conv["robot"] is None
+        conv = store.ensure_conversation(state, "conv-1", None, owner="ada")
+        assert conv["title"] is None and conv["owner_id"] == "ada" and conv["robot"] is None
 
         # A chat's robot is fixed when it is created.
-        assert store.ensure_conversation(state, "conv-robot", "abr4")["robot"] == "abr4"
-        assert store.ensure_conversation(state, "conv-robot", "abr6")["robot"] == "abr4"
-        assert [row["id"] for row in store.list_conversations(state, "abr4")] == ["conv-robot"]
-        assert store.list_conversations(state, "abr6") == []
-        store.delete_conversation(state, "conv-robot")
+        assert store.ensure_conversation(state, "conv-robot", "abr4", owner="ada")["robot"] == "abr4"
+        assert store.ensure_conversation(state, "conv-robot", "abr6", owner="ada")["robot"] == "abr4"
+        assert [row["id"] for row in store.list_conversations(state, "abr4", owner="ada")] == ["conv-robot"]
+        assert store.list_conversations(state, "abr6", owner="ada") == []
+        store.delete_conversation(state, "conv-robot", owner="ada")
         store.save_user_message(
             state,
             conv,
             {"id": "u1", "role": "user", "parts": [{"type": "text", "text": "x" * 80}]},
         )
-        again = store.ensure_conversation(state, "conv-1")
+        again = store.ensure_conversation(state, "conv-1", None, owner="ada")
         assert again["title"] == "x" * 60
         store.save_user_message(
             state,
             again,
             {"id": "u2", "role": "user", "parts": [{"type": "text", "text": "second"}]},
         )
-        assert store.ensure_conversation(state, "conv-1")["title"] == "x" * 60
+        assert store.ensure_conversation(state, "conv-1", None, owner="ada")["title"] == "x" * 60
         store.append_turn(state, again, _recorded())
 
-        # One shared pool: every caller sees and may change every chat.
-        seen = store.messages_for(state, "conv-1")
+        seen = store.messages_for(state, "conv-1", owner="ada")
         assert seen[0]["role"] == "user"
         assert seen[2]["parts"][0]["text"] == "Hello lab"
-        assert [row["id"] for row in store.list_conversations(state)] == ["conv-1"]
-        try:
-            store.messages_for(state, "missing")
-        except StoreError as exc:
-            assert exc.status == 404
-        else:
-            raise AssertionError("read a conversation that does not exist")
-        store.rename_conversation(state, "conv-1", "Fleet week")
-        assert store.ensure_conversation(state, "conv-1")["title"] == "Fleet week"
+        assert [row["id"] for row in store.list_conversations(state, owner="ada")] == ["conv-1"]
+        assert store.list_conversations(state, owner="ben") == []
+        assert [row["id"] for row in store.list_conversations(state, owner=None)] == ["conv-1"]
+        for denied in (
+            lambda: store.messages_for(state, "missing", owner="ada"),
+            lambda: store.messages_for(state, "conv-1", owner="ben"),
+            lambda: store.rename_conversation(state, "conv-1", "mine now", owner="ben"),
+            lambda: store.delete_conversation(state, "conv-1", owner="ben"),
+            lambda: store.ensure_conversation(state, "conv-1", None, owner="ben"),
+        ):
+            try:
+                denied()
+            except StoreError as exc:
+                assert exc.status == 404
+            else:
+                raise AssertionError("reached a chat that is not yours")
+        store.rename_conversation(state, "conv-1", "Fleet week", owner="ada")
+        assert store.ensure_conversation(state, "conv-1", None, owner="ada")["title"] == "Fleet week"
 
         class _State:
             def to_json(self):
@@ -146,7 +147,7 @@ def main():
         else:
             raise AssertionError("decided twice")
 
-        messages = store.messages_for(state, "conv-1")
+        messages = store.messages_for(state, "conv-1", owner="ada")
         tool = messages[2]["parts"][1]
         assert tool["approval"]["approved"] is True
         assert tool["state"] == "approval-responded"
@@ -171,17 +172,25 @@ def main():
         assert ("approve", approval_id) in [(row[0], row[1]) for row in audits]
         assert ("deny", cancel_id) in [(row[0], row[1]) for row in audits]
 
-        store.delete_conversation(state, "conv-1")
+        store.delete_conversation(state, "conv-1", owner="ada")
         try:
-            store.messages_for(state, "conv-1")
+            store.messages_for(state, "conv-1", owner="ada")
         except StoreError as exc:
             assert exc.status == 404
         else:
             raise AssertionError("deleted conversation still readable")
 
-        token = store.create_session_token(state, owner)
+        orphan = store.create_session_token(state, owner)
+        assert store.user_for_session(state, orphan) is None, "no users row"
+        store.drop_session(state, orphan)
+        os.environ["ABR_DEFAULT_ROLE"] = "developer"
+        try:
+            ada = store.create_user(state, "Ada", "correct horse", " Ada L ")
+        finally:
+            os.environ.pop("ABR_DEFAULT_ROLE")
+        token = store.create_session_token(state, ada)
         found = store.user_for_session(state, token)
-        assert found.id == "ada" and found.role == "developer"
+        assert (found.id, found.name, found.role) == ("ada", "Ada L", "developer")
         con = sqlite3.connect(state / "orchestrator.db")
         session = con.execute("SELECT token, expires_at FROM sessions").fetchone()
         con.close()
@@ -196,40 +205,54 @@ def main():
         session_mod = store.sdk_session(state, "conv-1")
         assert type(session_mod).__name__ == "SQLiteSession"
 
-        users = state / "users.json"
-        os.environ["ABR_USERS"] = str(users)
-        secret = "lab-token-value"
-        users.write_text(
-            json.dumps(
-                {
-                    "users": [
-                        {
-                            "id": "maria",
-                            "name": "Maria",
-                            "role": "operator",
-                            "token_sha256": hashlib.sha256(secret.encode()).hexdigest(),
-                        }
-                    ]
-                }
-            )
-        )
-        assert user_for_token("nope", users) is None
-        maria = user_for_token(secret, users)
-        assert maria.id == "maria" and not hasattr(maria, "token_sha256")
-        assert load_users(users)[0].name == "Maria"
-        assert "Secure" in session_cookie("abc", secure=True)
-        assert "Secure" not in session_cookie("abc", secure=False)
-        assert "HttpOnly" in session_cookie("abc", secure=False)
-        assert clear_session_cookie(secure=True).startswith("abr_session=")
-        logged, header = open_session(state, secret, secure=True)
-        assert logged.id == "maria"
-        assert "Secure" in header
-        cookie = header.split(";", 1)[0].split("=", 1)[1]
-        assert user_for_cookie(state, f"other=1; abr_session={cookie}").role == "operator"
+        maria = store.create_user(state, "maria", "pipette-tips")
+        assert (maria.name, maria.role) == ("maria", "operator")
+        for username, password in (("MARIA", "pipette-tips"), ("ada", "whatever1")):
+            try:
+                store.create_user(state, username, password)
+            except StoreError as exc:
+                assert exc.status == 409
+            else:
+                raise AssertionError(f"{username} is taken regardless of case")
+        for username, password in (("ab", "long enough"), ("no spaces", "long enough"), ("maria2", "short")):
+            try:
+                store.create_user(state, username, password)
+            except AuthError as exc:
+                assert exc.status == 400
+            else:
+                raise AssertionError(f"{username!r}/{password!r} is refused")
+        con = sqlite3.connect(state / "orchestrator.db")
+        stored = con.execute("SELECT password_hash FROM users WHERE id=?", (maria.id,)).fetchone()[0]
+        con.close()
+        assert stored.startswith("scrypt$") and "pipette-tips" not in stored
+        assert store.user_for_login(state, " Maria ", "pipette-tips").id == "maria"
+        assert store.user_for_login(state, "maria", "pipette-tipz") is None
+        assert store.user_for_login(state, "nobody", "pipette-tips") is None
+        assert not verify_password("x", "garbage")
+
+        kept = store.create_session_token(state, maria)
+        store.set_password(state, "maria", "new-tips-please")
+        assert store.user_for_session(state, kept) is None, "a new password ends old sessions"
+        assert store.user_for_login(state, "maria", "pipette-tips") is None
+        assert store.user_for_login(state, "maria", "new-tips-please").id == maria.id
+
+        key = "maria@1.2.3.4"
+        for _ in range(5):
+            check_lock(key)
+            record_failure(key)
+        try:
+            check_lock(key)
+        except AuthError as exc:
+            assert exc.status == 429
+        else:
+            raise AssertionError("five failures lock the login")
+        clear_failures(key)
+        check_lock(key)
 
 
 def upgrade_old_db():
-    """A database from before versioning (conversations had user_id) keeps its chats."""
+    """A database from before versioning (conversations had user_id) keeps its chats, and the
+    first account to register owns them."""
     with tempfile.TemporaryDirectory() as raw:
         state = Path(raw)
         con = sqlite3.connect(state / "orchestrator.db")
@@ -242,11 +265,26 @@ def upgrade_old_db():
         con.close()
 
         store.open_store(state)
-        listed = store.list_conversations(state)
-        assert [(row["id"], row["title"]) for row in listed] == [("old", "Old chat")]
-        assert len(store.messages_for(state, "old")) == 1
-        store.delete_conversation(state, "old")  # foreign keys still line up
-        assert store.list_conversations(state) == []
+        listed = store.list_conversations(state, owner=None)
+        assert [(row["id"], row["title"], row["owner_id"]) for row in listed] == [("old", "Old chat", None)]
+        store.add_note(state, "abr6", "old note", "Ada", owner=None)
+        import abr_runner
+        from abr_runner import automations
+
+        abr_runner.init(state)
+        automations.save_automation(state, {"name": "Old", "robots": ["abr1"]}, owner=None)
+
+        store.create_user(state, "ada", "first-account")
+        store.create_user(state, "ben", "second-account")
+        assert [row["id"] for row in store.list_conversations(state, owner="ada")] == ["old"]
+        assert store.list_conversations(state, owner="ben") == []
+        assert [n["text"] for n in store.list_notes(state, "abr6", owner="ada")] == ["old note"]
+        assert [a["name"] for a in automations.list_automations(state, owner="ada")] == ["Old"]
+        assert automations.list_automations(state, owner="ben") == []
+
+        assert len(store.messages_for(state, "old", owner="ada")) == 1
+        store.delete_conversation(state, "old", owner="ada")  # foreign keys still line up
+        assert store.list_conversations(state, owner=None) == []
 
 
 def newer_db_is_refused():
@@ -279,29 +317,42 @@ def artifact_tags():
         con.close()
 
         store.open_store(state)
-        assert store.list_artifacts(state)[0]["tags"] == ["abr10", "abr6"]
+        store.ensure_conversation(state, "c", None, owner="ada")
+        assert store.list_artifacts(state, owner="ada")[0]["tags"] == ["abr10", "abr6"]
         store.save_artifact(state, "c", "abr1 summary", "# hi", "ada")
         store.save_artifact(state, "c", "Weekly", "abr14", "ada", tags=["abr2"])
-        found = {row["title"]: row["tags"] for row in store.list_artifacts(state)}
+        found = {row["title"]: row["tags"] for row in store.list_artifacts(state, owner="ada")}
         assert found == {"Olink run": ["abr10", "abr6"], "abr1 summary": ["abr1"], "Weekly": ["abr2"]}
-        assert [row["title"] for row in store.list_artifacts(state, "dvt2")] == ["Olink run"]
+        assert [row["title"] for row in store.list_artifacts(state, "dvt2", owner="ada")] == ["Olink run"]
+        assert store.list_artifacts(state, owner="ben") == [], "artifacts follow their chat's owner"
+        try:
+            store.get_artifact(state, "old", owner="ben")
+        except StoreError as exc:
+            assert exc.status == 404
+        else:
+            raise AssertionError("read someone else's artifact")
+        assert store.get_artifact(state, "old", owner="ada")["title"] == "Olink run"
 
 
 def robot_notes():
     with tempfile.TemporaryDirectory() as raw:
         state = Path(raw)
-        first = store.add_note(state, "abr6", "  Gripper jaw sticks after ~200 cycles \n", "Ada")
+        first = store.add_note(state, "abr6", "  Gripper jaw sticks after ~200 cycles \n", "Ada", owner="ada")
         assert first["id"].startswith("note_") and first["text"] == "Gripper jaw sticks after ~200 cycles"
-        second = store.add_note(state, "abr6", "Deck slot C2 is shimmed", "Maria", source="agent")
-        store.add_note(state, "abr4", "Other robot", "Ada")
-        assert [n["id"] for n in store.list_notes(state, "abr6")] == [second["id"], first["id"]]
-        edited = store.update_note(state, first["id"], "abr6", " Jaw sticks after ~150 cycles ")
+        second = store.add_note(state, "abr6", "Deck slot C2 is shimmed", "Ada", source="agent", owner="ada")
+        store.add_note(state, "abr4", "Other robot", "Ada", owner="ada")
+        theirs = store.add_note(state, "abr6", "Ben's own note", "Ben", owner="ben")
+        assert [n["id"] for n in store.list_notes(state, "abr6", owner="ada")] == [second["id"], first["id"]]
+        assert [n["id"] for n in store.list_notes(state, "abr6", owner="ben")] == [theirs["id"]]
+        edited = store.update_note(state, first["id"], "abr6", " Jaw sticks after ~150 cycles ", owner="ada")
         assert edited["text"] == "Jaw sticks after ~150 cycles" and edited["updated_at"] > edited["created_at"]
         for call, status in (
-            (lambda: store.add_note(state, "abr6", "x" * 2001, "Ada"), 400),
-            (lambda: store.update_note(state, first["id"], "abr6", " "), 400),
-            (lambda: store.update_note(state, first["id"], "abr4", "wrong robot"), 404),
-            (lambda: store.delete_note(state, first["id"], "abr4"), 404),
+            (lambda: store.add_note(state, "abr6", "x" * 2001, "Ada", owner="ada"), 400),
+            (lambda: store.update_note(state, first["id"], "abr6", " ", owner="ada"), 400),
+            (lambda: store.update_note(state, first["id"], "abr4", "wrong robot", owner="ada"), 404),
+            (lambda: store.delete_note(state, first["id"], "abr4", owner="ada"), 404),
+            (lambda: store.update_note(state, first["id"], "abr6", "not yours", owner="ben"), 404),
+            (lambda: store.delete_note(state, first["id"], "abr6", owner="ben"), 404),
         ):
             try:
                 call()
@@ -309,8 +360,8 @@ def robot_notes():
                 assert exc.status == status
             else:
                 raise AssertionError("bad note change went through")
-        store.delete_note(state, first["id"], "abr6")
-        assert [n["id"] for n in store.list_notes(state, "abr6")] == [second["id"]]
+        store.delete_note(state, first["id"], "abr6", owner="ada")
+        assert [n["id"] for n in store.list_notes(state, "abr6", owner="ada")] == [second["id"]]
 
 
 def agent_chats():

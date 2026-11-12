@@ -135,7 +135,7 @@ async def test_background():
     from abr_runner.runner import _state
 
     ctx = RunContextWrapper(OrchestratorContext(user_id="u", role="developer", conversation_id="bg", background=True))
-    store.ensure_conversation(_state(), "bg")
+    store.ensure_conversation(_state(), "bg", None, owner="u")
     gate = asyncio.Event()
     turns = []
 

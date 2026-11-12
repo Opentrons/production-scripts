@@ -10,13 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DriverBadge } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
-import { RobotMenu, usePins } from "../components/RobotMenu";
+import { RobotMenu } from "../components/RobotMenu";
 import { RunPlate } from "../components/RunPlate";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { robotStatus } from "../lib/status";
 import type { Robot, RobotSummary } from "../lib/types";
-import { useSession } from "../session";
+import { usePins, useSession } from "../session";
 import { robotName } from "../lib/robot";
 
 function counts(robots: Robot[]) {
@@ -109,7 +109,7 @@ export function FleetPage() {
   const summaries = useQuery({ queryKey: ["robots"], queryFn: api.robots });
   const summary = new Map((summaries.data || []).map((item) => [item.robot, item]));
   const extras = [tally.failed ? t("fleet.stoppedAfterErrors", { count: tally.failed }) : "", tally.queued ? t("fleet.queued", { count: tally.queued }) : ""].filter(Boolean);
-  const { pins, toggle } = usePins();
+  const { pins, toggle } = usePins("robot");
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const shown = robots

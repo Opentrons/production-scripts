@@ -1,6 +1,8 @@
 export type Role = "manager" | "developer" | "operator" | "admin";
 
-export type User = { id: string; name: string; role: Role };
+export type PinKind = "robot" | "chat";
+export type Prefs = { locale?: "en" | "zh-CN"; pins?: Partial<Record<PinKind, string[]>> };
+export type User = { id: string; name: string; role: Role; prefs: Prefs };
 
 export type WellStatus = "completed" | "error" | "recovered" | "live" | "idle" | "unknown";
 

@@ -167,7 +167,7 @@ Pings are `: ping\n\n` after 15 seconds without an SDK event. Disconnect is chec
 
 `BACKEND_CHANGES` omits `state_dir` on store calls. `api.py` passes it, and so does this module. `pending_for(state_dir, user, status="pending")` returns `{count, ids, items}`.
 
-Conversations use `ui_turns` (§5), not product.md §8.4's `ui_messages`. Users are JSON (`ABR_USERS`, default `/etc/abr/users.json`), not YAML.
+Conversations use `ui_turns` (§5), not product.md §8.4's `ui_messages`. Users are rows in the `users` table of `orchestrator.db`, created by registering in the UI (`POST /api/users`).
 
 Session rows store the sha256 hex of the cookie value, not the raw token. `user_for_session` hashes before lookup. Expiry is 8 hours. `drop_session` deletes that digest.
 
@@ -191,4 +191,4 @@ The lab UI lives in `web/` and talks to the API above. It follows `product.md` a
 
 - The fleet count is the number of physical robots the API returns (14, one row per robot in `ROBOTS`). The ticket column stays "Tickets, 7 days" because `GET /api/fleet` only sends `tickets_7d`.
 - shadcn 4.21.4 (`radix-nova`), AI Elements 1.9.0, and Dice UI `status` are copied into `web/src/components`. The well plate is the only custom piece. Copied sources are restyled to the design tokens (Instrument Sans, liquid status colors, 6px controls, 12px chat and approval surfaces). Syntax highlighting loads only when a message contains a code fence.
-- The UI does not ask for a token. With no session cookie, `GET /api/me` is the OS user and `ABR_ROLE` (default `operator`).
+- With no valid session cookie every `/api` route except `/api/health`, `/api/users` and `/api/session` returns 401, and the robot WebSockets close with 4401. The UI then shows its login and registration form. New accounts get `ABR_DEFAULT_ROLE` (default `operator`).

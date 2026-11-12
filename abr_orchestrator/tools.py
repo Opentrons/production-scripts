@@ -608,22 +608,22 @@ def _fleet_robot(robot: str) -> str:
     raise ValueError(f"{robot!r} is not in the fleet; known: {', '.join(sorted(_known_robots()))}")
 
 
-def robot_notes(robot: str) -> str:
-    """Every note people saved about a fleet robot (e.g. "abr6"), newest first: quirks and history
+def robot_notes(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
+    """Every note this user saved about a fleet robot (e.g. "abr6"), newest first: quirks and history
     they want remembered. Notes may be out of date."""
     from abr_orchestrator import store
 
-    return json.dumps(store.list_notes(_state(), _fleet_robot(robot)))
+    return json.dumps(store.list_notes(_state(), _fleet_robot(robot), owner=_actor(ctx).user_id))
 
 
 async def save_robot_note(ctx: RunContextWrapper[OrchestratorContext], robot: str, text: str) -> str:
-    """Save a note about a fleet robot (e.g. "abr6") that people and later chats will see. Only for a
+    """Save a note about a fleet robot (e.g. "abr6") that this user and their later chats will see. Only for a
     confirmed, recurring quirk of that robot, in one short factual sentence; not for one-off events."""
     from abr_orchestrator import store
 
     actor = _actor(ctx)
     name = _fleet_robot(robot)
-    note = store.add_note(_state(), name, text, actor.name or actor.user_id, source="agent")
+    note = store.add_note(_state(), name, text, actor.name or actor.user_id, source="agent", owner=actor.user_id)
     _audit(actor, "add_note", name, note["id"])
     return json.dumps(note)
 
