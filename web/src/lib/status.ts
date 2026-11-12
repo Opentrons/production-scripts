@@ -54,8 +54,3 @@ export function driverTone(status: string | undefined): WellStatus {
       return "idle";
   }
 }
-
-export function robotStatus(robot: { active_driver: { status: string } | null; last_finished: { status: string } | null }): string {
-  if (robot.active_driver) return robot.active_driver.status;
-  return robot.last_finished?.status || "idle";
-}

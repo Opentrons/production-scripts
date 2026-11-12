@@ -4,32 +4,48 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Pin } from "lucide-react";
-import { Banner, PrimaryButton, StyledText, Tag } from "@opentrons/components";
+import { Banner, Chip, PrimaryButton, StyledText, Tag } from "@opentrons/components";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DriverBadge } from "../components/DriverBadge";
+import { CHIP } from "../components/DriverBadge";
 import { PageHeader } from "../components/PageHeader";
 import { RobotMenu } from "../components/RobotMenu";
 import { RunPlate } from "../components/RunPlate";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
-import { robotStatus } from "../lib/status";
-import type { Robot, RobotSummary } from "../lib/types";
+import { words } from "../lib/commands";
+import { localTime } from "../lib/time";
+import type { ProtocolRun, Robot, RobotSummary } from "../lib/types";
 import { usePins, useSession } from "../session";
 import { robotName } from "../lib/robot";
 
+function currentRun(robot: Robot): ProtocolRun | undefined {
+  const runs = robot.protocol_runs || [];
+  return runs.find((run) => run.status === "live") ?? runs.at(-1);
+}
+
+function RobotStatus({ run }: { run?: ProtocolRun }) {
+  const { t } = useTranslation();
+  const tone = run?.status ?? "idle";
+  const text = run ? words(run.robotStatus || run.status) : t("common.idle");
+  const title = [run?.protocolName, run?.startedAt ? localTime(run.startedAt) : ""].filter(Boolean).join(" · ");
+  return (
+    <span title={title || text} className="inline-flex">
+      <Chip type={CHIP[tone]} text={text} chipSize="small" background pulseIcon={tone === "live"} hasIcon={tone === "live" || tone === "error"} />
+    </span>
+  );
+}
+
 function counts(robots: Robot[]) {
   let running = 0;
-  let queued = 0;
   let failed = 0;
   for (const robot of robots) {
-    if ((robot.protocol_runs || []).some((run) => run.status === "live")) running += 1;
-    const status = robotStatus(robot);
-    if (status === "queued") queued += 1;
-    else if (status === "failed" || status === "crashed" || status === "timed_out") failed += 1;
+    const run = currentRun(robot);
+    if (run?.status === "live") running += 1;
+    else if (run?.status === "error") failed += 1;
   }
-  return { running, queued, failed, total: robots.length };
+  return { running, failed, total: robots.length };
 }
 
 function AddRobot() {
@@ -108,7 +124,7 @@ export function FleetPage() {
   const compact = tier === "phone" || tier === "tablet";
   const summaries = useQuery({ queryKey: ["robots"], queryFn: api.robots });
   const summary = new Map((summaries.data || []).map((item) => [item.robot, item]));
-  const extras = [tally.failed ? t("fleet.stoppedAfterErrors", { count: tally.failed }) : "", tally.queued ? t("fleet.queued", { count: tally.queued }) : ""].filter(Boolean);
+  const extras = [tally.failed ? t("fleet.stoppedAfterErrors", { count: tally.failed }) : ""].filter(Boolean);
   const { pins, toggle } = usePins("robot");
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
@@ -160,13 +176,12 @@ export function FleetPage() {
         <ul className="m-3 overflow-hidden rounded-lg bg-card">
           {shown.map((robot) => {
             const name = robotName(robot.robot);
-            const status = robot.active_driver?.status || robot.last_finished?.status;
             return (
               <li key={robot.ip} className="border-b px-4 py-3">
                 <div className="flex min-h-10 items-center justify-between gap-3">
                   <div>{label(robot)}</div>
                   <div className="flex items-center gap-1">
-                    <DriverBadge status={status} runId={robot.active_driver?.run_id || robot.last_finished?.run_id} started={robot.active_driver?.started_at} />
+                    <RobotStatus run={currentRun(robot)} />
                     {menu(robot)}
                   </div>
                 </div>
@@ -184,7 +199,7 @@ export function FleetPage() {
           <TableRow>
             <TableHead>{t("common.robot")}</TableHead>
             {tier === "wide" && <TableHead>{t("fleet.reachable")}</TableHead>}
-            <TableHead>{t("common.driver")}</TableHead>
+            <TableHead>{t("robot.status")}</TableHead>
             <TableHead>{t("fleet.lastRuns", { count: wells })}</TableHead>
             <TableHead>{t("fleet.tickets7d")}</TableHead>
             {!compact && <TableHead>{t("fleet.notesChats")}</TableHead>}
@@ -194,13 +209,12 @@ export function FleetPage() {
         <TableBody>
           {shown.map((robot) => {
             const name = robotName(robot.robot);
-            const status = robot.active_driver?.status || robot.last_finished?.status;
             return (
               <TableRow key={robot.ip}>
                 <TableCell>{label(robot)}</TableCell>
                 {tier === "wide" && <TableCell>{robot.reachable ? t("common.yes") : t("common.no")}</TableCell>}
                 <TableCell>
-                  <DriverBadge status={status} runId={robot.active_driver?.run_id || robot.last_finished?.run_id} started={robot.active_driver?.started_at} />
+                  <RobotStatus run={currentRun(robot)} />
                 </TableCell>
                 <TableCell>
                   <RunPlate robot={name} runs={robot.protocol_runs || []} count={wells} size={compact ? 24 : 20} />
