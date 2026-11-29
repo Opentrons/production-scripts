@@ -331,9 +331,10 @@ async def rename(conv_id: str, request: Request, user: User = Depends(current_us
 
 @app.delete("/api/conversations/{conv_id}")
 def remove_conversation(conv_id: str, user: User = Depends(current_user)):
-    from abr_orchestrator import store
+    from abr_orchestrator import store, stream
 
     store.delete_conversation(_state(), conv_id, owner=user.id)
+    stream.stop_turn(conv_id)
     return Response(status_code=204)
 
 

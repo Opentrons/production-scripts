@@ -332,7 +332,12 @@
     "newConversation": "New conversation",
     "robots": "Robots",
     "conversations": "Conversations",
-    "protocolRuns": "{{robot}} protocol runs"
+    "protocolRuns": "{{robot}} protocol runs",
+    "deleteChat": "Delete chat",
+    "deleteChatTitle": "Delete {{name}}?",
+    "deleteChatBody": "This deletes the chat and any reports attached to it. This cannot be undone.",
+    "chatDeleted": "Deleted {{name}}",
+    "couldNotDeleteChat": "Could not delete {{name}}: {{message}}"
   },
   "auth": {
     "login": "Log in",

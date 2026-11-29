@@ -332,7 +332,12 @@
     "newConversation": "新对话",
     "robots": "机器人",
     "conversations": "对话",
-    "protocolRuns": "{{robot}} 的协议运行"
+    "protocolRuns": "{{robot}} 的协议运行",
+    "deleteChat": "删除对话",
+    "deleteChatTitle": "删除 {{name}}？",
+    "deleteChatBody": "这将删除此对话及附加在其中的所有报告，且无法撤销。",
+    "chatDeleted": "已删除 {{name}}",
+    "couldNotDeleteChat": "无法删除 {{name}}：{{message}}"
   },
   "auth": {
     "login": "登录",
