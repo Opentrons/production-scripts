@@ -394,6 +394,10 @@ def main():
 
                 _login(client, "maria")
                 assert client.get("/api/conversations/conv-1").status_code == 200, "Lee's attempts changed nothing"
+                assert client.delete("/api/conversations/conv-1").status_code == 204
+                assert client.delete("/api/conversations/conv-1").status_code == 404
+                assert client.get("/api/conversations/conv-1").status_code == 404
+                assert [row["id"] for row in client.get("/api/conversations").json()] == ["conv-2"]
                 assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 204
                 assert client.delete(f"/api/robots/abr6/notes/{note['id']}").status_code == 404
                 listed = client.get("/api/robots").json()

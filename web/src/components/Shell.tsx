@@ -1,17 +1,29 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Icon, ListItem, StyledText, type IconName } from "@opentrons/components";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PanelRight, PanelRightClose, Pin } from "lucide-react";
+import { MoreHorizontal, PanelRight, PanelRightClose, Pin, PinOff, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { plateCount, useTier } from "@/hooks/use-tier";
 import { api } from "../lib/api";
 import { elapsed } from "../lib/time";
-import type { AgentInstance } from "../lib/types";
+import type { AgentInstance, Conversation } from "../lib/types";
 import { useLiveFeed } from "../live";
 import { LIVE_TAB, usePanel } from "../panel";
 import { usePins, useSession } from "../session";
@@ -40,12 +52,15 @@ const TABS = NAV.filter((item) => item.to === "/chat" || item.to === "/fleet");
 export function Shell() {
   const { t } = useTranslation();
   const { user, logout } = useSession();
+  const client = useQueryClient();
+  const navigate = useNavigate();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const live = useLiveFeed(!!user);
   const fleet = useQuery({ queryKey: ["fleet"], queryFn: api.fleet, refetchInterval: live.connected === "open" ? false : 5000 });
   const agents = useQuery({ queryKey: ["agents"], queryFn: api.agents, refetchInterval: live.connected === "open" ? false : 5000 });
   const conversations = useQuery({ queryKey: ["conversations"], queryFn: api.conversations, enabled: !!user });
   const chatPins = usePins("chat");
+  const [deleting, setDeleting] = useState<Conversation | null>(null);
   const running = useQuery({ queryKey: ["agents-live"], queryFn: async () => [] as AgentInstance[], enabled: false });
   const [palette, setPalette] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -61,6 +76,26 @@ export function Shell() {
 
   function toggleLive() {
     panel.setOpen(!liveOpen);
+  }
+
+  function deleteChat(target: Conversation) {
+    const name = target.title || t("shell.untitled");
+    void api
+      .deleteConversation(target.id)
+      .then(() => {
+        toast(t("shell.chatDeleted", { name }));
+        if (chatPins.pins.includes(target.id)) chatPins.toggle(target.id, false);
+        if (path === `/chat/${target.id}`) void navigate({ to: "/chat" });
+        client.removeQueries({ queryKey: ["conversation", target.id] });
+        client.removeQueries({ queryKey: ["jobs", target.id] });
+        void client.invalidateQueries({ queryKey: ["conversations"] });
+        void client.invalidateQueries({ queryKey: ["artifacts"] });
+        if (target.robot) {
+          void client.invalidateQueries({ queryKey: ["robot", target.robot] });
+          void client.invalidateQueries({ queryKey: ["robots"] });
+        }
+      })
+      .catch((error: Error) => toast.error(t("shell.couldNotDeleteChat", { name, message: error.message })));
   }
 
   // Page chrome only — conversation titles live in Chat's own editable header.
@@ -184,27 +219,45 @@ export function Shell() {
                 {(conversations.data || [])
                   .map((item) => ({ ...item, pinned: chatPins.pins.includes(item.id) }))
                   .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-                  .map((item) => (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton asChild isActive={path === `/chat/${item.id}`} className="h-8 data-[active=true]:font-semibold data-[active=true]:text-white">
-                      <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={item.title || t("shell.untitled")}>
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-60" />
-                        <span className="truncate">{item.title || t("shell.untitled")}</span>
-                        {item.robot && <span className="ml-auto shrink-0 text-[11px] text-sidebar-foreground/60">{robotName(item.robot)}</span>}
-                      </Link>
-                    </SidebarMenuButton>
-                    <SidebarMenuAction
-                      showOnHover={!item.pinned}
-                      aria-pressed={item.pinned}
-                      aria-label={`${t(item.pinned ? "fleet.unpin" : "fleet.pin")}: ${item.title || t("shell.untitled")}`}
-                      title={t(item.pinned ? "fleet.unpin" : "fleet.pin")}
-                      onClick={() => chatPins.toggle(item.id)}
-                      className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
-                    >
-                      <Pin className={item.pinned ? "fill-current" : ""} />
-                    </SidebarMenuAction>
-                  </SidebarMenuItem>
-                ))}
+                  .map((item) => {
+                    const name = item.title || t("shell.untitled");
+                    return (
+                      <SidebarMenuItem key={item.id}>
+                        <SidebarMenuButton asChild isActive={path === `/chat/${item.id}`} className="h-8 data-[active=true]:font-semibold data-[active=true]:text-white">
+                          <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={name}>
+                            {item.pinned ? (
+                              <Pin aria-label={t("fleet.pinned")} className="size-3! shrink-0 fill-current opacity-80" />
+                            ) : (
+                              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-60" />
+                            )}
+                            <span className="truncate">{name}</span>
+                            {item.robot && <span className="ml-auto shrink-0 text-[11px] text-sidebar-foreground/60">{robotName(item.robot)}</span>}
+                          </Link>
+                        </SidebarMenuButton>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <SidebarMenuAction
+                              showOnHover
+                              aria-label={t("fleet.actionsFor", { name })}
+                              className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
+                            >
+                              <MoreHorizontal />
+                            </SidebarMenuAction>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent side="right" align="start">
+                            <DropdownMenuItem onSelect={() => chatPins.toggle(item.id)}>
+                              {item.pinned ? <PinOff /> : <Pin />}
+                              {t(item.pinned ? "fleet.unpin" : "fleet.pin")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(item)}>
+                              <Trash2 />
+                              {t("shell.deleteChat")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </SidebarMenuItem>
+                    );
+                  })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -290,6 +343,20 @@ export function Shell() {
         </SheetContent>
       </Sheet>
       <Palette open={palette} onOpenChange={setPalette} />
+      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("shell.deleteChatTitle", { name: deleting?.title || t("shell.untitled") })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("shell.deleteChatBody")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => deleting && deleteChat(deleting)}>
+              {t("shell.deleteChat")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SidebarProvider>
   );
 }
