@@ -366,9 +366,10 @@ async def _drop_unanswered(session) -> None:
 
 
 async def _resume_approval(run_input, agent, user, state_dir, conv_id: str):
-    """Return (model_input, denied call ids) when run_input is an approval decision."""
+    """Return (model_input, denied call ids, the decided call) when run_input is an approval decision.
+    The resumed run's items for that call carry no name or arguments, so the call comes from the approval row."""
     if not (isinstance(run_input, tuple) and len(run_input) == 2 and run_input[0] == "approval"):
-        return run_input, set()
+        return run_input, set(), None
     from agents.run_state import RunState
 
     from abr_orchestrator import store
@@ -392,8 +393,8 @@ async def _resume_approval(run_input, agent, user, state_dir, conv_id: str):
     approved = bool(decision.get("approved"))
     (run_state.approve if approved else run_state.reject)(item)
     store.decide(state_dir, decision["approvalId"], user, approved)
-    denied = set() if approved else {wanted or _call_id(item)}
-    return run_state, denied
+    call = {"call_id": wanted or _call_id(item), "tool_name": row.get("tool_name"), "arguments": row.get("input")}
+    return run_state, set() if approved else {call["call_id"]}, call
 
 
 async def stream_turn(conv, user, run_input, request, state: TurnState, denied_call_ids=None, title_from=None, lead_parts=()):
@@ -444,7 +445,9 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
                 yield emit(part)
             ctx = _context(user, conv_id)
             agent = orchestrator(user.id, user.role)
-            run_input, extra_denied = await _resume_approval(run_input, agent, user, state_dir, conv_id)
+            run_input, extra_denied, decided = await _resume_approval(run_input, agent, user, state_dir, conv_id)
+            for part in _tool_input_part(decided, inputs_sent):
+                yield emit(part)
             denied.update(extra_denied)
             for call_id in denied:
                 if call_id:

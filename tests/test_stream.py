@@ -124,6 +124,45 @@ def main():
 
     asyncio.run(live_turns())
     asyncio.run(failed_input_dropped())
+    asyncio.run(resumed_call_named())
+
+
+async def resumed_call_named():
+    from agents.run_state import RunState
+
+    from abr_orchestrator import store
+
+    class State:
+        def get_interruptions(self):
+            return [Ev(raw_item={"call_id": "call_n"})]
+
+        def approve(self, item):
+            pass
+
+    row = {"tool_call_id": "call_n", "tool_name": "save_robot_note", "input": {"robot": "abr6", "text": "hi"}}
+
+    async def from_json(*args, **kwargs):
+        return State()
+
+    saved = store.load_pending, store.decide, RunState.from_json
+    store.load_pending, store.decide = (lambda *a: ({}, row)), (lambda *a: None)
+    RunState.from_json = from_json
+    try:
+        user = Ev(id="u", role="operator")
+        decision = ("approval", {"approvalId": "ap", "approved": True})
+        _, denied, call = await stream._resume_approval(decision, None, user, None, "c1")
+    finally:
+        store.load_pending, store.decide, RunState.from_json = saved
+    assert denied == set()
+    sent = set()
+    parts = stream._tool_input_part(call, sent)
+    # The resumed run's output item names neither the tool nor its input.
+    output = Ev(output='{"ok": true}', raw_item={"call_id": "call_n", "type": "function_call_output"})
+    parts += stream.translate(Ev(type="run_item_stream_event", name="tool_output", item=output), set(), {}, sent)
+    assert [part["type"] for part in parts] == ["tool-input-available", "tool-output-available"]
+    tool = fold_chunks(parts)["parts"][0]
+    assert tool["type"] == "tool-save_robot_note" and tool["input"] == row["input"]
+    assert tool["state"] == "output-available"
 
 
 async def failed_input_dropped():
