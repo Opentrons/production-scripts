@@ -175,6 +175,17 @@ async def live_turns():
         stream.stop_turn("c1")
         gate.set()
         assert await _collect(stream.follow(turn)) == ["a", "stopped"]
+
+        # A second turn while one streams is refused with an error frame; the first carries on.
+        gate.clear()
+        first = stream.start_turn({"id": "c1"}, None, "hi")
+        second = stream.start_turn({"id": "c1"}, None, "again")
+        refused = await asyncio.wait_for(_collect(stream.follow(second)), 5)
+        assert '"type":"error"' in refused[1] and refused[-1] == "data: [DONE]\n\n"
+        assert stream.live_turn("c1") is first and not first.done
+        gate.set()
+        assert await _collect(stream.follow(first)) == ["a", "b"]
+        assert stream.live_turn("c1") is None
     finally:
         stream.stream_turn_safe = real
 

@@ -627,15 +627,28 @@ class LiveTurn:
 _live: dict[str, LiveTurn] = {}  # conversation id -> the turn streaming in it
 
 
+async def _busy_frames():
+    yield sse({"type": "start", "messageId": f"msg_{uuid.uuid4().hex}"})
+    yield sse({"type": "error", "errorText": "The assistant is still answering in this chat. Wait for it to finish, or stop it, then send again."})
+    yield sse({"type": "finish"})
+    yield "data: [DONE]\n\n"
+
+
 def start_turn(conv, user, run_input, title_from=None, lead_parts=()) -> LiveTurn:
-    """Run a chat turn in the background, so it outlives the page that started it."""
+    """Run a chat turn in the background, so it outlives the page that started it.
+    While a turn is streaming in the chat, another is refused and the first carries on."""
     conv_id = conv["id"] if isinstance(conv, dict) else conv.id
     turn = LiveTurn()
-    _live[conv_id] = turn
+    # ponytail: per-process dict, so two server processes sharing a database could still race.
+    if conv_id in _live:
+        frames = _busy_frames()
+    else:
+        _live[conv_id] = turn
+        frames = stream_turn_safe(conv, user, run_input, turn.stop, title_from=title_from, lead_parts=lead_parts)
 
     async def run():
         try:
-            async for frame in stream_turn_safe(conv, user, run_input, turn.stop, title_from=title_from, lead_parts=lead_parts):
+            async for frame in frames:
                 turn.frames.append(frame)
                 turn.changed.set()
         finally:
