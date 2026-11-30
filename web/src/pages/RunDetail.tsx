@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
 import { MessageResponse } from "@/components/ai-elements/message";
-import { StackTrace, StackTraceContent, StackTraceError, StackTraceErrorMessage, StackTraceHeader } from "@/components/ai-elements/stack-trace";
+import { StackTrace, StackTraceActions, StackTraceContent, StackTraceCopyButton, StackTraceError, StackTraceErrorMessage, StackTraceExpandButton, StackTraceFrames, StackTraceHeader } from "@/components/ai-elements/stack-trace";
 import { Terminal, TerminalContent } from "@/components/ai-elements/terminal";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -413,29 +413,43 @@ export function RunDetailPage() {
           </Terminal>
         )}
         {tab === "errors" && (
-          <StackTrace defaultOpen trace={row.error_excerpt || stderr.data?.text || t("run.noErrorText")}>
+          <StackTrace defaultOpen trace={stderr.data?.text || row.error_excerpt || t("run.noErrorText")}>
             <StackTraceHeader>
               <StackTraceError>
                 <StackTraceErrorMessage>{driverWord(row.status)}</StackTraceErrorMessage>
               </StackTraceError>
+              <StackTraceActions>
+                <StackTraceCopyButton />
+                <StackTraceExpandButton />
+              </StackTraceActions>
             </StackTraceHeader>
-            <StackTraceContent />
+            <StackTraceContent>
+              <StackTraceFrames />
+            </StackTraceContent>
           </StackTrace>
         )}
         {tab === "summaries" && (
           <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-            <div className="grid content-start gap-1">
+            <div className="grid min-w-0 content-start gap-1">
               {(summaries.data || []).map((item) => (
-                <ListItem key={item.name} type="default" padding="0.5rem 1rem" onClick={() => setSummaryName(item.name)}>
-                  <StyledText desktopStyle={summaryName === item.name ? "bodyDefaultSemiBold" : "bodyDefaultRegular"} className="cursor-pointer truncate font-mono text-primary">
-                    {item.name}
-                  </StyledText>
-                </ListItem>
+                <button
+                  key={item.name}
+                  type="button"
+                  aria-current={summaryName === item.name ? "true" : undefined}
+                  onClick={() => setSummaryName(item.name)}
+                  className="block w-full min-w-0 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                >
+                  <ListItem type="default" padding="0.5rem 1rem" className="min-w-0 overflow-hidden">
+                    <StyledText desktopStyle={summaryName === item.name ? "bodyDefaultSemiBold" : "bodyDefaultRegular"} className="block min-w-0 truncate font-mono text-primary" title={item.name}>
+                      {item.name}
+                    </StyledText>
+                  </ListItem>
+                </button>
               ))}
               {!summaries.data?.length && <InfoScreen content={t("run.noSummaries")} backgroundColor="var(--white)" />}
             </div>
             {summary.data && (
-              <div className="max-w-[68ch] rounded-lg bg-card p-4">
+              <div className="min-w-0 max-w-[68ch] rounded-lg bg-card p-4">
                 <MessageResponse>{summary.data}</MessageResponse>
               </div>
             )}

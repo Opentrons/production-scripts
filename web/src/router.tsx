@@ -37,9 +37,9 @@ const chatRoute = createRoute({
 const chatIdRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat/$conversationId",
-  validateSearch: (search: Record<string, unknown>): { draft: string; robot?: string } => ({
-    draft: typeof search.draft === "string" ? search.draft : "",
-    ...(typeof search.robot === "string" ? { robot: search.robot } : {}),
+  validateSearch: (search: Record<string, unknown>): { draft?: string; robot?: string } => ({
+    ...(typeof search.draft === "string" && search.draft ? { draft: search.draft } : {}),
+    ...(typeof search.robot === "string" && search.robot ? { robot: search.robot } : {}),
   }),
   component: ChatPage,
 });

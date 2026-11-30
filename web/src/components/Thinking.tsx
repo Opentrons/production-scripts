@@ -102,14 +102,14 @@ export function Thinking({ parts, active, ms }: { parts: UiPart[]; active: boole
           {tools.length > 0 && <span className="nums shrink-0 text-[12px] text-muted-foreground">· {summary}</span>}
         </span>
       </ChainOfThoughtHeader>
-      <ChainOfThoughtContent className="mt-2">
+      <ChainOfThoughtContent className="mt-2 mb-3">
         <div
           ref={box}
           onScroll={(event) => {
             const el = event.currentTarget;
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
           }}
-          className="max-h-72 space-y-3 overflow-y-auto rounded-lg border bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground"
+          className={`${active ? "max-h-72 overflow-y-auto" : ""} space-y-3 rounded-lg border bg-muted/50 px-4 py-3 text-[13px] text-muted-foreground`}
         >
           {parts.map((part, index) =>
             isTool(part) ? (
