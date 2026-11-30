@@ -256,6 +256,9 @@ def main():
                         ("forward", "Olink Target 96/ 48 v3 Deck Safe", "9/17/26"),
                         ("reverse", "Reverse Olink Target 96/48 v3 Deck", "8/25/26"),
                     ])], legs_seen
+                    one = client.get("/api/robots/abr6/protocol-parameters", params={"name": "Olink", "date_added": "9/17/26"})
+                    assert one.status_code == 200 and one.json()["protocol"] == "Olink", one.text
+                    assert legs_seen[-1] == ("10.14.19.114", [("forward", "Olink", "9/17/26")])
                 finally:
                     robots_api.protocol_parameters = old_parameters
                 code = 'ROBOT_IP = "10.14.19.114"\n\ndef launches(page):\n    return ()\n'

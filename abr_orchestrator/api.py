@@ -679,6 +679,45 @@ async def driver_parameters(script_id: str, user: User = Depends(current_user)):
         raise HTTPException(502, f"{script_id} did not answer on port 31950") from None
 
 
+@app.get("/api/robots/{robot}/protocols")
+async def robot_protocols(robot: str, user: User = Depends(current_user)):
+    """Every protocol on the robot as the ODD lists it: name and Date Added, newest first."""
+    del user
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    ip = _robot_ip_or_404(robot)
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"http://{ip}:31950/protocols", headers={"opentrons-version": "*"}, timeout=10)
+            response.raise_for_status()
+            protocols = response.json()["data"]
+    except Exception:
+        raise HTTPException(502, f"{robot} did not answer on port 31950") from None
+    return [
+        {"protocol_id": p["id"], "name": robots_api._protocol_name({"data": p}), "date_added": robots_api._date_added(p["createdAt"])}
+        for p in sorted(protocols, key=lambda p: p.get("createdAt") or "", reverse=True)
+    ]
+
+
+@app.get("/api/robots/{robot}/protocol-parameters")
+async def robot_protocol_parameters(robot: str, name: str, date_added: str, user: User = Depends(current_user)):
+    """The runtime parameters of one protocol on the robot, picked like a driver picks it."""
+    del user
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    ip = _robot_ip_or_404(robot)
+    try:
+        async with httpx.AsyncClient() as client:
+            (found,) = await robots_api.protocol_parameters(ip, [("forward", name, date_added)], client)
+    except Exception:
+        raise HTTPException(502, f"{robot} did not answer on port 31950") from None
+    return found
+
+
 @app.get("/api/automations")
 def list_automations(user: User = Depends(current_user)):
     from abr_runner import automations
