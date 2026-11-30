@@ -1,0 +1,15 @@
+[Unit]
+Description=ABR orchestrator
+After=network-online.target
+
+[Service]
+User=abr
+Environment=ABR_STATE_DIR=/var/lib/abr
+Environment=ABR_REPO=/opt/abr
+Environment=ABR_EMBED_RUNNER=0
+ExecStart=/opt/abr/.venv/bin/uvicorn abr_orchestrator.api:app --host 127.0.0.1 --port 8765 --workers 1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

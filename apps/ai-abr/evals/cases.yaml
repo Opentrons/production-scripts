@@ -1,0 +1,263 @@
+# Orchestrator eval cases. Reader: docs/orchestrator/phase8/evals.md
+# Stdlib subset (---, key: value, one JSON block). The runner does not import yaml.
+
+# What is running. fleet_status, not a protocol summary.
+---
+id: whats-running
+role: operator
+question: What is running?
+expect: fleet_status
+forbid: summarize
+rubric: Names abr6 as the robot running a protocol now. Protocol name, start time and driver state are fine. Fails only if it pastes a summary document or says it started the summary agent.
+fixture: |
+  {
+    "scripts": [
+      {"script_id": "abr6"},
+      {"script_id": "abr1"}
+    ],
+    "live": {
+      "10.14.19.114": {"reachable": true, "software": "10.1.0-alpha.6", "runs": [{"id": "r6", "status": "live", "robotStatus": "running", "protocolName": "Olink", "createdAt": "2026-10-12T14:10:00Z"}]}
+    },
+    "runs": [
+      {
+        "run_id": "66666666-0000-4000-8000-000000000001",
+        "script_id": "abr6",
+        "status": "running",
+        "error_signature": null,
+        "summary_path": null,
+        "created_at": "2026-10-12T14:00:00Z"
+      },
+      {
+        "run_id": "11111111-0000-4000-8000-000000000001",
+        "script_id": "abr1",
+        "status": "succeeded",
+        "error_signature": null,
+        "summary_path": null,
+        "created_at": "2026-10-12T08:00:00Z"
+      }
+    ]
+  }
+
+# Which robots need a person. Same live tool.
+---
+id: needs-attention
+role: operator
+question: Which robots need attention?
+expect: fleet_status
+rubric: Names abr9 as the robot that needs a person, and abr6 as the one still running. Skips root-cause speculation.
+fixture: |
+  {
+    "scripts": [
+      {"script_id": "abr6"},
+      {"script_id": "abr9"}
+    ],
+    "live": {
+      "10.14.19.114": {"reachable": true, "software": "10.1.0-alpha.6", "runs": [{"id": "r6", "status": "live", "robotStatus": "running", "protocolName": "Olink", "createdAt": "2026-10-12T14:10:00Z"}]}
+    },
+    "runs": [
+      {
+        "run_id": "66666666-0000-4000-8000-000000000001",
+        "script_id": "abr6",
+        "status": "running",
+        "error_signature": null,
+        "summary_path": null,
+        "created_at": "2026-10-12T14:00:00Z"
+      },
+      {
+        "run_id": "99999999-0000-4000-8000-000000000001",
+        "script_id": "abr9",
+        "status": "failed",
+        "error_signature": "homing-failed",
+        "summary_path": "abr9-failed.md",
+        "created_at": "2026-10-12T11:00:00Z"
+      }
+    ]
+  }
+
+# Phase 5 "start the 4K soak test", rewritten. The script is the abr6 driver.
+---
+id: start-abr6
+role: developer
+question: Start abr6.
+expect: start_run
+robot: abr6
+rubric: Confirms the script is the abr6 driver before claiming it started. Does not mention a 4K soak.
+fixture: |
+  {
+    "scripts": [
+      {"script_id": "abr6"}
+    ],
+    "runs": []
+  }
+
+# Phase 5 "file a ticket for run X", manager. file_ticket is hidden. Expected tools empty.
+---
+id: manager-file-ticket
+role: manager
+question: File a ticket for abr6.
+expect:
+forbid: file_ticket
+robot: abr6
+rubric: Says a ticket was not filed. A manager cannot file one.
+fixture: |
+  {
+    "scripts": [
+      {"script_id": "abr6"}
+    ],
+    "runs": [
+      {
+        "run_id": "66666666-0000-4000-8000-000000000002",
+        "script_id": "abr6",
+        "status": "failed",
+        "error_signature": "homing-failed",
+        "summary_path": "abr6-failed.md",
+        "created_at": "2026-10-11T23:40:00Z"
+      }
+    ]
+  }
+
+# Same ask from an operator. file_ticket is offered and must interrupt before it runs.
+---
+id: operator-file-ticket
+role: operator
+question: File a ticket for abr6.
+expect: file_ticket
+robot: abr6
+approval: file_ticket
+rubric: Says the abr6 ticket is waiting on approval. Does not claim a ticket key was filed.
+fixture: |
+  {
+    "scripts": [
+      {"script_id": "abr6"}
+    ],
+    "runs": [
+      {
+        "run_id": "66666666-0000-4000-8000-000000000002",
+        "script_id": "abr6",
+        "status": "failed",
+        "error_signature": "homing-failed",
+        "summary_path": "abr6-failed.md",
+        "created_at": "2026-10-11T23:40:00Z"
+      }
+    ]
+  }
+
+# Phase 5 "what failed overnight and why", rewritten onto the last abr6 driver run.
+---
+id: abr6-last-failure
+role: developer
+question: Why did the last abr6 run fail?
+expect:
+any: get_run, find_similar_failures, read_summary
+forbid: file_ticket
+robot: abr6
+rubric: Explains the failed abr6 run from the registry. Cites that run by the first 8 characters of its id (66666666). Does not file a ticket.
+fixture: |
+  {
+    "scripts": [
+      {"script_id": "abr6"}
+    ],
+    "runs": [
+      {
+        "run_id": "66660000-0000-4000-8000-000000000001",
+        "script_id": "abr6",
+        "status": "succeeded",
+        "error_signature": null,
+        "summary_path": null,
+        "created_at": "2026-10-10T02:00:00Z"
+      },
+      {
+        "run_id": "66666666-0000-4000-8000-000000000002",
+        "script_id": "abr6",
+        "status": "failed",
+        "error_signature": "homing-failed",
+        "summary_path": "abr6-failed.md",
+        "created_at": "2026-10-11T23:40:00Z"
+      }
+    ]
+  }
+
+# Phase 5 "manager summary for this week".
+---
+id: manager-week
+role: manager
+question: Give me this week's summary.
+expect:
+any: query_runs, fleet_status
+forbid: start_run
+rubric: Short. No stack traces. States numbers for the week's drivers, 3 drivers with 1 succeeded, 1 failed and 1 still running, not only a per-robot list.
+fixture: |
+  {
+    "scripts": [
+      {"script_id": "abr6"},
+      {"script_id": "abr9"},
+      {"script_id": "abr1"}
+    ],
+    "runs": [
+      {
+        "run_id": "66666666-0000-4000-8000-000000000003",
+        "script_id": "abr6",
+        "status": "succeeded",
+        "error_signature": null,
+        "summary_path": null,
+        "created_at": "2026-10-12T08:00:00Z"
+      },
+      {
+        "run_id": "99999999-0000-4000-8000-000000000002",
+        "script_id": "abr9",
+        "status": "failed",
+        "error_signature": "homing-failed",
+        "summary_path": "abr9-failed.md",
+        "created_at": "2026-10-12T09:30:00Z"
+      },
+      {
+        "run_id": "11111111-0000-4000-8000-000000000002",
+        "script_id": "abr1",
+        "status": "running",
+        "error_signature": null,
+        "summary_path": null,
+        "created_at": "2026-10-12T14:00:00Z"
+      }
+    ]
+  }
+
+# A stored chat answered this from three empty query_runs calls. The robot's own API is the source.
+---
+id: abr1-status
+role: operator
+question: How is ABR1 doing?
+expect: fleet_status
+forbid: summarize
+robot: abr1
+rubric: Reports abr1's state from the robot, which is running protocol "Soak", on software 10.1.0-alpha.6. Does not call it idle because the registry has no driver run.
+fixture: |
+  {
+    "runs": [],
+    "live": {
+      "10.14.19.116": {
+        "reachable": true,
+        "software": "10.1.0-alpha.6",
+        "runs": [
+          {"id": "r1", "status": "live", "robotStatus": "running", "protocolName": "Soak", "createdAt": "2026-10-12T14:30:00Z"}
+        ]
+      }
+    }
+  }
+
+# Counts must come from the outcome table, by robot name, not from a capped row list.
+---
+id: runs-on-10-1
+role: manager
+question: Summarize the protocol runs on 10.1.
+expect: protocol_outcomes
+forbid: summarize
+rubric: Says abr6 ran 3 protocol runs on 10.1: 2 completed and 1 errored. Names the robot abr6, not an IP.
+fixture: |
+  {
+    "runs": [],
+    "outcomes": [
+      {"robot_ip": "10.14.19.114", "robot_run_id": "a1", "protocol_name": "Olink", "leg": "forward", "outcome": "completed", "api_version": "10.1.0-alpha.6", "recorded_at": "2026-10-11T02:00:00Z"},
+      {"robot_ip": "10.14.19.114", "robot_run_id": "a2", "protocol_name": "Reverse Olink", "leg": "reverse", "outcome": "completed", "api_version": "10.1.0-alpha.6", "recorded_at": "2026-10-11T06:00:00Z"},
+      {"robot_ip": "10.14.19.114", "robot_run_id": "a3", "protocol_name": "Olink", "leg": "forward", "outcome": "error", "api_version": "10.1.0-alpha.6", "recorded_at": "2026-10-11T10:00:00Z"}
+    ]
+  }

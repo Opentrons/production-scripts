@@ -1,0 +1,9 @@
+openai>=2.45.0
+openai-agents==0.21.1
+fastapi
+httpx2
+uvicorn[standard]
+python-dotenv
+playwright
+requests
+websocket-client

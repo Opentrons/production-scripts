@@ -1,0 +1,361 @@
+import os
+import re
+import shutil
+import time
+from datetime import date
+from pathlib import Path
+
+from agents import Agent, ModelSettings
+from agents.sandbox import Manifest, SandboxAgent, SandboxPathGrant
+from agents.sandbox.capabilities import Filesystem, Shell, Skills
+from agents.sandbox.entries import Dir, LocalDir
+from agents.sandbox.manifest import Environment
+from agent import build_prompts
+from ticketing.jira import (
+    attach_jira_file_in,
+    comment_seen_again,
+    create_jira_issue,
+    search_similar_issues,
+)
+from utils.ripgrep import ensure_ripgrep
+
+EXAMPLE_DIR = Path(__file__).resolve().parent
+
+# Replaces the SDK default, a ~3.5k-token coding-agent prompt (personality, AGENTS.md, preambles,
+# apply_patch and test-running advice) that every model call paid for and that fought our prompts.
+BASE_INSTRUCTIONS = """You work through tools in a sandboxed workspace on a robot test fleet.
+Get facts from tools and files instead of guessing, and say so when you could not verify something.
+Keep shell reads targeted: `rg` or `rg --files` to search, `jq`, `sed -n` or `head` to read part of \
+a large file. Never print whole logs or large JSON files.
+Do not narrate routine steps. When you finish, give exactly the result your instructions ask for."""
+
+
+def base_instructions() -> str:
+    """BASE_INSTRUCTIONS plus today's calendar date, evaluated at each agent build."""
+    today = date.today().strftime("%A, %Y-%m-%d")
+    return f"{BASE_INSTRUCTIONS}\nToday's date is {today}."
+
+# Error, dashboard, screen and general agents share one sandbox root and so one `.agents` folder.
+# They must ask for the same skills, or one agent's copy step would leave the other's skills listed.
+_SHARED_SKILLS = (
+    "skill-context",
+    "robot-log-triage",
+    "error-recovery-fixit",
+    "playwright-cli",
+    "opentrons-odd",
+    "opentrons-flex-skills",
+)
+
+
+def _skills(src: Path, *names: str) -> Skills:
+    return Skills(from_=Dir(children={name: LocalDir(src=src / name) for name in names if (src / name).is_dir()}))
+
+
+def prune_skills(root: Path, keep) -> None:
+    """Drop `<root>/.agents` entries not in keep. The SDK merges into `.agents` and lists what it finds."""
+    agents = root / ".agents"
+    if not agents.is_dir():
+        return
+    for entry in agents.iterdir():
+        if entry.name in keep:
+            continue
+        if entry.is_dir():
+            shutil.rmtree(entry, ignore_errors=True)
+        else:
+            entry.unlink(missing_ok=True)
+
+
+def _shared_skills(root: Path, src: Path) -> Skills:
+    prune_skills(root, _SHARED_SKILLS)
+    return _skills(src, *_SHARED_SKILLS)
+
+
+def claim_skills_dir(root: Path) -> None:
+    """Make sure this user can chmod ``<root>/.agents``; otherwise move it aside.
+
+    The SDK copies the skills there and chmods the folder on every session start, and
+    only the owner may chmod. After a ``chown -R`` of the install, or a hand run as
+    another user, every agent would fail before its first turn.
+    """
+    agents = root / ".agents"
+    try:
+        os.chmod(agents, agents.stat().st_mode)
+        return
+    except FileNotFoundError:
+        return
+    except PermissionError:
+        pass
+    owner = agents.stat().st_uid
+    stale = root / f".agents-stale-{owner}-{time.time_ns()}"
+    try:
+        agents.rename(stale)
+    except FileNotFoundError:
+        return  # another agent moved it first
+    except OSError as e:
+        raise RuntimeError(
+            f"{agents} belongs to uid {owner} and uid {os.getuid()} cannot chmod or move it ({e}). "
+            f"Fix with: sudo chown -R {os.getuid()} {agents}"
+        ) from e
+    print(f"{agents} belonged to uid {owner}; moved it to {stale.name} so the skills are copied again", flush=True)
+
+
+# The local sandbox starts every shell from a copy of this process's environment. Credentials are
+# blanked there: agents read untrusted robot logs and have network access. Host tools keep them.
+_SECRET_NAME = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$|^AWS_", re.IGNORECASE)
+
+
+def sandbox_env(**values: str) -> dict[str, str]:
+    env = {name: "" for name in os.environ if _SECRET_NAME.search(name)}
+    env.update(values)
+    return env
+
+
+def sandbox_manifest(host_repo_dir: Path) -> Manifest:
+    """Manifest with temp dirs under the workspace (seatbelt blocks /var/folders)."""
+    ensure_ripgrep()
+    claim_skills_dir(host_repo_dir)
+    tmp = host_repo_dir / ".tmp"
+    if tmp.exists() and not os.access(tmp, os.W_OK | os.X_OK) or (
+        (tmp / "pw-daemon").exists() and not os.access(tmp / "pw-daemon", os.W_OK | os.X_OK)
+    ):
+        # Left behind by another user (for example a hand run as admin); playwright-cli
+        # would fail with EACCES creating its daemon dir. Use one this user owns.
+        tmp = host_repo_dir / f".tmp-{os.getuid()}"
+    daemon = tmp / "pw-daemon"
+    tmp.mkdir(parents=True, exist_ok=True)
+    daemon.mkdir(parents=True, exist_ok=True)
+    return Manifest(
+        root=str(host_repo_dir),
+        environment=Environment(
+            value=sandbox_env(
+                TMPDIR=str(tmp),
+                TMP=str(tmp),
+                TEMP=str(tmp),
+                PWTEST_DAEMON_SESSION_DIR=str(daemon),
+                PATH=os.environ["PATH"],
+            )
+        ),
+        extra_path_grants=(
+            SandboxPathGrant(
+                path="/private/etc/ssl",
+                read_only=True,
+                description="LibreSSL/curl openssl.cnf for outbound HTTP(S)",
+            ),
+            SandboxPathGrant(
+                path="/etc/ssl",
+                read_only=True,
+                description="SSL certs/config alias used by some clients",
+            ),
+        ),
+    )
+
+
+class _JiraFilesystem(Filesystem):
+    """Filesystem without apply_patch (`custom` tools are rejected by this model)."""
+
+    def tools(self):
+        return [t for t in super().tools() if getattr(t, "name", None) != "apply_patch"]
+
+
+def _relative_workdir(workdir: str | None, session) -> str | None:
+    """Keep exec_command workdir inside the sandbox.
+
+    The model often passes the host process cwd (for example ``/home/admin/ai-abr``).
+    That path is the repo root, not the sandbox root, and the SDK rejects it with
+    ``manifest path must be relative``.
+    """
+    if workdir is None or not str(workdir).strip():
+        return workdir
+    raw = str(workdir).strip()
+    path = Path(raw)
+    if not path.is_absolute():
+        return raw
+    root = Path(session.state.manifest.root).resolve()
+    try:
+        relative = path.resolve().relative_to(root)
+    except ValueError:
+        return "."
+    return "." if not relative.parts else relative.as_posix()
+
+
+class _RelativePathShell(Shell):
+    """Shell that refuses absolute host paths as exec_command workdir."""
+
+    def tools(self):
+        tools = super().tools()
+        for tool in tools:
+            if getattr(tool, "name", None) != "exec_command":
+                continue
+            original_run = tool.run
+            session = tool.session
+
+            async def run(args, _original_run=original_run, _session=session):
+                args.workdir = _relative_workdir(args.workdir, _session)
+                return await _original_run(args)
+
+            tool.run = run
+        return tools
+
+    async def instructions(self, manifest):
+        base = await super().instructions(manifest)
+        note = (
+            "exec_command workdir must be relative to the sandbox root "
+            "(for example `.` or `.agents/...`). Never pass an absolute host path."
+        )
+        return f"{base}\n\n{note}" if base else note
+
+
+def build_summary_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the summary agent.
+    """
+    return SandboxAgent(
+        name="Summary agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=(
+            build_prompts.build_summary_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            _skills(HOST_SKILLS_DIR, "skill-context", "robot-log-triage"),
+        ],
+    )
+
+def build_jira_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the Jira agent.
+    """
+    return SandboxAgent(
+        name="Jira agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=(
+            build_prompts.build_jira_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[
+            search_similar_issues,
+            comment_seen_again,
+            create_jira_issue,
+            attach_jira_file_in(HOST_REPO_DIR),
+        ],
+        capabilities=[
+            _JiraFilesystem(),
+            _RelativePathShell(),
+            _skills(HOST_SKILLS_DIR, "robot-log-triage"),
+        ],
+    )
+
+def build_general_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the general agent.
+    """
+    return SandboxAgent(
+        name="General agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=(
+            build_prompts.build_general_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
+        ],
+    )
+
+
+def build_dashboard_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the dashboard agent.
+    """
+    return SandboxAgent(
+        name="Dashboard agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=(
+            build_prompts.build_dashboard_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
+        ],
+    )
+
+def build_screen_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the screen agent: one goal on the display for a driver that is stuck.
+    """
+    return SandboxAgent(
+        name="Screen agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=build_prompts.build_screen_system_prompt(),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
+        ],
+    )
+
+
+def build_driver_agent(model: str, workspace: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the driver agent. Its root is a copy of protocol_runs/ and utils/, never the repo.
+    """
+    return SandboxAgent(
+        name="Driver agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=build_prompts.build_driver_system_prompt(),
+        default_manifest=sandbox_manifest(workspace),
+        tools=[],
+        # No skills: its prompt forbids the UI and recovery skills and needs none of the others.
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+        ],
+    )
+
+
+def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
+    """
+    Build the error agent.
+    """
+    return SandboxAgent(
+        name="Error agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=(
+            build_prompts.build_error_system_prompt()
+        ),
+        default_manifest=sandbox_manifest(HOST_REPO_DIR),
+        tools=[],
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            _shared_skills(HOST_REPO_DIR, HOST_SKILLS_DIR),
+        ],
+    )
+
+
+def build_release_change_agent(model: str, github_server) -> Agent[None]:
+    """Read-only specialist. GitHub MCP is its only tool, so it is not a sandbox agent."""
+    return Agent(
+        name="Release-change agent",
+        model=model,
+        instructions=base_instructions() + "\n" + build_prompts.build_release_change_system_prompt(),
+        mcp_servers=[github_server],
+        model_settings=ModelSettings(reasoning={"effort": "high"}),
+    )
