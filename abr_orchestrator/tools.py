@@ -478,6 +478,44 @@ async def apply_driver_fix(ctx: RunContextWrapper[OrchestratorContext], fix_id: 
     return _json(done)
 
 
+async def build_custom_driver(ctx: RunContextWrapper[OrchestratorContext], robot: str, request: str) -> str:
+    """Deploy the custom-driver agent to build a soak driver for a fleet robot (e.g. "abr6") from what the
+    user asked: which protocols, the loop, setup taps, camera, and parameter values. Pass the request in the
+    user's words. It saves the driver to the user's Custom drivers page, where they can edit or start it.
+    It may tap through setup on the touchscreen to check, only when the robot is idle. Takes several minutes."""
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
+    name = _fleet_robot(robot)
+    return await _deploy(actor, "custom_driver", name, _custom_driver(actor, name, _robot_ip(name), request, _who(ctx)))
+
+
+async def _custom_driver(actor: OrchestratorContext, robot: str, ip: str, request: str, by: str) -> dict:
+    try:
+        out = await adapters.run_custom_driver(
+            robot, ip, request, owner=actor.user_id, by=by, allow_code=actor.role in ("developer", "admin"),
+            trigger=f"orchestrator:{actor.user_id}",
+        )
+    except Exception as exc:
+        return {"robot": robot, "error": _failure(exc)}
+    if "error" in out:
+        return _clip({"robot": robot, **out})
+    driver = out["driver"]
+    _audit(actor, "build_custom_driver", driver["driver_id"], driver["name"])
+    source = json.dumps(driver["spec"], indent=2) if driver["kind"] == "spec" else driver["code"]
+    body = (
+        f"{out['explanation']}\n\n## Saved\n\n**{driver['name']}** is on your Custom drivers page. Start it from "
+        f"{robot}'s card in Fleet.\n\n```{'json' if driver['kind'] == 'spec' else 'python'}\n{source}\n```\n"
+    )
+    result = {
+        "robot": robot, "driver_id": driver["driver_id"], "name": driver["name"], "kind": driver["kind"],
+        "script_id": driver["script_id"], "touchscreen": out["touchscreen"], "closed_runs": out["closed_runs"],
+        "explanation": out["explanation"],
+    }
+    artifact = _attach(actor, f"{robot} custom driver · {driver['name']}", body, tags=[robot])
+    result["artifact" if artifact else "artifact_error"] = artifact or "the driver could not be attached to the chat"
+    return _clip(result)
+
+
 async def fix_screen(ctx: RunContextWrapper[OrchestratorContext], robot: str, goal: str) -> str:
     """Deploy the screen agent on a robot's touchscreen with one goal, for example "make the
     Start run button visible". It dismisses modals, scrolls, and steps back. It never starts,
@@ -629,7 +667,7 @@ async def save_robot_note(ctx: RunContextWrapper[OrchestratorContext], robot: st
 
 
 _HIDDEN = {
-    "manager": {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"},
+    "manager": {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen", "build_custom_driver"},
     "developer": {"cancel_run", "fix_screen"},
 }
 _ALL = [
@@ -653,6 +691,7 @@ _ALL = [
     function_tool(fix_driver),
     function_tool(apply_driver_fix, needs_approval=True),
     function_tool(fix_screen, needs_approval=True),
+    function_tool(build_custom_driver, needs_approval=True),
     function_tool(robot_notes),
     function_tool(save_robot_note, needs_approval=True),
 ]

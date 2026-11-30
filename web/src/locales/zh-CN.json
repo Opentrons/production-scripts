@@ -228,7 +228,9 @@
     "needProtocol": "请选择协议。",
     "needName": "请为驱动命名。",
     "saving": "正在保存…",
-    "save": "保存"
+    "save": "保存",
+    "withAgent": "让智能体构建",
+    "agentDraft": "我想构建一个自定义驱动。请问我用哪台机器人、要它做什么，然后用 build_custom_driver 构建。"
   },
   "schedule": {
     "describe_daily": "每天 {{time}}",
@@ -819,7 +821,12 @@
     "driverDoing": "正在诊断错误并起草修复",
     "screenAgent": "屏幕智能体",
     "fixScreen": "修复 {{robot}} 屏幕",
-    "screenDoing": "正在操作触摸屏"
+    "screenDoing": "正在操作触摸屏",
+    "startedCustomDriver": "已启动 {{robot}} 的自定义驱动智能体",
+    "startingCustomDriver": "正在启动 {{robot}} 的自定义驱动智能体",
+    "customDriverAgent": "自定义驱动智能体",
+    "buildCustomDriver": "为 {{robot}} 构建自定义驱动",
+    "customDriverDoing": "正在编写驱动"
   },
   "terms": {
     "unknown": "未知",

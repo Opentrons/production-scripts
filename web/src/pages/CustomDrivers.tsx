@@ -24,6 +24,7 @@ import { robotName } from "../lib/robot";
 import type { CameraRow, CustomDriver, CustomDriverDraft, CustomDriverLeg, CustomDriverLoop, CustomDriverSpec } from "../lib/types";
 import { useSession } from "../session";
 import { Check, Field, Parameter } from "./AutomationWizard";
+import { newId } from "../lib/id";
 
 const LOOPS: CustomDriverLoop[] = ["forward_reverse", "single_repeat", "once"];
 const FLAGS = ["confirm_values", "apply_offsets", "confirm_placements", "proceed_to_run"] as const;
@@ -67,7 +68,20 @@ export function CustomDriversPage() {
       <PageHeader
         title={t("customDrivers.title")}
         subtitle={t("customDrivers.subtitle")}
-        actions={canEdit && <PrimaryButton onClick={() => void navigate({ to: "/drivers/new" })}>{t("customDrivers.new")}</PrimaryButton>}
+        actions={
+          canEdit && (
+            <div className="flex gap-2">
+              <SecondaryButton
+                onClick={() =>
+                  void navigate({ to: "/chat/$conversationId", params: { conversationId: newId() }, search: { draft: t("customDrivers.agentDraft") } })
+                }
+              >
+                {t("customDrivers.withAgent")}
+              </SecondaryButton>
+              <PrimaryButton onClick={() => void navigate({ to: "/drivers/new" })}>{t("customDrivers.new")}</PrimaryButton>
+            </div>
+          )
+        }
       />
       <div className="px-4 py-5 md:px-6">
         {drivers.isError && <Banner type="error">{t("customDrivers.loadError")}</Banner>}

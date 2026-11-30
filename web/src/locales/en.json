@@ -228,7 +228,9 @@
     "needProtocol": "Pick a protocol.",
     "needName": "Name the driver.",
     "saving": "Saving…",
-    "save": "Save"
+    "save": "Save",
+    "withAgent": "Build with the agent",
+    "agentDraft": "I want to build a custom driver. Ask me which robot and what it should do, then build it with build_custom_driver."
   },
   "schedule": {
     "describe_daily": "Every day at {{time}}",
@@ -821,7 +823,12 @@
     "driverDoing": "Diagnosing the error and drafting a fix",
     "screenAgent": "Screen agent",
     "fixScreen": "Fix the {{robot}} screen",
-    "screenDoing": "Working the touchscreen"
+    "screenDoing": "Working the touchscreen",
+    "startedCustomDriver": "Started the custom driver agent for {{robot}}",
+    "startingCustomDriver": "Starting the custom driver agent for {{robot}}",
+    "customDriverAgent": "Custom driver agent",
+    "buildCustomDriver": "Build a custom driver for {{robot}}",
+    "customDriverDoing": "Writing the driver"
   },
   "terms": {
     "absorbance reader close lid": "Close",
