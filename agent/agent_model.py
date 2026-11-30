@@ -7,6 +7,7 @@ gateway id is not valid there.
 
 DEFAULT = "openai.gpt-5.6-luna"
 _SOL = "gpt-6.1-sol"
+TERRA = "gpt-6.1-terra"
 _current = DEFAULT
 
 

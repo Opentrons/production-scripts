@@ -329,6 +329,28 @@ def build_driver_agent(model: str, workspace: Path, HOST_SKILLS_DIR: Path) -> Sa
     )
 
 
+def build_custom_driver_agent(
+    model: str, workspace: Path, HOST_SKILLS_DIR: Path, *, odd: bool, allow_code: bool, tools: list
+) -> SandboxAgent[None]:
+    """
+    Build the custom-driver agent. Its root is a copy of protocol_runs/ and utils/, never the repo.
+    With odd it is attached to the touchscreen and gets the skills for it.
+    """
+    return SandboxAgent(
+        name="Custom driver agent",
+        model=model,
+        base_instructions=base_instructions(),
+        instructions=build_prompts.build_custom_driver_system_prompt(odd=odd, allow_code=allow_code),
+        default_manifest=sandbox_manifest(workspace),
+        tools=tools,
+        capabilities=[
+            Filesystem(),
+            _RelativePathShell(),
+            *([_skills(HOST_SKILLS_DIR, "playwright-cli", "opentrons-odd")] if odd else []),
+        ],
+    )
+
+
 def build_error_agent(model: str, HOST_REPO_DIR: Path, HOST_SKILLS_DIR: Path) -> SandboxAgent[None]:
     """
     Build the error agent.

@@ -117,6 +117,18 @@ async def run_driver_fix(script_id: str, robot_ip: str, error: str, *, trigger: 
     return await _once("driver", robot_ip, lambda: driver_fixes.propose(script_id, robot_ip, error, trigger=trigger))
 
 
+async def run_custom_driver(
+    robot: str, robot_ip: str, text: str, *, owner: str, by: str, allow_code: bool, trigger: str | None = None
+) -> dict:
+    from abr_orchestrator import driver_builds
+
+    return await _once(
+        "custom_driver",
+        f"{robot_ip}|{owner}|{text[:200]}",
+        lambda: driver_builds.build(robot, robot_ip, text, owner=owner, by=by, allow_code=allow_code, trigger=trigger),
+    )
+
+
 async def run_screen(robot_ip: str, goal: str, *, trigger: str | None = None) -> str:
     from agent import agent_runner
 

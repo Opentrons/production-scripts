@@ -360,6 +360,101 @@ def test_brief_is_one_luna_call_on_the_configured_host():
     assert out["legs"][0]["camera"] == {"enabled": "on", "live_video": "leave", "error_image_capture": "leave"}
 
 
+def test_build_reads_spec_or_allowed_code(tmp: Path):
+    from abr_orchestrator import driver_builds
+
+    assert "write custom_driver.json" in _raises(lambda: driver_builds.read(tmp, IP, allow_code=True))
+    (tmp / "custom_driver.py").write_text(f'ROBOT_IP = "{IP}"\ndef launches(page):\n    return ()\n')
+    assert "may not save Python" in _raises(lambda: driver_builds.read(tmp, IP, allow_code=False))
+    assert driver_builds.read(tmp, IP, allow_code=True)["kind"] == "code"
+    (tmp / "custom_driver.json").write_text("{")
+    assert "not both" in _raises(lambda: driver_builds.read(tmp, IP, allow_code=True))
+    (tmp / "custom_driver.py").unlink()
+    assert "line 1" in _raises(lambda: driver_builds.read(tmp, IP, allow_code=True))
+
+
+class _Robot:
+    """The robot's /runs as httpx sees it."""
+
+    def __init__(self, runs):
+        self.runs, self.patched = runs, []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def get(self, url, **_):
+        assert "/runs?" in url, url
+        data = {"data": list(self.runs)}
+        return type("R", (), {"raise_for_status": lambda r: None, "json": lambda r: data})()
+
+    async def patch(self, url, json, **_):
+        self.patched.append((url.rsplit("/", 1)[1], json))
+
+
+def test_build_saves_the_agents_driver_and_tidies_the_screen(tmp: Path):
+    import httpx2
+
+    from abr_orchestrator import driver_brief, driver_builds, robots_api
+    from agent import agent_runner, workspace
+
+    abr_runner.init(tmp)
+    robot = _Robot([{"id": "theirs", "current": False, "status": "succeeded", "createdAt": "2026-01-01T00:00:00Z"}])
+    brief = {"name": "Olink camera soak", "legs": [], "custom_behavior": []}
+    calls = []
+
+    async def agent(ip, root, prompt, *, odd, allow_code, check, trigger):
+        calls.append({"odd": odd, "prompt": prompt})
+        assert "write custom_driver.json" in _raises(check)
+        assert (root / "utils" / "launch.py").is_file() and not (root / "tests").exists()
+        (root / "custom_driver.json").write_text(json.dumps({"legs": [LEG, REVERSE]}))
+        check()
+        if odd:
+            robot.runs.append({"id": "mine", "current": True, "status": "idle", "createdAt": "2099-01-01T00:00:00+00:00"})
+        return "Built it."
+
+    async def protocols(ip, client):
+        return [{"name": LEG["protocol"], "date_added": LEG["date_added"]}]
+
+    async def write(robot_name, found, text):
+        return brief
+
+    dashboards = []
+
+    async def dashboard(ip, trigger):
+        dashboards.append(ip)
+
+    patches = [
+        (httpx2, "AsyncClient", lambda: robot), (runner, "_state", lambda: tmp), (workspace, "ROOT", tmp / "ws"),
+        (robots_api, "protocol_list", protocols), (driver_brief, "write", write),
+        (agent_runner, "custom_driver_agent", agent), (agent_runner, "_on_dashboard", lambda ip: False),
+        (agent_runner, "dashboard_agent", dashboard),
+    ]
+    real = [(obj, name, getattr(obj, name)) for obj, name, _ in patches]
+    for obj, name, value in patches:
+        setattr(obj, name, value)
+    try:
+        go = lambda: asyncio.run(driver_builds.build("abr6", IP, "soak olink", owner="me", by="me", allow_code=False))
+        out = go()
+        assert calls[0]["odd"] and "Touchscreen: attached" in calls[0]["prompt"] and "soak olink" in calls[0]["prompt"]
+        assert out["touchscreen"] == "used" and out["closed_runs"] == ["mine"] and dashboards == [IP]
+        assert robot.patched == [("mine", {"data": {"current": False}})], "only the run it opened is closed"
+        driver = out["driver"]
+        assert driver["kind"] == "spec" and driver["brief"] == brief and driver["prompt"] == "soak olink"
+        assert custom_drivers.load(tmp, driver["script_id"])["spec"]["legs"][0]["protocol"] == LEG["protocol"]
+        assert list((tmp / "ws").iterdir()) == [], "the workspace is removed"
+
+        runner.enqueue(tmp, "abr6", {"mode": "24/7"})
+        out = go()
+        assert not calls[1]["odd"] and "driver abr6 is queued" in calls[1]["prompt"] and out["closed_runs"] == []
+        assert out["driver"]["driver_id"] != driver["driver_id"] and len(dashboards) == 1
+    finally:
+        for obj, name, value in real:
+            setattr(obj, name, value)
+
+
 def main():
     for fn in (test_clean_spec_fills_launch_defaults, test_check_code, test_spec_driver_builds_launches, test_loop_modes,
                test_camera_sets_only_what_differs_then_confirms, test_camera_step_is_skipped_without_a_camera_row,
@@ -368,7 +463,8 @@ def main():
         print(fn.__name__)
     with tempfile.TemporaryDirectory() as raw:
         for fn in (test_save_registers_edit_delete, test_code_driver_is_checked_and_loaded,
-                   test_automations_take_custom_drivers_and_see_the_robot_busy):
+                   test_automations_take_custom_drivers_and_see_the_robot_busy, test_build_reads_spec_or_allowed_code,
+                   test_build_saves_the_agents_driver_and_tidies_the_screen):
             path = Path(raw) / fn.__name__
             path.mkdir()
             fn(path)
