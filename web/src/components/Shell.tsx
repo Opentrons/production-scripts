@@ -4,7 +4,7 @@ import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-route
 import { Icon, ListItem, StyledText, type IconName } from "@opentrons/components";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MoreHorizontal, PanelRight, PanelRightClose, Pin, PinOff, Trash2 } from "lucide-react";
+import { Menu, MoreHorizontal, PanelRight, PanelRightClose, Pin, PinOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -64,6 +64,7 @@ export function Shell() {
   const running = useQuery({ queryKey: ["agents-live"], queryFn: async () => [] as AgentInstance[], enabled: false });
   const [palette, setPalette] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const panel = usePanel();
   const liveOpen = panel.open;
   const side = usePanelRef();
@@ -72,6 +73,9 @@ export function Shell() {
   const liveDocked = tier === "wide" || tier === "desk";
   const [railOpen, setRailOpen] = useState(tier === "wide");
   useEffect(() => setRailOpen(tier === "wide"), [tier]);
+  useEffect(() => {
+    setNavOpen(false);
+  }, [path, phone]);
   const liveAgents = (running.data?.length ? running.data : agents.data?.agents.flatMap((agent) => agent.instances.filter((item) => item.alive))) || [];
 
   function toggleLive() {
@@ -274,6 +278,16 @@ export function Shell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!liveDocked && (
         <div className="flex h-12 shrink-0 items-center gap-2 bg-sidebar px-3 text-white">
+          {phone && (
+            <button
+              type="button"
+              aria-label={t("common.toggleSidebar")}
+              onClick={() => setNavOpen(true)}
+              className="grid size-8 place-items-center rounded-md text-white/80 hover:bg-white/10 hover:text-white"
+            >
+              <Menu className="size-5" />
+            </button>
+          )}
           <Icon name="ot-logo" size="1.25rem" />
           <StyledText desktopStyle="bodyLargeSemiBold">ABR</StyledText>
           <LanguageSwitch className="ml-auto h-8 w-28 border-white/20 bg-transparent text-white" />
@@ -334,8 +348,91 @@ export function Shell() {
           </nav>
         )}
       </div>
+      <Sheet open={navOpen && phone} onOpenChange={setNavOpen}>
+        <SheetContent
+          side="left"
+          className="w-[260px] max-w-[85vw] gap-0 border-r-0 bg-sidebar p-0 text-sidebar-foreground [&>[data-slot=sheet-close]]:top-3.5 [&>[data-slot=sheet-close]]:right-3 [&>[data-slot=sheet-close]]:text-sidebar-foreground [&>[data-slot=sheet-close]]:hover:bg-sidebar-accent [&>[data-slot=sheet-close]]:hover:text-white"
+        >
+          <SheetHeader className="flex-row items-center gap-2 px-4 py-4 text-white">
+            <Icon name="ot-logo" size="1.5rem" className="shrink-0" />
+            <SheetTitle className="text-[15px] font-semibold text-white">ABR</SheetTitle>
+          </SheetHeader>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-2">
+            <nav aria-label={t("shell.primary")} className="grid gap-0.5">
+              {NAV.map((item) => {
+                const active = path === item.to || path.startsWith(`${item.to}/`);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setNavOpen(false)}
+                    className={`flex h-10 items-center gap-2.5 rounded-md px-2.5 text-sm ${active ? "bg-sidebar-accent font-semibold text-white" : "text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-white"}`}
+                  >
+                    <Icon name={item.icon} size="1.25rem" />
+                    <span>{t(item.label)}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="mt-4 flex items-center justify-between px-2.5 pb-1">
+              <span className="text-xs font-medium text-sidebar-foreground/70">{t("shell.chats")}</span>
+              <Link to="/chat" aria-label={t("shell.newChat")} onClick={() => setNavOpen(false)} className="grid size-6 place-items-center rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-white">
+                <Icon name="plus" size="1rem" />
+              </Link>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {conversations.data?.length === 0 && (
+                <StyledText desktopStyle="captionRegular" className="px-2.5 py-1 text-sidebar-foreground/70">{t("shell.noChats")}</StyledText>
+              )}
+              <ul className="grid gap-0.5">
+                {(conversations.data || [])
+                  .map((item) => ({ ...item, pinned: chatPins.pins.includes(item.id) }))
+                  .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+                  .map((item) => {
+                    const name = item.title || t("shell.untitled");
+                    const active = path === `/chat/${item.id}`;
+                    return (
+                      <li key={item.id}>
+                        <Link
+                          to="/chat/$conversationId"
+                          params={{ conversationId: item.id }}
+                          search={{ draft: "" }}
+                          onClick={() => setNavOpen(false)}
+                          className={`flex h-8 items-center gap-2 rounded-md px-2.5 text-sm ${active ? "bg-sidebar-accent font-semibold text-white" : "text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-white"}`}
+                        >
+                          {item.pinned ? (
+                            <Pin aria-label={t("fleet.pinned")} className="size-3 shrink-0 fill-current opacity-80" />
+                          ) : (
+                            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current opacity-60" />
+                          )}
+                          <span className="truncate">{name}</span>
+                          {item.robot && <span className="ml-auto shrink-0 text-[11px] text-sidebar-foreground/60">{robotName(item.robot)}</span>}
+                        </Link>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-sidebar-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <StyledText desktopStyle="bodyDefaultSemiBold" className="block text-white">{user?.name}</StyledText>
+            <StyledText desktopStyle="captionRegular" className="block text-sidebar-foreground">{roleLabel(user?.role)}</StyledText>
+            <button
+              type="button"
+              onClick={() => {
+                setNavOpen(false);
+                void logout();
+              }}
+              className="mt-2 h-8 w-full rounded-md text-left text-sidebar-foreground hover:text-white"
+            >
+              {t("auth.logout")}
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
       <Sheet open={sheetOpen && !liveDocked} onOpenChange={setSheetOpen}>
-        <SheetContent className={phone ? "w-full max-w-none sm:max-w-none" : "w-[min(100%,420px)]"}>
+        <SheetContent className={`${phone ? "w-full max-w-none sm:max-w-none" : "w-[min(100%,420px)]"} gap-0 [&>[data-slot=sheet-close]]:top-1.5 [&>[data-slot=sheet-close]]:right-1.5 [&_[role=tablist]]:pr-10`}>
           <SheetHeader className="sr-only">
             <SheetTitle>{t("panel.tabs")}</SheetTitle>
           </SheetHeader>
