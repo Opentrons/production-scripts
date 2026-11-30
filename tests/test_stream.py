@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,10 @@ from abr_orchestrator.store import fold_chunks
 class Ev:
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
+
+
+class BadRequest(Exception):
+    status_code = 400
 
 
 def _raw(data_type, **fields):
@@ -105,6 +110,7 @@ def main():
     assert "super-secret-value" not in text
     assert "Traceback" not in text
     assert stream.plain_error(PermissionError("no")).startswith("You do not")
+    assert "too long" in stream.plain_error(BadRequest("The provided request is not valid."))
 
     recorded = []
     recorded += stream.translate(_raw("response.output_text.delta", item_id="m1", delta="Hello "), set(), {}, set())
@@ -117,6 +123,26 @@ def main():
     assert folded["parts"] == [{"type": "text", "text": "Hello lab"}]
 
     asyncio.run(live_turns())
+    asyncio.run(failed_input_dropped())
+
+
+async def failed_input_dropped():
+    from abr_orchestrator import store
+
+    with tempfile.TemporaryDirectory() as tmp:
+        session = store.sdk_session(Path(tmp), "c1")
+        answered = [
+            {"role": "developer", "content": "snapshot"},
+            {"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "hello"},
+        ]
+        await session.add_items(answered)
+        # The SDK saved the next turn's input, then the model call failed.
+        await session.add_items([{"role": "developer", "content": "snapshot"}, {"role": "user", "content": "x" * 1000}])
+        await stream._drop_unanswered(session)
+        assert await session.get_items() == answered
+        await stream._drop_unanswered(session)
+        assert await session.get_items() == answered
 
 
 async def live_turns():

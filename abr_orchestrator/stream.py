@@ -56,6 +56,8 @@ def plain_error(exc: BaseException) -> str:
         return "The assistant reached its turn limit."
     if isinstance(exc, TimeoutError):
         return "The request timed out."
+    if getattr(exc, "status_code", None) == 400:
+        return "The model rejected the request, most likely because the message is too long. Shorten it and send it again."
     line = (str(exc).splitlines() or [""])[0]
     if not line or line.startswith("Traceback") or line.startswith('File "'):
         return "The assistant hit an internal error."
@@ -352,6 +354,17 @@ def _start_invocation(user):
     return start_invocation("orchestrator", f"user:{user.id}")
 
 
+async def _drop_unanswered(session) -> None:
+    """The SDK saves a turn's input (snapshot, then user message) before calling the model, so a
+    failed call leaves it at the session's end and every later turn resends it. A reply never ends
+    in a user or developer item, so those at the end were never answered."""
+    try:
+        while (tail := await session.get_items(limit=1)) and tail[0].get("role") in ("user", "developer"):
+            await session.pop_item()
+    except Exception:
+        logger.warning("could not drop the unanswered input")
+
+
 async def _resume_approval(run_input, agent, user, state_dir, conv_id: str):
     """Return (model_input, denied call ids) when run_input is an approval decision."""
     if not (isinstance(run_input, tuple) and len(run_input) == 2 and run_input[0] == "approval"):
@@ -401,6 +414,7 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
     call_of_item: dict = {}
     inputs_sent: set[str] = set()
     pump = None
+    session = None
     denied = set(denied_call_ids or ())
     began = time.monotonic()
     namer = None
@@ -503,6 +517,8 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
         except MaxTurnsExceeded:
             yield emit({"type": "data-turn-limit", "data": {"maxTurns": max_turns}})
         except Exception as exc:
+            if session is not None:
+                await _drop_unanswered(session)
             yield emit({"type": "error", "errorText": plain_error(exc)})
     finally:
         if pump is not None:
