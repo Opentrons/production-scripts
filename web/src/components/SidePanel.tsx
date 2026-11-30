@@ -51,14 +51,12 @@ function RobotMenu({ trigger, isOpen, onPick }: { trigger: ReactNode; isOpen: (r
 function Tab({ active, icon, label, onSelect, onClose, closeLabel }: { active: boolean; icon: ReactNode; label: string; onSelect: () => void; onClose: () => void; closeLabel: string }) {
   return (
     <div
-      role="tab"
-      aria-selected={active}
       className={cn(
         "group flex h-full shrink-0 items-center gap-1.5 border-r pr-1 pl-3 text-[13px]",
         active ? "bg-card font-semibold text-foreground shadow-[inset_0_-2px_0_var(--primary)]" : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
       )}
     >
-      <button type="button" className="flex h-full items-center gap-1.5 outline-none" onClick={onSelect}>
+      <button type="button" role="tab" aria-selected={active} className="flex h-full items-center gap-1.5 outline-none focus-visible:underline" onClick={onSelect}>
         {icon}
         <span className="max-w-32 truncate">{label}</span>
       </button>

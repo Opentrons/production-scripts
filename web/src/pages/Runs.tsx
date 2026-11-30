@@ -52,7 +52,11 @@ export function RunsPage() {
         cell: (info) => {
           const run = info.row.original;
           const live = tone(run) === "live";
-          return <Chip type={CHIP[tone(run)]} text={word(run)} chipSize="small" background pulseIcon={live} hasIcon={live || tone(run) === "error"} />;
+          return (
+            <span className="inline-flex">
+              <Chip type={CHIP[tone(run)]} text={word(run)} chipSize="small" background pulseIcon={live} hasIcon={live || tone(run) === "error"} />
+            </span>
+          );
         },
       }),
       columnsHelper.accessor("created_at", { header: t("common.started"), cell: (info) => <span className="nums">{localTime(info.getValue() || "")}</span> }),
@@ -132,7 +136,18 @@ export function RunsPage() {
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id} className="cursor-pointer" onClick={() => open(row.original)}>
+            <TableRow
+              key={row.id}
+              tabIndex={0}
+              className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
+              onClick={() => open(row.original)}
+              onKeyDown={(event) => {
+                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  open(row.original);
+                }
+              }}
+            >
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
               ))}

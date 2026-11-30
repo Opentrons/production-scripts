@@ -298,7 +298,7 @@
     "running": "Running",
     "queued": "Queued",
     "failed": "Stopped after error",
-    "cancelled": "Cancelled",
+    "cancelled": "Canceled",
     "crashed": "Crashed",
     "timedOut": "Timed out",
     "succeeded": "Stopped",
@@ -675,7 +675,7 @@
     "who": "{{name}} ({{role}})",
     "onlyOperator": "Only an operator or admin can confirm this.",
     "confirmed": "Confirmed.",
-    "cancelled": "Cancelled."
+    "cancelled": "Canceled."
   },
   "artifact": {
     "file": "File · {{ext}}",

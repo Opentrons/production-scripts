@@ -82,10 +82,17 @@ export function ReportsPage() {
                     return (
                       <TableRow key={row.id} className={cn("cursor-pointer", open?.id === row.id && "bg-muted/50")} onClick={() => setOpen(row)}>
                         <TableCell className="max-w-80">
-                          <span className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setOpen(row);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
                             <Icon className="size-4 shrink-0 text-muted-foreground" />
                             <span className="truncate font-medium">{row.title}</span>
-                          </span>
+                          </button>
                         </TableCell>
                         <TableCell>
                           <span className="flex flex-wrap gap-1">
