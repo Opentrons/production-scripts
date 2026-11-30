@@ -9,6 +9,7 @@ import socket
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -43,6 +44,8 @@ async def _session(scratch: Path, logs: Path, manifest):
     assert log.read_text() == fixture
 
 
+# client() refuses to run unprovisioned off macOS; this test never execs, so any user satisfies the guard.
+@mock.patch.dict(os.environ, {"ABR_SANDBOX_USER": os.environ.get("ABR_SANDBOX_USER") or pwd.getpwuid(os.getuid()).pw_name})
 def test_manifest_and_session():
     with tempfile.TemporaryDirectory() as raw:
         base = Path(raw)

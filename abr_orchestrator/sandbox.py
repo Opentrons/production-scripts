@@ -36,7 +36,8 @@ class _ReadShell(_RelativePathShell):
         # ponytail: the boundary is plain file modes plus a denylist of known secret files (README "Sandbox
         # isolation"). A new secret file is readable until it is added there; upgrade path is UMask=0077 on
         # the service plus ACLs granting abr-sandbox read on the evidence dirs.
-        name = os.environ.get("ABR_SANDBOX_USER")
+        # darwin isolates via Seatbelt, not sudo, so ignore the var there even if the service env leaks in.
+        name = os.environ.get("ABR_SANDBOX_USER") if sys.platform != "darwin" else None
         super().bind_run_as(User(name=name) if name else user)
 
 

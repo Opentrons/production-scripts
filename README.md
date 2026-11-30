@@ -226,6 +226,8 @@ docker compose up --build
 
 The UI is served at `http://127.0.0.1:8765`. Docker Compose reads `.env` at runtime and does not copy it into the image. Driver state, logs, summaries, and agent workspaces live in Docker volumes. Mount your lab SSH key at `/home/abr/.ssh` when you need the Weston journal, protocol downloads, or robot terminals. The default `Dockerfile` does not install `ffmpeg`, so camera clip capture is off inside the container.
 
+The image sets `ABR_SANDBOX_USER=abr-sandbox` so the orchestrator agent's shell drops privileges, but the container does not block that user's egress. Apply the [Sandbox isolation](#sandbox-isolation-pi-host-setup) nftables/iptables rules (or an equivalent Compose network policy) before exposing the container, or a dropped shell can still reach the API on `127.0.0.1:8765` and the internet.
+
 ## Add or change a robot
 
 You can monitor a robot in the UI or add a full soak driver in code.
