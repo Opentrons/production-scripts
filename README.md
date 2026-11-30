@@ -59,18 +59,27 @@ By default, `abr_orchestrator` runs an embedded runner thread with `ABR_EMBED_RU
 
 ### Sandbox isolation (Pi host setup)
 
-On Linux the orchestrator agent's shell runs as `$ABR_SANDBOX_USER` through `sudo -u`. `abr-orchestrator.service` sets it to `abr-sandbox`. If the variable is unset off macOS, the server refuses to start a chat sandbox. Run these steps once as root, with `ABR_REPO=/opt/abr`:
+On Linux the orchestrator agent's shell runs as `$ABR_SANDBOX_USER` through `sudo -u`. `abr-orchestrator.service` sets it to `abr-sandbox`. If the variable is unset off macOS, the server refuses to start a chat sandbox.
+
+These steps were checked read-only against the lab Pi on 2026-11-30 and are not applied there yet. On the Pi the repo is `/opt/abr`, and the service user `abr` has its home at `/var/lib/abr`. Run them once as root:
 
 ```bash
 useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin abr-sandbox
-install -m 0440 -o root -g root $ABR_REPO/deploy/sudoers.d/abr-sandbox /etc/sudoers.d/abr-sandbox && visudo -c
-chmod 600 $ABR_REPO/.env /var/lib/abr/*.db*
-chmod 700 /var/lib/abr/traces ~abr
-chmod 711 /var/lib/abr          # abr-sandbox must traverse into scratch/ and runs/
+install -m 0440 -o root -g root /opt/abr/deploy/sudoers.d/abr-sandbox /etc/sudoers.d/abr-sandbox && visudo -c
+# /var/lib/abr is 700 today. 711 lets abr-sandbox reach scratch/ and runs/, but it also exposes
+# every other-readable file inside, so the next three lines are mandatory with it.
+chmod 600 /var/lib/abr/*.db*
+chmod 700 /var/lib/abr/traces
+[ -d /var/lib/abr/.ssh ] && chown -R abr:abr /var/lib/abr/.ssh && chmod 700 /var/lib/abr/.ssh   # lab SSH key
+chmod 711 /var/lib/abr
 chgrp abr-sandbox /var/lib/abr/scratch && chmod 1770 /var/lib/abr/scratch   # agent may write here, not rename .agents
 ```
 
-Block all outbound traffic from `abr-sandbox`, loopback included, so it cannot reach the API on `127.0.0.1:8765` or the internet. With nftables, append this to `/etc/nftables.conf` and run `systemctl enable --now nftables`:
+Do not `chmod 600 /opt/abr/.env` on the Pi. It is `admin:admin 640` with the ACL `group:abr:rw-` and `other::---`. A `chmod` resets the ACL mask, so `abr` would lose read access and the server would fail on restart. `other::---` already denies `abr-sandbox`. On a host where `.env` is other-readable, remove that access without touching the service user's entry. Either way, confirm `sudo -u abr-sandbox cat /opt/abr/.env >/dev/null` fails and `sudo -u abr cat /opt/abr/.env >/dev/null` succeeds.
+
+The unit's `UMask=0002` drop-in makes new state files other-readable, so recheck modes in `/var/lib/abr` when a new file appears there.
+
+Block all outbound traffic from `abr-sandbox`, loopback included, so it cannot reach the API on `127.0.0.1:8765` or the internet. The Pi has nftables, so append this to `/etc/nftables.conf` and run `systemctl enable --now nftables`:
 
 ```
 table inet abr_sandbox {
@@ -81,7 +90,13 @@ table inet abr_sandbox {
 }
 ```
 
-With iptables, run `iptables -A OUTPUT -m owner --uid-owner abr-sandbox -j REJECT` and the same `ip6tables` command, then persist them with `netfilter-persistent save`. Then restart `abr-orchestrator.service` and run `ABR_SANDBOX_USER=abr-sandbox .venv/bin/python tests/test_sandbox.py` as `abr` to check the setup.
+The Pi has no iptables. On other hosts that use iptables, run `iptables -A OUTPUT -m owner --uid-owner abr-sandbox -j REJECT` and the same `ip6tables` command, then persist them with `netfilter-persistent save`.
+
+To check the setup, restart `abr-orchestrator.service`, then run this from `/opt/abr` as root. It should print `ok`:
+
+```bash
+runuser -u abr -- env ABR_SANDBOX_USER=abr-sandbox ABR_STATE_DIR=/var/lib/abr .venv/bin/python tests/test_sandbox.py
+```
 
 ### Accounts and roles
 
