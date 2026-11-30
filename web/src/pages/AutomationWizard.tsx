@@ -307,7 +307,7 @@ function StepTitle({ title, help }: { title: string; help?: string }) {
   );
 }
 
-function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
+export function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-1.5">
       <StyledText desktopStyle="bodyDefaultSemiBold">{label}</StyledText>
@@ -317,7 +317,7 @@ function Field({ label, help, children }: { label: string; help?: string; childr
   );
 }
 
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
+export function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
       <input type="checkbox" className="size-4 accent-primary" checked={checked} onChange={(event) => onChange(event.target.checked)} />
@@ -694,7 +694,7 @@ function shown(param: RuntimeParameter, value: RtpValue | undefined): string {
 }
 
 /** One parameter. Sends undefined when the value is back to the protocol default. */
-function Parameter({ param, value, onChange }: { param: RuntimeParameter; value: RtpValue | undefined; onChange: (value: RtpValue | undefined) => void }) {
+export function Parameter({ param, value, onChange }: { param: RuntimeParameter; value: RtpValue | undefined; onChange: (value: RtpValue | undefined) => void }) {
   const { t } = useTranslation();
   const current = value ?? param.default;
   const pick = (next: RtpValue) => onChange(next === param.default ? undefined : next);

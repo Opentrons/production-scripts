@@ -176,6 +176,47 @@ export type RuntimeParameter = {
 
 export type DriverParameters = Array<{ leg: "forward" | "reverse"; protocol: string; protocol_id: string | null; parameters: RuntimeParameter[] | null }>;
 
+export type RobotProtocol = { protocol_id: string; name: string; date_added: string };
+
+export type CustomDriverLoop = "forward_reverse" | "single_repeat" | "once";
+
+export type CameraRow = "enabled" | "live_video" | "error_image_capture";
+
+/** One protocol of a custom driver: the Launch options in utils/launch.py. */
+export type CustomDriverLeg = {
+  protocol: string;
+  date_added: string;
+  rtp: Record<string, RtpValue>;
+  confirm_values: boolean;
+  apply_offsets: boolean;
+  proceed_to_run: boolean;
+  confirm_placements: boolean;
+  camera: Partial<Record<CameraRow, boolean>> | null;
+  setup_steps: Array<{ text: string } | { role: string; name: string }>;
+};
+
+export type CustomDriverSpec = {
+  loop: CustomDriverLoop;
+  legs: CustomDriverLeg[];
+  agents: { summary_agent: boolean; jira_agent: boolean };
+};
+
+export type CustomDriverDraft = { name: string; robot: string; kind: "spec"; spec: CustomDriverSpec };
+
+export type CustomDriver = {
+  driver_id: string;
+  name: string;
+  robot: string;
+  kind: "spec" | "code";
+  spec: CustomDriverSpec | null;
+  code: string | null;
+  script_id: string | null;
+  status: "draft" | "approved" | "changed";
+  created_by: string;
+  updated_at: string;
+  approved_by: string | null;
+};
+
 export type DriverRobotRuns = { robot: string | null; ip: string | null; runs: ProtocolRun[] };
 
 export type AnyRun = {
