@@ -1,8 +1,10 @@
 import asyncio
+import contextlib
 import os
 import pwd
 import re
 import shutil
+import signal
 import sys
 import time
 from datetime import date
@@ -199,11 +201,12 @@ class RobotSandboxClient(UnixLocalSandboxClient):
         return session
 
 
-async def keep_open(session, script: str) -> asyncio.subprocess.Process:
+async def keep_open(session, script: str, timeout: float = 120) -> asyncio.subprocess.Process:
     """Run `script` in the sandbox and keep its jail, and anything it started, alive until the result is killed.
 
     The jail's pid namespace ends when its first process exits, so a daemon started by a plain exec
-    (playwright-cli attach) would die with it.
+    (playwright-cli attach) would die with it. `timeout` bounds the script; attach gives up on its own
+    after Playwright's 30 s CDP connect timeout, so 120 s only catches a hung CLI.
     """
     inner = session._inner
     env, cwd = await inner._resolved_exec_context()
@@ -221,9 +224,16 @@ async def keep_open(session, script: str) -> asyncio.subprocess.Process:
         env=env,
         start_new_session=True,
     )
-    if await proc.stdout.readline() != b"ready\n":
+    try:
+        ready = await asyncio.wait_for(proc.stdout.readline(), timeout)
+    except TimeoutError:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        ready = b""
+    if ready != b"ready\n":
         _, err = await proc.communicate()
-        raise RuntimeError(f"{script!r} failed ({proc.returncode}): {err.decode(errors='replace').strip()}")
+        why = f"timed out after {timeout:g}s" if proc.returncode == -signal.SIGKILL else f"exit {proc.returncode}"
+        raise RuntimeError(f"{script!r} failed ({why}): {err.decode(errors='replace').strip()}")
     return proc
 
 

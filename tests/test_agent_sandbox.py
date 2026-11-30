@@ -11,6 +11,7 @@ import shutil
 import socket
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,10 +58,25 @@ async def _exec(root: Path, script: str) -> str:
         await daemon.wait()
 
 
+def test_keep_open_timeout():
+    """A hung attach must not block the agent forever. Runs on macOS (Seatbelt) too."""
+    if sys.platform == "linux" and not shutil.which("bwrap"):
+        raise unittest.SkipTest("needs bwrap")
+
+    async def hang():
+        session = await _session(ROOT / "sandbox")
+        try:
+            await keep_open(session, "echo stuck >&2; sleep 600", timeout=1)
+        except RuntimeError as e:
+            return str(e)
+
+    message = asyncio.run(hang())
+    assert message and "timed out after 1s" in message and "stuck" in message, message
+
+
 def test_jail():
     if sys.platform != "linux" or not shutil.which("bwrap"):
-        print("jail test skipped: needs Linux and bwrap")
-        return
+        raise unittest.SkipTest("needs Linux and bwrap")
     me = pwd.getpwuid(os.getuid())
     home = Path(me.pw_dir)
     state = Path(os.environ.get("ABR_STATE_DIR") or home / ".local/share/abr")
@@ -97,5 +113,12 @@ def test_jail():
 
 
 if __name__ == "__main__":
-    test_jail()
-    print("ok")
+    skipped = False
+    for test in (test_keep_open_timeout, test_jail):
+        try:
+            test()
+        except unittest.SkipTest as e:
+            print(f"{test.__name__} skipped: {e}")
+            skipped = True
+    if not skipped:
+        print("ok")
