@@ -1,6 +1,9 @@
+import asyncio
 import os
+import pwd
 import re
 import shutil
+import sys
 import time
 from datetime import date
 from pathlib import Path
@@ -10,6 +13,7 @@ from agents.sandbox import Manifest, SandboxAgent, SandboxPathGrant
 from agents.sandbox.capabilities import Filesystem, Shell, Skills
 from agents.sandbox.entries import Dir, LocalDir
 from agents.sandbox.manifest import Environment
+from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient, UnixLocalSandboxSession
 from agent import build_prompts
 from ticketing.jira import (
     attach_jira_file_in,
@@ -148,6 +152,79 @@ def sandbox_manifest(host_repo_dir: Path) -> Manifest:
             ),
         ),
     )
+
+
+_REPO = EXAMPLE_DIR.parent
+# ponytail: denylist. ~, the state dir, /tmp and these are hidden; any other secret file on the host is
+# readable until added here. Upgrade path: --tmpfs / and bind back only the dirs the agents use.
+_SECRET_FILES = (_REPO / ".env",)
+_SECRET_DIRS = (_REPO / "database",)  # chats.db and its -wal/-shm
+# Inside the `sandbox/` root but trusted: rg is first on the host PATH, skills also feed the orchestrator.
+_READ_ONLY_DIRS = (_REPO / "sandbox" / "bin", _REPO / "sandbox" / "skills")
+
+
+def _jail(root: Path, path_env: str) -> list[str]:
+    """bwrap prefix: host read-only, `root` writable, network shared, secrets and other processes hidden."""
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    state = Path(os.environ.get("ABR_STATE_DIR") or home / ".local/share/abr")
+    argv = ["bwrap", "--die-with-parent", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev",
+            "--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", str(home)]
+    # CLIs installed under ~ (npm prefix, nvm, venv): bring back bin/ and its sibling lib/, not all of ~.
+    for entry in path_env.split(os.pathsep):
+        bin_dir = Path(entry)
+        if home in bin_dir.parents:
+            argv += [arg for d in (bin_dir, bin_dir.parent / "lib") if d.is_dir() for arg in ("--ro-bind", str(d), str(d))]
+    argv += [arg for d in (state, *_SECRET_DIRS) if d.is_dir() for arg in ("--tmpfs", str(d))]
+    argv += ["--bind", str(root), str(root)]
+    argv += [arg for d in _READ_ONLY_DIRS if d.is_dir() for arg in ("--ro-bind", str(d), str(d))]
+    argv += [arg for f in _SECRET_FILES if f.exists() for arg in ("--ro-bind", "/dev/null", str(f))]
+    return [*argv, "--"]
+
+
+class _JailedSession(UnixLocalSandboxSession):
+    def _confined_exec_command(self, *, command_parts, workspace_root, env):
+        if sys.platform != "linux":
+            return super()._confined_exec_command(command_parts=command_parts, workspace_root=workspace_root, env=env)
+        return [*_jail(workspace_root, env.get("PATH", "")), *command_parts]
+
+
+class RobotSandboxClient(UnixLocalSandboxClient):
+    """UnixLocal for robot agents. On Linux every exec runs in a bubblewrap jail; macOS keeps Seatbelt."""
+
+    async def create(self, **kwargs):
+        if sys.platform == "linux" and not shutil.which("bwrap"):
+            raise RuntimeError("bwrap not found: robot agents would run unconfined. Install bubblewrap.")
+        session = await super().create(**kwargs)
+        session._inner.__class__ = _JailedSession
+        return session
+
+
+async def keep_open(session, script: str) -> asyncio.subprocess.Process:
+    """Run `script` in the sandbox and keep its jail, and anything it started, alive until the result is killed.
+
+    The jail's pid namespace ends when its first process exits, so a daemon started by a plain exec
+    (playwright-cli attach) would die with it.
+    """
+    inner = session._inner
+    env, cwd = await inner._resolved_exec_context()
+    root = Path(cwd).resolve()
+    process_cwd, parts = inner._shell_workspace_process_context(
+        command_parts=["sh", "-c", f"{script} >&2 && echo ready && exec sleep 2147483647"],
+        workspace_root=root,
+        cwd=cwd,
+    )
+    proc = await asyncio.create_subprocess_exec(
+        *inner._confined_exec_command(command_parts=parts, workspace_root=root, env=env),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        cwd=process_cwd,
+        env=env,
+        start_new_session=True,
+    )
+    if await proc.stdout.readline() != b"ready\n":
+        _, err = await proc.communicate()
+        raise RuntimeError(f"{script!r} failed ({proc.returncode}): {err.decode(errors='replace').strip()}")
+    return proc
 
 
 class _JiraFilesystem(Filesystem):
