@@ -155,7 +155,7 @@ function Composer({
   const { t } = useTranslation();
   const busy = status === "submitted" || status === "streaming";
   return (
-    <motion.div layoutId="composer" transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }} className="w-full">
+    <div className="w-full">
       <PromptInput
         className="[&_[data-slot=input-group]]:rounded-2xl [&_[data-slot=input-group]]:bg-card [&_[data-slot=input-group]]:shadow-sm"
         onSubmit={({ text }) => onSubmit(text)}
@@ -178,13 +178,13 @@ function Composer({
             onStop={onStop}
             disabled={holding}
             aria-label={busy ? t("common.stop") : t("common.send")}
-            className="size-8 rounded-full"
+            className="size-8 shrink-0 rounded-full"
           >
             {busy ? <SquareIcon className="size-3.5 fill-current" /> : <ArrowUpIcon className="size-4" />}
           </PromptInputSubmit>
         </PromptInputFooter>
       </PromptInput>
-    </motion.div>
+    </div>
   );
 }
 
@@ -243,7 +243,7 @@ function Thread({
     if (!draft || !user) return;
     const timer = setTimeout(() => {
       void chat.sendMessage({ text: draft });
-      void navigate({ to: "/chat/$conversationId", params: { conversationId }, search: { draft: "" }, replace: true });
+      void navigate({ to: "/chat/$conversationId", params: { conversationId }, search: {}, replace: true });
     }, 0);
     return () => clearTimeout(timer);
   }, [chat, conversationId, draft, navigate, user]);
@@ -253,7 +253,7 @@ function Thread({
   useEffect(() => {
     if (answering) void queryClient.invalidateQueries({ queryKey: ["conversations"] });
   }, [answering, queryClient]);
-  const started = chat.messages.length > 0 || streaming;
+  const started = chat.messages.length > 0 || streaming || !!draft;
   const lastMessage = chat.messages.at(-1);
   const pending = ((lastMessage?.role === "assistant" ? lastMessage.parts : []) as UiPart[]).filter(
     (part) => part.state === "approval-requested" && part.approval?.id,
@@ -267,6 +267,7 @@ function Thread({
   const jobs = useQuery({
     queryKey: ["jobs", conversationId],
     queryFn: () => api.jobs(conversationId),
+    enabled: !!saved || initial.length > 0,
     refetchInterval: (query) => (streaming || query.state.data?.jobs.length || query.state.data?.resuming ? 2000 : false),
   });
   const holding = !streaming && !!jobs.data && (jobs.data.jobs.length > 0 || jobs.data.resuming);
@@ -335,6 +336,13 @@ function Thread({
     void chat.sendMessage({ text: next });
   }
 
+  function commitTitle() {
+    setEditing(false);
+    const next = shownTitle.trim();
+    if (next && next !== savedTitle) void api.rename(conversationId, next).then(refreshList);
+    else setTitle(null);
+  }
+
   const heading = (
     <div className="flex min-w-0 items-center">
       {robot && (
@@ -348,16 +356,21 @@ function Thread({
       {editing ? (
         <Input
           aria-label={t("chat.conversationTitle")}
-          className="h-8 max-w-md text-[15px] font-semibold"
+          className="h-8 w-72 max-w-md text-[15px] font-semibold sm:w-96"
           value={shownTitle}
           autoFocus
           onChange={(event) => setTitle(event.target.value)}
-          onBlur={() => {
-            setEditing(false);
-            const next = shownTitle.trim();
-            if (next && next !== savedTitle) void api.rename(conversationId, next).then(refreshList);
-            else setTitle(null);
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitTitle();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setTitle(null);
+              setEditing(false);
+            }
           }}
+          onBlur={commitTitle}
         />
       ) : (
         <Button variant="ghost" className={`${robot ? "-ml-1" : "-ml-3"} h-8 min-w-0 truncate text-[15px] font-semibold`} onClick={() => setEditing(true)}>

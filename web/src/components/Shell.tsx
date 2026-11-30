@@ -228,7 +228,7 @@ export function Shell() {
                     return (
                       <SidebarMenuItem key={item.id}>
                         <SidebarMenuButton asChild isActive={path === `/chat/${item.id}`} className="h-8 data-[active=true]:font-semibold data-[active=true]:text-white">
-                          <Link to="/chat/$conversationId" params={{ conversationId: item.id }} search={{ draft: "" }} title={name}>
+                          <Link to="/chat/$conversationId" params={{ conversationId: item.id }} title={name}>
                             {item.pinned ? (
                               <Pin aria-label={t("fleet.pinned")} className="size-3! shrink-0 fill-current opacity-80" />
                             ) : (
@@ -397,7 +397,6 @@ export function Shell() {
                         <Link
                           to="/chat/$conversationId"
                           params={{ conversationId: item.id }}
-                          search={{ draft: "" }}
                           onClick={() => setNavOpen(false)}
                           className={`flex h-8 items-center gap-2 rounded-md px-2.5 text-sm ${active ? "bg-sidebar-accent font-semibold text-white" : "text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-white"}`}
                         >

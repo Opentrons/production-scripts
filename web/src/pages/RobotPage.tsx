@@ -112,7 +112,6 @@ export function RobotPage() {
                   key={chat.id}
                   to="/chat/$conversationId"
                   params={{ conversationId: chat.id }}
-                  search={{ draft: "" }}
                   className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 hover:bg-accent"
                 >
                   <span className="truncate font-medium">{chat.title || t("shell.untitled")}</span>

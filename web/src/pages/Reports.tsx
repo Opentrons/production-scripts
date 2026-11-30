@@ -93,7 +93,7 @@ export function ReportsPage() {
                           </span>
                         </TableCell>
                         <TableCell className="max-w-56 truncate">
-                          <Link to="/chat/$conversationId" params={{ conversationId: row.conversation_id }} search={{ draft: "" }} onClick={(event) => event.stopPropagation()} className="text-muted-foreground hover:text-foreground hover:underline">
+                          <Link to="/chat/$conversationId" params={{ conversationId: row.conversation_id }} onClick={(event) => event.stopPropagation()} className="text-muted-foreground hover:text-foreground hover:underline">
                             {row.conversation_title || t("shell.untitled")}
                           </Link>
                         </TableCell>
