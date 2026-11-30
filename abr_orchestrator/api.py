@@ -690,15 +690,9 @@ async def robot_protocols(robot: str, user: User = Depends(current_user)):
     ip = _robot_ip_or_404(robot)
     try:
         async with httpx.AsyncClient() as client:
-            response = await client.get(f"http://{ip}:31950/protocols", headers={"opentrons-version": "*"}, timeout=10)
-            response.raise_for_status()
-            protocols = response.json()["data"]
+            return await robots_api.protocol_list(ip, client)
     except Exception:
         raise HTTPException(502, f"{robot} did not answer on port 31950") from None
-    return [
-        {"protocol_id": p["id"], "name": robots_api._protocol_name({"data": p}), "date_added": robots_api._date_added(p["createdAt"])}
-        for p in sorted(protocols, key=lambda p: p.get("createdAt") or "", reverse=True)
-    ]
 
 
 @app.get("/api/robots/{robot}/protocol-parameters")
