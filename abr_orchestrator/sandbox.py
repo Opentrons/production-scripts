@@ -1,9 +1,10 @@
 """Orchestrator sandbox. Writable root is a scratch dir; evidence is read-only."""
 
 import os
+import sys
 from pathlib import Path
 
-from agents.sandbox import Manifest, SandboxPathGrant
+from agents.sandbox import Manifest, SandboxPathGrant, User
 from agents.sandbox.capabilities import Skills
 from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
@@ -28,6 +29,15 @@ class _ReadShell(_RelativePathShell):
 
     def tools(self):
         return [tool for tool in super().tools() if getattr(tool, "name", None) != "write_stdin"]
+
+    def bind_run_as(self, user: User | None) -> None:
+        # The runtime rebinds every capability (usually to None) on each run, so the override lives here.
+        # The SDK then prefixes exec with `sudo -u $ABR_SANDBOX_USER --` (deploy/sudoers.d/abr-sandbox).
+        # ponytail: the boundary is plain file modes plus a denylist of known secret files (README "Sandbox
+        # isolation"). A new secret file is readable until it is added there; upgrade path is UMask=0077 on
+        # the service plus ACLs granting abr-sandbox read on the evidence dirs.
+        name = os.environ.get("ABR_SANDBOX_USER")
+        super().bind_run_as(User(name=name) if name else user)
 
 
 def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
@@ -65,7 +75,13 @@ def capabilities():
 
 
 def client() -> UnixLocalSandboxClient:
-    # When Docker is installed later, DockerSandboxClientOptions(..., network_mode="none") is the isolation switch; CPU and memory caps are not SDK arguments.
+    # UnixLocal confines exec only on macOS (Seatbelt). Elsewhere the read-only grants are not enforced,
+    # so the only isolation is _ReadShell dropping to ABR_SANDBOX_USER.
+    if sys.platform != "darwin" and not os.environ.get("ABR_SANDBOX_USER"):
+        raise RuntimeError(
+            "ABR_SANDBOX_USER is unset: the orchestrator sandbox has no isolation on this platform. "
+            "See README 'Sandbox isolation (Pi host setup)'."
+        )
     return UnixLocalSandboxClient()
 
 

@@ -57,6 +57,32 @@ You can also start each side alone:
 
 By default, `abr_orchestrator` runs an embedded runner thread with `ABR_EMBED_RUNNER=1`. Set `ABR_EMBED_RUNNER=0` when `abr-runner.service` supervises drivers separately.
 
+### Sandbox isolation (Pi host setup)
+
+On Linux the orchestrator agent's shell runs as `$ABR_SANDBOX_USER` through `sudo -u`. `abr-orchestrator.service` sets it to `abr-sandbox`. If the variable is unset off macOS, the server refuses to start a chat sandbox. Run these steps once as root, with `ABR_REPO=/opt/abr`:
+
+```bash
+useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin abr-sandbox
+install -m 0440 -o root -g root $ABR_REPO/deploy/sudoers.d/abr-sandbox /etc/sudoers.d/abr-sandbox && visudo -c
+chmod 600 $ABR_REPO/.env /var/lib/abr/*.db*
+chmod 700 /var/lib/abr/traces ~abr
+chmod 711 /var/lib/abr          # abr-sandbox must traverse into scratch/ and runs/
+chgrp abr-sandbox /var/lib/abr/scratch && chmod 1770 /var/lib/abr/scratch   # agent may write here, not rename .agents
+```
+
+Block all outbound traffic from `abr-sandbox`, loopback included, so it cannot reach the API on `127.0.0.1:8765` or the internet. With nftables, append this to `/etc/nftables.conf` and run `systemctl enable --now nftables`:
+
+```
+table inet abr_sandbox {
+  chain output {
+    type filter hook output priority 0; policy accept;
+    meta skuid "abr-sandbox" reject
+  }
+}
+```
+
+With iptables, run `iptables -A OUTPUT -m owner --uid-owner abr-sandbox -j REJECT` and the same `ip6tables` command, then persist them with `netfilter-persistent save`. Then restart `abr-orchestrator.service` and run `ABR_SANDBOX_USER=abr-sandbox .venv/bin/python tests/test_sandbox.py` as `abr` to check the setup.
+
 ### Accounts and roles
 
 Open the app in a browser and register with a username and password. Anyone who can reach the app can register. The first registered account claims any existing unowned chats, reports, robot notes, and automations.
