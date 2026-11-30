@@ -19,6 +19,11 @@ parser.add_argument("mode", nargs="?", default="24/7", choices=list(MODES), help
 parser.add_argument("start", nargs="?", choices=STARTS, help="forward (default), reverse, resume from the checkpoint, or next (the protocol that did not run last)")
 args = parser.parse_args()
 
-mod = importlib.import_module(f"protocol_runs.{args.robot}")
+if args.robot.startswith("custom-"):
+    from utils import custom_driver
+
+    mod = custom_driver.load(args.robot)
+else:
+    mod = importlib.import_module(f"protocol_runs.{args.robot}")
 
 asyncio.run(mod.run(hours=MODES[args.mode], start=args.start))

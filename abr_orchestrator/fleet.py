@@ -298,7 +298,7 @@ def _drivers_by_robot(state_dir: Path) -> dict[str, list[str]]:
     grouped: dict[str, list[str]] = {name: [] for name in ROBOTS}
     pairs = list(CATALOG)
     try:
-        pairs += [(script["script_id"], _ip_of(script)) for script in list_scripts(Path(state_dir))]
+        pairs += [(script["script_id"], _ip_of(script)) for script in list_scripts(Path(state_dir)) if script["enabled"]]
     except Exception:
         pass
     for script_id, ip in pairs:

@@ -236,6 +236,40 @@ def main():
                 assert client.delete(f"/api/automations/{auto['automation_id']}").status_code == 204
                 assert client.get("/api/automations").json() == []
 
+                legs = [{"protocol": "Olink Target 96/ 48 v3 Deck Safe", "date_added": "9/17/26", "camera": {"enabled": True}},
+                        {"protocol": "Reverse Olink Target 96/48 v3 Deck", "date_added": "8/25/26"}]
+                custom = {"name": "Olink camera", "robot": "abr6", "kind": "spec", "spec": {"legs": legs}}
+                assert client.post("/api/custom-drivers", json={**custom, "robot": "nope"}).status_code == 400
+                assert client.post("/api/custom-drivers", json={**custom, "spec": {"legs": legs[:1]}}).status_code == 400
+                made = client.post("/api/custom-drivers", json=custom)
+                assert made.status_code == 200, made.text
+                driver = made.json()
+                assert driver["status"] == "draft" and driver["robot_ip"] == "10.14.19.114"
+                approved = client.post(f"/api/custom-drivers/{driver['driver_id']}/approve")
+                assert approved.status_code == 200 and approved.json()["status"] == "approved", approved.text
+                script_id = approved.json()["script_id"]
+                legs_seen.clear()
+                robots_api.protocol_parameters = fake_parameters
+                try:
+                    assert client.get(f"/api/fleet/{script_id}/parameters").status_code == 200
+                    assert legs_seen == [("10.14.19.114", [
+                        ("forward", "Olink Target 96/ 48 v3 Deck Safe", "9/17/26"),
+                        ("reverse", "Reverse Olink Target 96/48 v3 Deck", "8/25/26"),
+                    ])], legs_seen
+                finally:
+                    robots_api.protocol_parameters = old_parameters
+                code = 'ROBOT_IP = "10.14.19.114"\n\ndef launches(page):\n    return ()\n'
+                coded = client.post("/api/custom-drivers", json={**custom, "kind": "code", "code": code}).json()
+                assert client.post(f"/api/custom-drivers/{coded['driver_id']}/approve").status_code == 403, "agent Python needs a developer"
+                assert [d["name"] for d in client.get("/api/custom-drivers?robot=abr6").json()] == ["Olink camera", "Olink camera"]
+                _login(client, "lee")
+                assert client.get("/api/custom-drivers").json() == [], "custom drivers are per user"
+                assert client.post("/api/custom-drivers", json=custom).status_code == 403
+                _login(client, "maria")
+                assert client.delete(f"/api/custom-drivers/{coded['driver_id']}").status_code == 204
+                assert client.delete(f"/api/custom-drivers/{driver['driver_id']}").status_code == 204
+                assert client.get(f"/api/fleet/{script_id}/parameters").status_code == 404
+
                 from abr_orchestrator import store
 
                 store.ensure_conversation(tmp, "conv-1", None, owner="maria")

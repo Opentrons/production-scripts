@@ -660,11 +660,17 @@ async def driver_parameters(script_id: str, user: User = Depends(current_user)):
     import httpx2 as httpx
 
     from abr_orchestrator import robots_api
+    from abr_runner import custom_drivers
     from abr_runner.runner import CATALOG
 
-    if script_id not in dict(CATALOG):
+    if script_id in dict(CATALOG):
+        driver = importlib.import_module(f"protocol_runs.{script_id}")
+    elif script_id in custom_drivers.registered(_state()):
+        from utils import custom_driver
+
+        driver = custom_driver.load(script_id)
+    else:
         raise HTTPException(404, "unknown driver")
-    driver = importlib.import_module(f"protocol_runs.{script_id}")
     legs = [(leg, launch.protocol_name, launch.date_added) for leg, launch in zip(("forward", "reverse"), driver.launches(None))]
     try:
         async with httpx.AsyncClient() as client:
@@ -739,6 +745,84 @@ def run_automation(automation_id: str, user: User = Depends(current_user)):
         raise HTTPException(400, str(exc)) from None
     store.audit(_state(), user, "run_automation", automation_id, json.dumps(started))
     return {"started": started}
+
+
+@app.get("/api/custom-drivers")
+def list_custom_drivers(robot: str | None = None, user: User = Depends(current_user)):
+    from abr_runner import custom_drivers
+
+    return custom_drivers.list_drivers(_state(), owner=user.id, robot=robot)
+
+
+@app.post("/api/custom-drivers")
+async def create_custom_driver(request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import custom_drivers
+
+    _require(user, _START_ROLES)
+    body = await request.json()
+    try:
+        saved = custom_drivers.save_driver(
+            _state(), body, robot_ip=_robot_ip(str(body.get("robot") or "")), by=_user_label(user), owner=user.id
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    store.audit(_state(), user, "create_custom_driver", saved["driver_id"], saved["name"])
+    return saved
+
+
+@app.put("/api/custom-drivers/{driver_id}")
+async def edit_custom_driver(driver_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import custom_drivers
+
+    _require(user, _START_ROLES)
+    body = await request.json()
+    try:
+        saved = custom_drivers.save_driver(
+            _state(), body, driver_id, robot_ip=_robot_ip(str(body.get("robot") or "")), by=_user_label(user), owner=user.id
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    store.audit(_state(), user, "edit_custom_driver", driver_id, saved["name"])
+    return saved
+
+
+@app.post("/api/custom-drivers/{driver_id}/approve")
+def approve_custom_driver(driver_id: str, user: User = Depends(current_user)):
+    """Make the draft the version the runner runs. Python from the agent needs a developer or admin."""
+    from abr_orchestrator import store
+    from abr_runner import custom_drivers
+
+    _require(user, _START_ROLES)
+    try:
+        if custom_drivers.get_driver(_state(), driver_id, owner=user.id)["kind"] == "code":
+            _require(user, ("developer", "admin"))
+        saved = custom_drivers.approve_driver(_state(), driver_id, _user_label(user), owner=user.id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    store.audit(_state(), user, "approve_custom_driver", driver_id, saved["script_id"])
+    return saved
+
+
+@app.delete("/api/custom-drivers/{driver_id}")
+def delete_custom_driver(driver_id: str, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import custom_drivers
+
+    _require(user, _START_ROLES)
+    try:
+        custom_drivers.delete_driver(_state(), driver_id, owner=user.id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    store.audit(_state(), user, "delete_custom_driver", driver_id, None)
+    return Response(status_code=204)
 
 
 @app.get("/api/runs")
