@@ -793,13 +793,17 @@ def list_custom_drivers(robot: str | None = None, user: User = Depends(current_u
     return custom_drivers.list_drivers(_state(), owner=user.id, robot=robot)
 
 
+# Python from the custom-driver agent runs as soon as it is saved.
+_CODE_ROLES = ("developer", "admin")
+
+
 @app.post("/api/custom-drivers")
 async def create_custom_driver(request: Request, user: User = Depends(current_user)):
     from abr_orchestrator import store
     from abr_runner import custom_drivers
 
-    _require(user, _START_ROLES)
     body = await request.json()
+    _require(user, _CODE_ROLES if body.get("kind") == "code" else _START_ROLES)
     try:
         saved = custom_drivers.save_driver(
             _state(), body, robot_ip=_robot_ip(str(body.get("robot") or "")), by=_user_label(user), owner=user.id
@@ -832,8 +836,8 @@ async def edit_custom_driver(driver_id: str, request: Request, user: User = Depe
     from abr_orchestrator import store
     from abr_runner import custom_drivers
 
-    _require(user, _START_ROLES)
     body = await request.json()
+    _require(user, _CODE_ROLES if body.get("kind") == "code" else _START_ROLES)
     try:
         saved = custom_drivers.save_driver(
             _state(), body, driver_id, robot_ip=_robot_ip(str(body.get("robot") or "")), by=_user_label(user), owner=user.id
@@ -843,25 +847,6 @@ async def edit_custom_driver(driver_id: str, request: Request, user: User = Depe
     except LookupError:
         raise HTTPException(404, "not found") from None
     store.audit(_state(), user, "edit_custom_driver", driver_id, saved["name"])
-    return saved
-
-
-@app.post("/api/custom-drivers/{driver_id}/approve")
-def approve_custom_driver(driver_id: str, user: User = Depends(current_user)):
-    """Make the draft the version the runner runs. Python from the agent needs a developer or admin."""
-    from abr_orchestrator import store
-    from abr_runner import custom_drivers
-
-    _require(user, _START_ROLES)
-    try:
-        if custom_drivers.get_driver(_state(), driver_id, owner=user.id)["kind"] == "code":
-            _require(user, ("developer", "admin"))
-        saved = custom_drivers.approve_driver(_state(), driver_id, _user_label(user), owner=user.id)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-    except LookupError:
-        raise HTTPException(404, "not found") from None
-    store.audit(_state(), user, "approve_custom_driver", driver_id, saved["script_id"])
     return saved
 
 

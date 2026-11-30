@@ -73,41 +73,36 @@ def test_check_code():
     assert "line 1" in _raises(lambda: custom_drivers.check_code("def (:\n", IP))
 
 
-def test_draft_approve_edit_delete(tmp: Path):
+def test_save_registers_edit_delete(tmp: Path):
     abr_runner.init(tmp)
     assert "unknown robot" in _raises(lambda: custom_drivers.save_driver(tmp, _body(), robot_ip=None, by="me", owner="me"))
     saved = custom_drivers.save_driver(tmp, _body(prompt="soak olink with camera"), robot_ip=IP, by="me", owner="me")
-    driver_id = saved["driver_id"]
-    assert saved["status"] == "draft" and saved["script_id"] is None and saved["prompt"] == "soak olink with camera"
-    assert custom_drivers.registered(tmp) == []
-    assert "not been approved" in _raises(lambda: custom_drivers.load_live(tmp, "custom-" + driver_id), LookupError)
+    driver_id, script_id = saved["driver_id"], saved["script_id"]
+    assert script_id == "custom-" + driver_id and saved["prompt"] == "soak olink with camera"
     assert custom_drivers.list_drivers(tmp, owner="you") == []
-    _raises(lambda: custom_drivers.approve_driver(tmp, driver_id, "you", owner="you"), LookupError)
-
-    approved = custom_drivers.approve_driver(tmp, driver_id, "me", owner="me")
-    script_id = approved["script_id"]
-    assert approved["status"] == "approved" and script_id == "custom-" + driver_id
     (script,) = [s for s in runner.list_scripts(tmp) if s["script_id"] == script_id]
-    assert json.loads(script["command"]) == ["{python}", "main.py", script_id]
+    assert json.loads(script["command"]) == ["{python}", "main.py", script_id] and script["enabled"]
     assert json.loads(script["tags"]) == [f"ip:{IP}", "custom"] and script["display_name"] == "Olink camera soak"
     assert custom_drivers.registered(tmp) == [script_id]
     (abr6,) = [row for row in fleet.snapshot(tmp) if row["ip"] == IP]
     assert script_id in abr6["drivers"] and abr6["driver_names"] == {script_id: "Olink camera soak"}, abr6
 
     edited = custom_drivers.save_driver(
-        tmp, _body(spec={"loop": "once", "legs": [LEG]}), driver_id, robot_ip=IP, by="me", owner="me"
+        tmp, _body(name="Olink once", spec={"loop": "once", "legs": [LEG]}), driver_id, robot_ip=IP, by="me", owner="me"
     )
-    assert edited["status"] == "changed" and edited["live_spec"]["loop"] == "forward_reverse", "the runner keeps the approved copy"
-    assert "keeps its robot" in _raises(
-        lambda: custom_drivers.save_driver(tmp, _body(robot="abr5"), driver_id, robot_ip="10.14.19.67", by="me", owner="me")
-    )
-    assert custom_drivers.load_live(tmp, script_id)["live_spec"]["loop"] == "forward_reverse"
+    assert custom_drivers.load(tmp, script_id)["spec"]["loop"] == "once", "the next start runs the edit"
+    assert [s["display_name"] for s in runner.list_scripts(tmp) if s["script_id"] == script_id] == ["Olink once"]
+    _raises(lambda: custom_drivers.save_driver(tmp, _body(), driver_id, robot_ip=IP, by="you", owner="you"), LookupError)
 
     run_id = runner.enqueue(tmp, script_id, {"mode": "24/7"})
+    assert "stop it before moving" in _raises(
+        lambda: custom_drivers.save_driver(tmp, _body(robot="abr5"), driver_id, robot_ip="10.14.19.67", by="me", owner="me")
+    )
     assert "stop its driver" in _raises(lambda: custom_drivers.delete_driver(tmp, driver_id, owner="me"))
     runner.request_cancel(tmp, run_id)
     custom_drivers.delete_driver(tmp, driver_id, owner="me")
     assert custom_drivers.list_drivers(tmp, owner="me") == [] and custom_drivers.registered(tmp) == []
+    assert "deleted" in _raises(lambda: custom_drivers.load(tmp, script_id), LookupError)
     assert "unknown script" in _raises(lambda: runner.enqueue(tmp, script_id, {}))
 
 
@@ -116,8 +111,7 @@ def test_code_driver_is_checked_and_loaded(tmp: Path):
     bad = _body(kind="code", code='ROBOT_IP = "10.0.0.1"\ndef launches(page):\n    return ()\n')
     assert "ROBOT_IP" in _raises(lambda: custom_drivers.save_driver(tmp, bad, robot_ip=IP, by="me", owner="me"))
     code = f'ROBOT_IP = "{IP}"\nNAME = "from code"\n\ndef launches(page):\n    return ("forward", "reverse")\n'
-    saved = custom_drivers.save_driver(tmp, _body(kind="code", code=code), robot_ip=IP, by="me", owner="me")
-    script_id = custom_drivers.approve_driver(tmp, saved["driver_id"], "me", owner="me")["script_id"]
+    script_id = custom_drivers.save_driver(tmp, _body(kind="code", code=code), robot_ip=IP, by="me", owner="me")["script_id"]
     real = custom_driver._state
     custom_driver._state = lambda: tmp
     try:
@@ -322,8 +316,7 @@ def test_camera_step_is_skipped_without_a_camera_row():
 
 def test_automations_take_custom_drivers_and_see_the_robot_busy(tmp: Path):
     abr_runner.init(tmp)
-    saved = custom_drivers.save_driver(tmp, _body(), robot_ip=IP, by="me", owner="me")
-    script_id = custom_drivers.approve_driver(tmp, saved["driver_id"], "me", owner="me")["script_id"]
+    script_id = custom_drivers.save_driver(tmp, _body(), robot_ip=IP, by="me", owner="me")["script_id"]
     auto = automations.save_automation(tmp, {"name": "Custom", "robots": [script_id, "abr5"]}, by="me", owner="me")
     runner.enqueue(tmp, "abr6", {"mode": "24/7"})
     started = automations.fire(tmp, auto)
@@ -374,7 +367,7 @@ def main():
         fn()
         print(fn.__name__)
     with tempfile.TemporaryDirectory() as raw:
-        for fn in (test_draft_approve_edit_delete, test_code_driver_is_checked_and_loaded,
+        for fn in (test_save_registers_edit_delete, test_code_driver_is_checked_and_loaded,
                    test_automations_take_custom_drivers_and_see_the_robot_busy):
             path = Path(raw) / fn.__name__
             path.mkdir()

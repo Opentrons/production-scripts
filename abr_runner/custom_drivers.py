@@ -2,9 +2,8 @@
 
 A spec driver is data: the Launch options of one or two protocols and how to loop them
 (utils/custom_driver.py runs it). A code driver is a module shaped like protocol_runs/abr6.py.
-Edits change the draft (spec or code). Approval copies the draft to live_spec or live_code and
-registers the runner script custom-<driver_id>, which runs `python main.py custom-<driver_id>`.
-A driver reads its live copy when it starts, so an approval takes effect on the next start.
+Saving registers the runner script custom-<driver_id>, which runs `python main.py custom-<driver_id>`.
+A driver reads its row when it starts, so an edit takes effect on the next start.
 """
 
 from __future__ import annotations
@@ -27,7 +26,7 @@ AGENTS = ("summary_agent", "jira_agent")
 STEP_ROLES = ("button", "checkbox", "radio", "option", "tab", "link")
 _DATE = re.compile(r"^\d{1,2}/\d{1,2}/\d{2}$")
 _ID = re.compile(r"^[0-9a-f]{12}$")
-_JSON = ("spec", "live_spec", "brief")
+_JSON = ("spec", "brief")
 
 
 def _step(step, where: str) -> dict:
@@ -118,8 +117,7 @@ def _decode(row) -> dict:
     found = dict(row)
     for key in _JSON:
         found[key] = json.loads(found[key]) if found[key] else None
-    draft, live = (found["spec"], found["live_spec"]) if found["kind"] == "spec" else (found["code"], found["live_code"])
-    found["status"] = "draft" if live is None else "approved" if live == draft else "changed"
+    found["script_id"] = PREFIX + found["driver_id"]
     return found
 
 
@@ -148,10 +146,16 @@ def get_driver(state_dir: Path, driver_id: str, *, owner: str | None) -> dict:
     return _decode(row)
 
 
+def _active(state_dir: Path, script_id: str) -> bool:
+    return any(
+        runner.query_runs(state_dir, script_id=script_id, status=status, limit=1)["runs"] for status in ("queued", "running")
+    )
+
+
 def save_driver(
     state_dir: Path, body: dict, driver_id: str | None = None, *, robot_ip: str | None, by: str, owner: str
 ) -> dict:
-    """Create (driver_id None) or edit a draft. robot_ip is the robot's address, None if unknown."""
+    """Create (driver_id None) or edit a driver and register its runner script. robot_ip is None if unknown."""
     name = str(body.get("name") or "").strip()
     robot = str(body.get("robot") or "").strip()
     kind = body.get("kind") or "spec"
@@ -177,52 +181,32 @@ def save_driver(
             )
         else:
             current = con.execute(
-                "SELECT robot_ip, kind, script_id FROM custom_drivers WHERE driver_id=? AND owner_id=?", (driver_id, owner)
+                "SELECT robot_ip FROM custom_drivers WHERE driver_id=? AND owner_id=?", (driver_id, owner)
             ).fetchone()
             if current is None:
                 raise LookupError(driver_id)
-            if current["script_id"] and (current["robot_ip"], current["kind"]) != (robot_ip, kind):
-                raise ValueError("an approved driver keeps its robot and kind; make a new driver instead")
+            if current["robot_ip"] != robot_ip and _active(state_dir, PREFIX + driver_id):
+                raise ValueError(f"{name} is queued or running; stop it before moving it to another robot")
             con.execute(
                 f"UPDATE custom_drivers SET {', '.join(f'{key}=?' for key in fields)}, updated_at=? WHERE driver_id=?",
                 (*fields.values(), now, driver_id),
             )
     finally:
         con.close()
-    return get_driver(state_dir, driver_id, owner=owner)
-
-
-def _active(state_dir: Path, script_id: str | None) -> bool:
-    return bool(script_id) and any(
-        runner.query_runs(state_dir, script_id=script_id, status=status, limit=1)["runs"] for status in ("queued", "running")
-    )
-
-
-def approve_driver(state_dir: Path, driver_id: str, by: str, *, owner: str) -> dict:
-    """Make the draft the version the runner runs, and register its script."""
-    driver = get_driver(state_dir, driver_id, owner=owner)
     script_id = PREFIX + driver_id
-    if driver["kind"] == "spec":
-        live = {"live_spec": json.dumps(clean_spec(driver["spec"])), "live_code": None}
-    else:
-        live = {"live_spec": None, "live_code": check_code(driver["code"], driver["robot_ip"])}
     runner.upsert_script(
         state_dir,
         script_id,
         ["{python}", "main.py", script_id],
         timeout_s=runner._SOAK_S,
-        tags=[f"ip:{driver['robot_ip']}", "custom"],
+        tags=[f"ip:{robot_ip}", "custom"],
         workdir=str(runner._repo()),
         params_schema=runner._DRIVER_SCHEMA,
-        display_name=driver["name"],
+        display_name=name,
     )
     con = runner._con(state_dir)
     try:
         con.execute("UPDATE scripts SET enabled=1 WHERE script_id=?", (script_id,))
-        con.execute(
-            "UPDATE custom_drivers SET live_spec=?, live_code=?, script_id=?, approved_by=?, approved_at=? WHERE driver_id=?",
-            (live["live_spec"], live["live_code"], script_id, by, runner._now(), driver_id),
-        )
     finally:
         con.close()
     return get_driver(state_dir, driver_id, owner=owner)
@@ -236,38 +220,30 @@ def delete_driver(state_dir: Path, driver_id: str, *, owner: str) -> None:
     con = runner._con(state_dir)
     try:
         con.execute("DELETE FROM custom_drivers WHERE driver_id=?", (driver_id,))
-        if driver["script_id"]:
-            con.execute("UPDATE scripts SET enabled=0 WHERE script_id=?", (driver["script_id"],))
+        con.execute("UPDATE scripts SET enabled=0 WHERE script_id=?", (driver["script_id"],))
     finally:
         con.close()
 
 
 def registered(state_dir: Path) -> list[str]:
-    """Script ids of approved custom drivers, oldest first."""
+    """Script ids of saved custom drivers, oldest first."""
     if not (Path(state_dir) / "registry.db").is_file():
         return []
     con = runner._con(state_dir)
     try:
-        rows = con.execute(
-            "SELECT custom_drivers.script_id FROM custom_drivers JOIN scripts USING (script_id) "
-            "WHERE scripts.enabled=1 ORDER BY custom_drivers.created_at"
-        )
-        return [row["script_id"] for row in rows]
+        return [PREFIX + row["driver_id"] for row in con.execute("SELECT driver_id FROM custom_drivers ORDER BY created_at")]
     except Exception:
         return []
     finally:
         con.close()
 
 
-def load_live(state_dir: Path, script_id: str) -> dict:
-    """The approved version of custom-<id>, for the driver process."""
+def load(state_dir: Path, script_id: str) -> dict:
+    """The saved custom-<id>, for the driver process."""
     driver_id = script_id.removeprefix(PREFIX)
     if not script_id.startswith(PREFIX) or not _ID.match(driver_id):
         raise LookupError(f"{script_id} is not a custom driver")
     try:
-        driver = get_driver(state_dir, driver_id, owner=None)
+        return get_driver(state_dir, driver_id, owner=None)
     except LookupError:
         raise LookupError(f"{script_id} is not a saved custom driver; it may have been deleted") from None
-    if driver["live_spec"] is None and driver["live_code"] is None:
-        raise LookupError(f"{script_id} ({driver['name']}) has not been approved")
-    return driver

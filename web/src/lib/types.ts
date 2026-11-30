@@ -212,11 +212,9 @@ export type CustomDriver = {
   kind: "spec" | "code";
   spec: CustomDriverSpec | null;
   code: string | null;
-  script_id: string | null;
-  status: "draft" | "approved" | "changed";
+  script_id: string;
   created_by: string;
   updated_at: string;
-  approved_by: string | null;
 };
 
 export type DriverRobotRuns = { robot: string | null; ip: string | null; runs: ProtocolRun[] };

@@ -1,8 +1,8 @@
 """A custom driver as a module like protocol_runs/abr6.py: ROBOT_IP, launches(page), run().
 
-`python main.py custom-<id>` loads the approved version from the registry
+`python main.py custom-<id>` loads the saved driver from the registry
 (abr_runner.custom_drivers). A spec driver builds its Launch list from the spec; a code driver is
-the approved Python, written to <state>/custom-drivers/<script id>.py and imported from there.
+its Python, written to <state>/custom-drivers/<script id>.py and imported from there.
 """
 
 import importlib.util
@@ -66,7 +66,7 @@ def _code_module(script_id: str, code: str):
 
 
 def load(script_id: str):
-    driver = custom_drivers.load_live(_state(), script_id)
+    driver = custom_drivers.load(_state(), script_id)
     if driver["kind"] == "spec":
-        return SpecDriver(driver["robot_ip"], driver["live_spec"])
-    return _code_module(script_id, driver["live_code"])
+        return SpecDriver(driver["robot_ip"], driver["spec"])
+    return _code_module(script_id, driver["code"])

@@ -244,10 +244,8 @@ def main():
                 made = client.post("/api/custom-drivers", json=custom)
                 assert made.status_code == 200, made.text
                 driver = made.json()
-                assert driver["status"] == "draft" and driver["robot_ip"] == "10.14.19.114"
-                approved = client.post(f"/api/custom-drivers/{driver['driver_id']}/approve")
-                assert approved.status_code == 200 and approved.json()["status"] == "approved", approved.text
-                script_id = approved.json()["script_id"]
+                assert driver["robot_ip"] == "10.14.19.114"
+                script_id = driver["script_id"]
                 legs_seen.clear()
                 robots_api.protocol_parameters = fake_parameters
                 try:
@@ -262,9 +260,10 @@ def main():
                 finally:
                     robots_api.protocol_parameters = old_parameters
                 code = 'ROBOT_IP = "10.14.19.114"\n\ndef launches(page):\n    return ()\n'
-                coded = client.post("/api/custom-drivers", json={**custom, "kind": "code", "code": code}).json()
-                assert client.post(f"/api/custom-drivers/{coded['driver_id']}/approve").status_code == 403, "agent Python needs a developer"
-                assert [d["name"] for d in client.get("/api/custom-drivers?robot=abr6").json()] == ["Olink camera", "Olink camera"]
+                assert client.post("/api/custom-drivers", json={**custom, "kind": "code", "code": code}).status_code == 403, "Python needs a developer"
+                assert client.put(f"/api/custom-drivers/{driver['driver_id']}", json={**custom, "kind": "code", "code": code}).status_code == 403
+                coded = client.post("/api/custom-drivers", json={**custom, "name": "Olink camera 2"}).json()
+                assert [d["name"] for d in client.get("/api/custom-drivers?robot=abr6").json()] == ["Olink camera", "Olink camera 2"]
                 _login(client, "lee")
                 assert client.get("/api/custom-drivers").json() == [], "custom drivers are per user"
                 assert client.post("/api/custom-drivers", json=custom).status_code == 403

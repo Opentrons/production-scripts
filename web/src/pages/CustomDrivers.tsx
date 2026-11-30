@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Banner, Chip, InfoScreen, PrimaryButton, SecondaryButton, StyledText } from "@opentrons/components";
+import { Banner, InfoScreen, PrimaryButton, SecondaryButton, StyledText } from "@opentrons/components";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,7 +29,6 @@ const LOOPS: CustomDriverLoop[] = ["forward_reverse", "single_repeat", "once"];
 const FLAGS = ["confirm_values", "apply_offsets", "confirm_placements", "proceed_to_run"] as const;
 const CAMERA: CameraRow[] = ["enabled", "live_video", "error_image_capture"];
 const STEP_ROLES = ["button", "checkbox", "radio", "option", "tab", "link"];
-const STATUS_CHIP = { draft: "neutral", approved: "success", changed: "warning" } as const;
 
 const blankLeg = (): CustomDriverLeg => ({
   protocol: "",
@@ -47,14 +46,14 @@ const legCount = ({ loop, legs }: CustomDriverSpec) => (loop === "single_repeat"
 
 function useCanEdit() {
   const role = useSession().user?.role || "manager";
-  return { canEdit: role === "developer" || role === "operator" || role === "admin", canApproveCode: role === "developer" || role === "admin" };
+  return role === "developer" || role === "operator" || role === "admin";
 }
 
 export function CustomDriversPage() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const { canEdit, canApproveCode } = useCanEdit();
+  const canEdit = useCanEdit();
   const drivers = useQuery({ queryKey: ["custom-drivers"], queryFn: api.customDrivers });
   const [deleting, setDeleting] = useState<CustomDriver | null>(null);
   const refresh = () => {
@@ -62,16 +61,6 @@ export function CustomDriversPage() {
     void client.invalidateQueries({ queryKey: ["fleet"] });
   };
   const fail = (error: Error) => toast.error(t("customDrivers.couldNot", { message: error.message }));
-
-  function approve(driver: CustomDriver) {
-    void api
-      .approveCustomDriver(driver.driver_id)
-      .then((saved) => {
-        toast(t("customDrivers.approved", { name: saved.name }));
-        refresh();
-      })
-      .catch(fail);
-  }
 
   return (
     <div className="h-full overflow-auto">
@@ -91,24 +80,16 @@ export function CustomDriversPage() {
         <div className="grid gap-3 lg:grid-cols-2">
           {(drivers.data || []).map((driver) => (
             <article key={driver.driver_id} className="grid gap-2 rounded-lg bg-card p-4">
-              <div className="flex items-start justify-between gap-3">
-                <StyledText desktopStyle="bodyLargeSemiBold" as="h2" className="min-w-0 break-words">{driver.name}</StyledText>
-                <Chip type={STATUS_CHIP[driver.status]} text={t(`customDrivers.status_${driver.status}`)} chipSize="small" background />
-              </div>
+              <StyledText desktopStyle="bodyLargeSemiBold" as="h2" className="min-w-0 break-words">{driver.name}</StyledText>
               <StyledText desktopStyle="bodyDefaultRegular">{robotName(driver.robot)}</StyledText>
               <StyledText desktopStyle="captionRegular" className="text-muted-foreground">
                 {driver.spec
                   ? `${t(`customDrivers.loop_${driver.spec.loop}`)} · ${driver.spec.legs.map((leg) => `${leg.protocol} (${leg.date_added})`).join(" · ")}`
                   : t("customDrivers.agentCode")}
               </StyledText>
-              {driver.status === "approved" && (
-                <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("customDrivers.startFromFleet")}</StyledText>
-              )}
+              <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("customDrivers.startFromFleet")}</StyledText>
               {canEdit && (
                 <div className="mt-1 flex flex-wrap gap-2">
-                  {driver.status !== "approved" && (driver.kind === "spec" || canApproveCode) && (
-                    <PrimaryButton onClick={() => approve(driver)}>{t("customDrivers.approve")}</PrimaryButton>
-                  )}
                   {driver.kind === "spec" && (
                     <SecondaryButton onClick={() => void navigate({ to: "/drivers/$driverId/edit", params: { driverId: driver.driver_id } })}>
                       {t("customDrivers.edit")}
@@ -153,7 +134,7 @@ export function CustomDriversPage() {
 
 export function CustomDriverEditorPage() {
   const { t } = useTranslation();
-  const { canEdit } = useCanEdit();
+  const canEdit = useCanEdit();
   const { driverId } = useParams({ strict: false });
   const drivers = useQuery({ queryKey: ["custom-drivers"], queryFn: api.customDrivers, enabled: !!driverId });
   const found = drivers.data?.find((driver) => driver.driver_id === driverId);
@@ -208,10 +189,9 @@ function Editor({ driver }: { driver?: CustomDriver }) {
         <Field label={t("customDrivers.name")}>
           <Input value={name} aria-label={t("customDrivers.name")} placeholder={t("customDrivers.namePlaceholder")} onChange={(event) => setName(event.target.value)} className="bg-card" />
         </Field>
-        <Field label={t("customDrivers.robot")} help={driver?.status === "draft" || !driver ? undefined : t("customDrivers.robotLocked")}>
+        <Field label={t("customDrivers.robot")}>
           <Select
             value={robot}
-            disabled={!!driver && driver.status !== "draft"}
             onValueChange={(value) => {
               setRobot(value);
               setSpec({ ...spec, legs: [blankLeg(), blankLeg()] });
@@ -262,10 +242,10 @@ function Editor({ driver }: { driver?: CustomDriver }) {
       <footer className="flex flex-wrap items-center gap-2">
         <SecondaryButton type="button" onClick={() => void navigate({ to: "/drivers" })}>{t("common.cancel")}</SecondaryButton>
         <StyledText desktopStyle="captionRegular" className="min-w-0 flex-1 text-right text-muted-foreground" aria-live="polite">
-          {problem || t("customDrivers.approveAfter")}
+          {problem}
         </StyledText>
         <PrimaryButton type="button" disabled={!!problem || saving} onClick={save}>
-          {saving ? t("customDrivers.saving") : t("customDrivers.saveDraft")}
+          {saving ? t("customDrivers.saving") : t("customDrivers.save")}
         </PrimaryButton>
       </footer>
     </>

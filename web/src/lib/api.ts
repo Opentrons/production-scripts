@@ -92,7 +92,6 @@ export const api = {
   customDrivers: () => read<CustomDriver[]>("/api/custom-drivers"),
   saveCustomDriver: (draft: CustomDriverDraft, id?: string) =>
     read<CustomDriver>(id ? `/api/custom-drivers/${encodeURIComponent(id)}` : "/api/custom-drivers", json(id ? "PUT" : "POST", draft)),
-  approveCustomDriver: (id: string) => read<CustomDriver>(`/api/custom-drivers/${encodeURIComponent(id)}/approve`, { method: "POST" }),
   deleteCustomDriver: (id: string) => read<void>(`/api/custom-drivers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   artifacts: (q: string) => read<ArtifactRow[]>(`/api/artifacts?q=${encodeURIComponent(q)}`),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
