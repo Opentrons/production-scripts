@@ -712,7 +712,8 @@ def build_driver_system_prompt() -> str:
               `START_PROTOCOL` (forward), `REVERSE_PROTOCOL`, and `launches(page)`
               returning the forward and reverse `Launch`.
             - `utils/launch.py`: `Launch(page, protocol_name, date_added, *,
-              confirm_values, apply_offsets, proceed_to_run, setup_steps)`.
+              confirm_values, apply_offsets, proceed_to_run, confirm_placements,
+              camera, setup_steps, rtp)`.
               `date_added` must match the "Date Added" text of the protocol's
               row on the touchscreen protocol list. `setup_steps` are texts
               or locator lambdas tapped after "Start setup", in order.

@@ -202,9 +202,12 @@ Configure `Launch` keyword arguments to match how the protocol's setup screens b
 | Argument | Default | What it does |
 |---|---|---|
 | `confirm_values` | `True` | Tap **Confirm values** during setup |
-| `apply_offsets` | `True` | Open **Labware Offsets** and tap **Apply offsets** |
+| `apply_offsets` | `True` | Open **Labware offsets** and tap **Apply offsets**. From 10.2 the robot applies them itself; the screen says **Offsets applied** and the driver goes back |
 | `proceed_to_run` | `True` | Tap **Proceed to run** after **Start run** |
+| `confirm_placements` | `False` | Open **Labware & liquids** and tap **Confirm placements** |
+| `camera` | `None` | `{enabled, live_video, error_image_capture}`: set those rows on the run-setup **Camera** screen (10.2+), then tap **Confirm preferences**. A missing key is left as it is |
 | `setup_steps` | `[]` | Extra taps after **Start setup**, such as CSV pickers or back buttons |
+| `rtp` | `{}` | Runtime parameter values. The run is created over the robot HTTP API with them, as for an automation; an automation's values win |
 
 `abr1` and `abr2` use `setup_steps` to pick a CSV file. Protocols that skip confirmation, offsets, or the proceed screen set the matching flag to `False`.
 
