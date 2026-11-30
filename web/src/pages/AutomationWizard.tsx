@@ -370,7 +370,7 @@ function RobotsStep({ state, set }: StepProps) {
                 >
                   <input type="checkbox" className="size-4 accent-primary" checked={on} onChange={(event) => toggle(driver, event.target.checked)} />
                   <span className="grid min-w-0 flex-1">
-                    <StyledText desktopStyle="bodyDefaultSemiBold" className="truncate">{robotName(driver)}</StyledText>
+                    <StyledText desktopStyle="bodyDefaultSemiBold" className="truncate">{robot.driver_names?.[driver] ?? robotName(driver)}</StyledText>
                     {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("automations.offline")}</StyledText>}
                   </span>
                   <DriverBadge status={status} runId={robot.active_driver?.run_id || robot.last_finished?.run_id} started={robot.active_driver?.started_at} />

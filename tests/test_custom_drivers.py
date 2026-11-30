@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 os.environ["ABR_STATE_DIR"] = tempfile.mkdtemp()
 
 import abr_runner
+from abr_orchestrator import fleet
 from abr_runner import automations, custom_drivers, runner
 from utils import custom_driver, soak
 from utils import launch as launch_mod
@@ -90,6 +91,8 @@ def test_draft_approve_edit_delete(tmp: Path):
     assert json.loads(script["command"]) == ["{python}", "main.py", script_id]
     assert json.loads(script["tags"]) == [f"ip:{IP}", "custom"] and script["display_name"] == "Olink camera soak"
     assert custom_drivers.registered(tmp) == [script_id]
+    (abr6,) = [row for row in fleet.snapshot(tmp) if row["ip"] == IP]
+    assert script_id in abr6["drivers"] and abr6["driver_names"] == {script_id: "Olink camera soak"}, abr6
 
     edited = custom_drivers.save_driver(
         tmp, _body(spec={"loop": "once", "legs": [LEG]}), driver_id, robot_ip=IP, by="me", owner="me"

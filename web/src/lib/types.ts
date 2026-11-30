@@ -51,6 +51,8 @@ export type Robot = {
   robot: string;
   ip: string;
   drivers: string[];
+  /** Names of custom drivers, by script id. */
+  driver_names: Record<string, string>;
   reachable: boolean;
   active_driver: DriverBrief | null;
   last_finished: DriverBrief | null;
