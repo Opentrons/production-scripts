@@ -47,6 +47,7 @@ export function RobotPage() {
   const { pins, toggle } = usePins("robot");
   const name = robotName(robot);
   const data = detail.data;
+  const driver = entry || data;
   const runs = (entry?.protocol_runs || [])
     .filter((run) => run.id)
     .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
@@ -77,9 +78,9 @@ export function RobotPage() {
             <div className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
               <StyledText desktopStyle="bodyDefaultRegular">{[data.model, data.ip, !data.reachable && t("fleet.notReachable")].filter(Boolean).join(" · ")}</StyledText>
               <DriverBadge
-                status={data.active_driver?.status || data.last_finished?.status}
-                runId={data.active_driver?.run_id || data.last_finished?.run_id}
-                started={data.active_driver?.started_at}
+                status={driver?.active_driver?.status || driver?.last_finished?.status}
+                runId={driver?.active_driver?.run_id || driver?.last_finished?.run_id}
+                started={driver?.active_driver?.started_at}
               />
             </div>
           )}
@@ -162,7 +163,7 @@ function DriverControls({ robot }: { robot: Robot }) {
   const canStart = role === "developer" || role === "operator" || role === "admin";
   const canStop = role === "operator" || role === "admin";
   const [mode, setMode] = useState<DriverMode>("24/7");
-  const startable = canStart && robot.drivers.length > 0;
+  const startable = canStart && robot.drivers.length > 0 && !robot.active_driver;
   const stoppable = canStop && !!robot.active_driver;
   if (!startable && !stoppable) return null;
 
