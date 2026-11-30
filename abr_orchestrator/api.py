@@ -250,6 +250,8 @@ async def chat(request: Request, user: User = Depends(current_user)):
     title_from = None
     if approval:
         run_input = ("approval", approval)
+    elif (live := stream.live_turn(conv["id"])) is not None and not live.done:
+        run_input = stream.text_of(last)
     else:
         first = not conv.get("title")
         store.save_user_message(_state(), conv, last)
