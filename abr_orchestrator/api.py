@@ -810,6 +810,23 @@ async def create_custom_driver(request: Request, user: User = Depends(current_us
     return saved
 
 
+@app.post("/api/custom-drivers/brief")
+async def custom_driver_brief(request: Request, user: User = Depends(current_user)):
+    """What someone typed about a driver, as a structured brief for the custom-driver agent."""
+    from abr_orchestrator import driver_brief
+
+    _require(user, _START_ROLES)
+    body = await request.json()
+    robot, text = str(body.get("robot") or ""), str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "say what the driver should do")
+    protocols = await robot_protocols(robot, user)
+    try:
+        return {"robot": robot, "brief": await driver_brief.write(robot, protocols, text)}
+    except Exception as exc:
+        raise HTTPException(502, f"the brief model did not answer ({type(exc).__name__}); try again") from None
+
+
 @app.put("/api/custom-drivers/{driver_id}")
 async def edit_custom_driver(driver_id: str, request: Request, user: User = Depends(current_user)):
     from abr_orchestrator import store

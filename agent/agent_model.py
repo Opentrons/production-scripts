@@ -19,12 +19,16 @@ def use(model_id: str) -> None:
     _current = model_id
 
 
-def release_change_model() -> str:
-    """GPT 6.1 Sol on the client configure_model installed.
+def on_host(model: str) -> str:
+    """``model`` (like gpt-6.1-sol) as an id the client configure_model installed accepts.
 
     Bedrock inference profiles are ``us.openai.*``. The mantle gateway is
-    ``openai.*``. A hardcoded id from the other host is rejected before any
-    GitHub call.
+    ``openai.*``. A hardcoded id from the other host is rejected.
     """
     prefix = "us.openai." if _current.startswith("us.") else "openai."
-    return prefix + _SOL
+    return prefix + model
+
+
+def release_change_model() -> str:
+    """GPT 6.1 Sol, checked before any GitHub call."""
+    return on_host(_SOL)

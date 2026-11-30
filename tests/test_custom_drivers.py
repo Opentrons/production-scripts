@@ -331,9 +331,46 @@ def test_automations_take_custom_drivers_and_see_the_robot_busy(tmp: Path):
     assert started["abr5"] is not None
 
 
+def test_brief_is_one_luna_call_on_the_configured_host():
+    import agents
+
+    from abr_orchestrator import driver_brief
+    from agent import agent_model
+
+    seen = {}
+
+    async def fake_run(agent, prompt, max_turns):
+        seen.update(agent=agent, prompt=prompt, max_turns=max_turns)
+        leg = driver_brief.BriefLeg(
+            protocol="Olink", date_added="9/17/26", parameter_requests=["48 samples"], confirm_values=True,
+            apply_offsets=True, confirm_placements=False, proceed_to_run=True, camera=driver_brief.Camera(enabled="on"),
+            setup_steps=[],
+        )
+        brief = driver_brief.Brief(
+            name="ABR6 Olink", goal="Soak Olink.", loop="single_repeat", legs=[leg], summary_agent=True,
+            jira_agent=False, custom_behavior=[], open_questions=[],
+        )
+        return type("Result", (), {"final_output": brief})()
+
+    real_run, real_model = agents.Runner.run, agent_model.get()
+    agents.Runner.run = fake_run
+    agent_model.use("us.openai.gpt-6.1-terra")
+    try:
+        protocols = [{"name": "Olink", "date_added": "9/17/26"}, {"name": "camera", "date_added": "9/11/26"}]
+        out = asyncio.run(driver_brief.write("abr6", protocols, "run olink with 48 samples, camera on " + "x" * 5000))
+    finally:
+        agents.Runner.run, _ = real_run, agent_model.use(real_model)
+    assert seen["agent"].model == "us.openai.gpt-6.1-luna" and seen["agent"].output_type is driver_brief.Brief
+    assert seen["max_turns"] == 1 and seen["agent"].tools == []
+    assert "- Olink | 9/17/26\n- camera | 9/11/26" in seen["prompt"] and "<request>\nrun olink" in seen["prompt"]
+    assert len(seen["prompt"]) < 4200, "the request is capped"
+    assert out["legs"][0]["camera"] == {"enabled": "on", "live_video": "leave", "error_image_capture": "leave"}
+
+
 def main():
     for fn in (test_clean_spec_fills_launch_defaults, test_check_code, test_spec_driver_builds_launches, test_loop_modes,
-               test_camera_sets_only_what_differs_then_confirms, test_camera_step_is_skipped_without_a_camera_row):
+               test_camera_sets_only_what_differs_then_confirms, test_camera_step_is_skipped_without_a_camera_row,
+               test_brief_is_one_luna_call_on_the_configured_host):
         fn()
         print(fn.__name__)
     with tempfile.TemporaryDirectory() as raw:
