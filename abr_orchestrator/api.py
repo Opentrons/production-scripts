@@ -239,10 +239,10 @@ async def chat(request: Request, user: User = Depends(current_user)):
     robot = body.get("robot") or None
     if robot is not None and _robot_ip(robot) is None:
         raise HTTPException(400, f"unknown robot {robot!r}")
-    conv = store.ensure_conversation(_state(), body["id"], robot, owner=user.id)
     messages = body.get("messages") or []
     if not messages:
         raise HTTPException(400, "messages required")
+    conv = store.ensure_conversation(_state(), body["id"], robot, owner=user.id)
     last = messages[-1]
     approval = stream.approval_response_in(last) or _approval_field(body)
     if approval is None and app.state.model_error:
