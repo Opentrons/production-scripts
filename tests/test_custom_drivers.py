@@ -215,8 +215,9 @@ class _CameraScreen:
 
     DESCRIPTIONS = {"Live video": "View real-time video", "Error image capture": "Capture an image on error"}
 
-    def __init__(self, state, stuck=()):
+    def __init__(self, state, stuck=(), confirm=True):
         self.state, self.stuck, self.on_camera, self.taps = dict(state), set(stuck), False, []
+        self.confirm = confirm
 
     def text(self, label):
         if self.on_camera and label == "Camera":
@@ -251,6 +252,12 @@ class _Box:
     async def wait_for(self, **_kwargs):
         pass
 
+    def or_(self, _other):
+        return self
+
+    async def is_visible(self):
+        return self.label != "Confirm preferences" or self.screen.confirm
+
 
 class _CameraPage:
     def __init__(self, screen):
@@ -263,14 +270,14 @@ class _CameraPage:
         return _Box(self.screen, name, 0)
 
 
-def _camera(state, want, stuck=()):
-    screen = _CameraScreen(state, stuck)
+def _camera(state, want, stuck=(), confirm=True):
+    screen = _CameraScreen(state, stuck, confirm)
 
     async def tap(page, target, timeout):
         screen.taps.append(target.name)
         if target.name == "Camera" and not screen.on_camera:
             screen.on_camera = True
-        elif target.name == "Confirm preferences":
+        elif target.name in ("Confirm preferences", None):
             screen.on_camera = False
         elif target.name not in screen.stuck:
             screen.state[target.name] = not screen.state[target.name]
@@ -293,6 +300,8 @@ def test_camera_sets_only_what_differs_then_confirms():
     assert off.taps == ["Camera", "Camera", "Confirm preferences"], "camera off leaves the other rows alone"
     said = _raises(lambda: _camera(start, {"live_video": True}, stuck={"Live video"}), launch_mod.StepError)
     assert "Live video stayed Off" in said
+    back = _camera(start, {"live_video": False}, confirm=False)
+    assert back.taps == ["Camera", None] and not back.on_camera, "no Confirm preferences: back to the setup list"
 
 
 def test_camera_step_is_skipped_without_a_camera_row():
