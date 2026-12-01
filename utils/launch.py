@@ -120,12 +120,13 @@ class Launch:
             ("Start run", lambda: page.get_by_role("button", name="Start run").first),
         ]
         if self.proceed_to_run:
-            steps.append(("Proceed to run", lambda: page.get_by_role("button", name="Proceed to run").first))
+            steps.append(("Proceed to run", _Act(self._proceed_to_run)))
         return steps
 
     async def run(self):
         for label, target in self.steps():
             self.step = label
+            print(f"launching {self.protocol_name!r}: {label}", flush=True)
             if target is None:
                 await self._create_run()
             elif isinstance(target, _Act):
@@ -155,6 +156,15 @@ class Launch:
             await tap(page, apply, timeout=ms)
         else:
             await tap(page, page.get_by_role("button").first, timeout=ms)
+
+    async def _proceed_to_run(self):
+        """Tap Proceed to run. A protocol without that step (ABR6's Olink on 10.2) goes from Start run
+        straight to the run screen, whose pause button means the run is going."""
+        page, ms = self.page, STEP_TIMEOUT_S * 1000
+        proceed = page.get_by_role("button", name="Proceed to run").first
+        await proceed.or_(page.get_by_role("button", name="pause")).first.wait_for(state="visible", timeout=ms)
+        if await proceed.is_visible():
+            await tap(page, proceed, timeout=ms)
 
     async def _camera_row(self, label):
         """(row, on) for a Camera screen row: the smallest box holding label first and On/Off last."""

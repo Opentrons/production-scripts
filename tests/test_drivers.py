@@ -321,14 +321,14 @@ def test_missing_control_sends_screen_agents_then_retries():
     real = launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row
     launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row = tap, send_screen_agent, protocol_row
     try:
-        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False)
+        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False, proceed_to_run=False)
         asyncio.run(launch.run())
         assert len(goals) == 2 and "'P'" in goals[0] and "Confirm values" in goals[0]
         assert taps.count("Confirm values") == 1 and launch.step is None
 
         goals.clear()
         visible_after[0] = 99
-        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False)
+        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False, proceed_to_run=False)
         try:
             asyncio.run(launch.run())
         except launch_mod.StepError as exc:
@@ -415,7 +415,7 @@ def test_rtp_values_create_the_run_instead_of_the_setup_screens():
     launch_mod.tap, launch_mod.protocol_row, launch_mod.goto_route = _named_taps(taps), protocol_row, goto_route
     launch_mod.create_run = lambda ip, protocol_id, values: made.append((ip, protocol_id, values)) or "run-1"
     try:
-        page = _Page(visible={"Apply offsets"}, route=f"#/protocols/{pid}")
+        page = _Page(visible={"Apply offsets", "Proceed to run"}, route=f"#/protocols/{pid}")
         plain = launch_mod.Launch(page, "P", "1/1/26", setup_steps=["CSV File"])
         assert [label for label, _ in plain.steps()][1:4] == ["Start setup", "CSV File", "Confirm values"]
         launch = launch_mod.Launch(page, "P", "1/1/26", setup_steps=["CSV File"], rtp={"dot_bottom": 0.3})
@@ -452,6 +452,18 @@ def test_offsets_already_applied_goes_back_to_the_setup_list():
     finally:
         launch_mod.tap, launch_mod.protocol_row = real
     assert taps == ["row", "Start setup", "^Labware offsets$", "button", "play", "Start run"], taps
+
+
+def test_start_run_straight_to_the_run_screen_needs_no_proceed_to_run():
+    taps = []
+    real = launch_mod.tap
+    launch_mod.tap = _named_taps(taps)
+    try:
+        asyncio.run(launch_mod.Launch(_Page(visible={"pause"}), "P", "1/1/26")._proceed_to_run())
+        asyncio.run(launch_mod.Launch(_Page(visible={"Proceed to run"}), "P", "1/1/26")._proceed_to_run())
+    finally:
+        launch_mod.tap = real
+    assert taps == ["Proceed to run"], taps
 
 
 def test_confirm_placements_taps_labware_and_liquids_then_confirm():

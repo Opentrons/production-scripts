@@ -859,8 +859,10 @@ def build_custom_driver_system_prompt(*, odd: bool, allow_code: bool) -> str:
               offsets" ("Apply offsets", or "Offsets applied" already),
               "Labware & liquids" ("Confirm placements"), then "Camera" with
               rows Camera, Live video and Error image capture, each On or Off,
-              and "Confirm preferences". Then the play button, "Start run",
-              and "Proceed to run". `Launch` already does all of this.
+              and "Confirm preferences" (or only a back arrow when they are
+              already confirmed). Then the play button, "Start run", and on
+              some protocols "Proceed to run"; others go straight to the run
+              screen. `Launch` already does all of this.
             - "Camera on" usually means the protocol's enable camera
               parameter and the Camera row both on.
             """ + touchscreen + """
