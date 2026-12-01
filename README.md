@@ -63,7 +63,7 @@ By default, `abr_orchestrator` runs an embedded runner thread with `ABR_EMBED_RU
 
 On Linux the orchestrator agent's shell runs as `$ABR_SANDBOX_USER` through `sudo -u`. `abr-orchestrator.service` sets it to `abr-sandbox`. If the variable is unset off macOS, the server refuses to start a chat sandbox.
 
-These steps were checked read-only against the lab Pi on 2026-11-30 and are not applied there yet. On the Pi the repo is `/opt/abr`, and the service user `abr` has its home at `/var/lib/abr`. Run them once as root:
+These steps were applied to the lab Pi on 2026-12-01. On the Pi the repo is `/opt/abr`, and the service user `abr` has its home at `/var/lib/abr`. The Pi's installed unit differs from `deploy/systemd/abr-orchestrator.service`, so it gets the variable from the drop-in `/etc/systemd/system/abr-orchestrator.service.d/sandbox.conf` (`[Service]` / `Environment=ABR_SANDBOX_USER=abr-sandbox`). On a new host, run them once as root:
 
 ```bash
 useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin abr-sandbox
