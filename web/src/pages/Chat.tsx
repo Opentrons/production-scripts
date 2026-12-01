@@ -18,6 +18,7 @@ import { PromptInput, PromptInputFooter, PromptInputSubmit, PromptInputTextarea 
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { ApprovalCard } from "../components/ApprovalCard";
+import { AskQuestionDialog, type QuestionReply } from "../components/AskQuestionDialog";
 import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
 import { ContextUsage } from "../components/ContextUsage";
 import { SubagentCard, SubagentHold, type SubagentState } from "../components/SubagentHold";
@@ -273,6 +274,14 @@ function Thread({
   const pending = ((lastMessage?.role === "assistant" ? lastMessage.parts : []) as UiPart[]).filter(
     (part) => part.state === "approval-requested" && part.approval?.id,
   );
+  const approvals = pending.filter((part) => toolName(part) !== "ask_question");
+  // The answers ride on the approval request, which only goes out once the stream has finished.
+  const asking = streaming ? undefined : pending.find((part) => toolName(part) === "ask_question");
+  const [hiddenQuestion, setHiddenQuestion] = useState<string | null>(null);
+  const askingOpen = !!asking && hiddenQuestion !== asking.approval?.id;
+  function reply(part: UiPart, answers: QuestionReply) {
+    void chat.addToolApprovalResponse({ id: part.approval?.id || "", approved: true, options: { body: { answers } } });
+  }
   const waiting = streaming && (lastMessage?.role !== "assistant" || !hasVisibleContent((lastMessage.parts || []) as UiPart[]));
   const context = chat.messages
     .flatMap((message) => (message.parts || []) as UiPart[])
@@ -462,10 +471,18 @@ function Thread({
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
-      {pending.length > 0 && (
+      {(approvals.length > 0 || (asking && !askingOpen)) && (
         <div className="shrink-0 border-t bg-card py-3">
           <div className={`${COLUMN} flex flex-col gap-2`}>
-            {pending.map((part) => (
+            {asking && !askingOpen && (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[15px] leading-6">{t("question.waiting")}</p>
+                <Button className="h-10 shrink-0" onClick={() => setHiddenQuestion(null)}>
+                  {t("question.answer")}
+                </Button>
+              </div>
+            )}
+            {approvals.map((part) => (
               <ApprovalCard
                 key={part.approval?.id}
                 tool={part.toolName || part.type.replace(/^tool-/, "")}
@@ -478,6 +495,15 @@ function Thread({
             ))}
           </div>
         </div>
+      )}
+      {asking && (
+        <AskQuestionDialog
+          key={asking.approval?.id}
+          input={asking.input}
+          open={askingOpen}
+          onOpenChange={(open) => setHiddenQuestion(open ? null : asking.approval?.id || null)}
+          onReply={(answers) => reply(asking, answers)}
+        />
       )}
       <div className={`${COLUMN} shrink-0 pt-2 pb-4`}>
         <Composer status={chat.status} holding={holding} context={context} robot={robot} builder={builder} onSubmit={send} onStop={() => void Promise.all([chat.stop(), api.stopChat(conversationId)])} />

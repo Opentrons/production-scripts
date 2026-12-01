@@ -14,3 +14,5 @@ class OrchestratorContext:
     # The CLI has no later turn, so its tools wait for the sub-agent instead.
     background: bool = False
     name: str = ""
+    # The user's reply to the ask_question call this turn resumes; ask_question takes it once.
+    answers: dict | None = None

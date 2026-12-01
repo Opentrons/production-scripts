@@ -753,6 +753,18 @@
     "buildDriverBody": "为 {{robot}} 构建并保存自定义驱动。如果机器人空闲，智能体会在触摸屏上点击设置步骤进行检查，然后关闭它打开的运行。不会启动任何运行。",
     "buildDriver": "构建驱动"
   },
+  "question": {
+    "title_one": "助手有一个问题",
+    "title_other": "助手有 {{count}} 个问题",
+    "description": "助手会等你回答后再继续。",
+    "pickMany": "可多选",
+    "other": "其他",
+    "otherPlaceholder": "输入你的回答",
+    "skip": "跳过",
+    "submit": "提交",
+    "waiting": "助手正在等你回答。",
+    "answer": "回答"
+  },
   "artifact": {
     "file": "文件 · {{ext}}",
     "document": "文档 · MD",
@@ -812,6 +824,8 @@
     "startingScreen": "正在启动 {{robot}} 的屏幕智能体",
     "checkedSchedules": "已查看排程",
     "checkingSchedules": "正在查看排程",
+    "askedYou": "已向你提问",
+    "askingYou": "正在向你提问",
     "used": "已使用 {{name}}",
     "using": "正在使用 {{name}}",
     "summaryAgent": "摘要智能体",

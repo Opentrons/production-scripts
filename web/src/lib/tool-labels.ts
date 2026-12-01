@@ -99,6 +99,8 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
         : i18n.t("tools.startingCustomDriver", { robot: robot || i18n.t("tools.aRobot") });
     case "list_schedules":
       return done ? i18n.t("tools.checkedSchedules") : i18n.t("tools.checkingSchedules");
+    case "ask_question":
+      return done ? i18n.t("tools.askedYou") : i18n.t("tools.askingYou");
     default:
       return done ? i18n.t("tools.used", { name }) : i18n.t("tools.using", { name });
   }

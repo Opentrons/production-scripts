@@ -254,6 +254,8 @@ async def chat(request: Request, user: User = Depends(current_user)):
         raise HTTPException(503, "model is not configured")
     title_from = None
     if approval:
+        if isinstance(body.get("answers"), dict):
+            approval["answers"] = body["answers"]
         run_input = ("approval", approval)
     elif (live := stream.live_turn(conv["id"])) is not None and not live.done:
         run_input = stream.text_of(last)

@@ -755,6 +755,18 @@
     "buildDriverBody": "Build and save a custom driver for {{robot}}. If the robot is idle, the agent taps through setup on its touchscreen to check the steps, then closes the run it opened. Nothing is started.",
     "buildDriver": "Build driver"
   },
+  "question": {
+    "title_one": "The assistant has a question",
+    "title_other": "The assistant has {{count}} questions",
+    "description": "It waits for your answer before it continues.",
+    "pickMany": "Choose any",
+    "other": "Other",
+    "otherPlaceholder": "Type your answer",
+    "skip": "Skip",
+    "submit": "Submit",
+    "waiting": "The assistant is waiting for your answer.",
+    "answer": "Answer"
+  },
   "artifact": {
     "file": "File · {{ext}}",
     "document": "Document · MD",
@@ -814,6 +826,8 @@
     "startingScreen": "Starting the screen agent for {{robot}}",
     "checkedSchedules": "Checked schedules",
     "checkingSchedules": "Checking schedules",
+    "askedYou": "Asked you a question",
+    "askingYou": "Asking you a question",
     "used": "Used {{name}}",
     "using": "Using {{name}}",
     "summaryAgent": "Summary agent",
