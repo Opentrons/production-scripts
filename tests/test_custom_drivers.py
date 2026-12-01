@@ -360,6 +360,36 @@ def test_brief_is_one_luna_call_on_the_configured_host():
     assert out["legs"][0]["camera"] == {"enabled": "on", "live_video": "leave", "error_image_capture": "leave"}
 
 
+def test_brief_falls_back_to_terra_when_luna_is_down():
+    import agents
+    import httpx2
+    from openai import InternalServerError
+
+    from abr_orchestrator import driver_brief
+    from agent import agent_model
+
+    models = []
+
+    async def fake_run(agent, prompt, max_turns):
+        models.append(agent.model)
+        if "luna" in agent.model:
+            raise InternalServerError("down", response=httpx2.Response(503, request=httpx2.Request("POST", "http://x")), body=None)
+        brief = driver_brief.Brief(
+            name="ABR6 Olink", goal="Soak.", loop="once", legs=[], summary_agent=True, jira_agent=True,
+            custom_behavior=[], open_questions=[],
+        )
+        return type("Result", (), {"final_output": brief})()
+
+    real_run, real_model = agents.Runner.run, agent_model.get()
+    agents.Runner.run = fake_run
+    agent_model.use("us.openai.gpt-6.1-terra")
+    try:
+        out = asyncio.run(driver_brief.write("abr6", [], "soak olink"))
+    finally:
+        agents.Runner.run, _ = real_run, agent_model.use(real_model)
+    assert models == ["us.openai.gpt-6-luna", "us.openai.gpt-6.1-terra"] and out["name"] == "ABR6 Olink"
+
+
 def test_build_reads_spec_or_allowed_code(tmp: Path):
     from abr_orchestrator import driver_builds
 
@@ -458,7 +488,7 @@ def test_build_saves_the_agents_driver_and_tidies_the_screen(tmp: Path):
 def main():
     for fn in (test_clean_spec_fills_launch_defaults, test_check_code, test_spec_driver_builds_launches, test_loop_modes,
                test_camera_sets_only_what_differs_then_confirms, test_camera_step_is_skipped_without_a_camera_row,
-               test_brief_is_one_luna_call_on_the_configured_host):
+               test_brief_is_one_luna_call_on_the_configured_host, test_brief_falls_back_to_terra_when_luna_is_down):
         fn()
         print(fn.__name__)
     with tempfile.TemporaryDirectory() as raw:

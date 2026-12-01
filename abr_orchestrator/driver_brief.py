@@ -60,7 +60,9 @@ def prompt(robot: str, protocols: list[dict], text: str) -> str:
 
 
 async def write(robot: str, protocols: list[dict], text: str) -> dict:
+    """The brief from Luna, or from Terra when Luna's host has a server error."""
     from agents import Agent, ModelSettings, Runner
+    from openai import InternalServerError
 
     from agent import agent_model
 
@@ -71,5 +73,9 @@ async def write(robot: str, protocols: list[dict], text: str) -> dict:
         output_type=Brief,
         model_settings=ModelSettings(reasoning={"effort": "low"}),
     )
-    result = await Runner.run(agent, prompt(robot, protocols, text), max_turns=1)
+    try:
+        result = await Runner.run(agent, prompt(robot, protocols, text), max_turns=1)
+    except InternalServerError:
+        agent = agent.clone(model=agent_model.on_host(agent_model.TERRA))
+        result = await Runner.run(agent, prompt(robot, protocols, text), max_turns=1)
     return result.final_output.model_dump()
