@@ -57,6 +57,47 @@ You can also start each side alone:
 
 By default, `abr_orchestrator` runs an embedded runner thread with `ABR_EMBED_RUNNER=1`. Set `ABR_EMBED_RUNNER=0` when `abr-runner.service` supervises drivers separately.
 
+### Sandbox isolation (Pi host setup)
+
+On Linux the orchestrator agent's shell runs as `$ABR_SANDBOX_USER` through `sudo -u`. `abr-orchestrator.service` sets it to `abr-sandbox`. If the variable is unset off macOS, the server refuses to start a chat sandbox.
+
+These steps were checked read-only against the lab Pi on 2026-11-30 and are not applied there yet. On the Pi the repo is `/opt/abr`, and the service user `abr` has its home at `/var/lib/abr`. Run them once as root:
+
+```bash
+useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin abr-sandbox
+install -m 0440 -o root -g root /opt/abr/deploy/sudoers.d/abr-sandbox /etc/sudoers.d/abr-sandbox && visudo -c
+# /var/lib/abr is 700 today. 711 lets abr-sandbox reach scratch/ and runs/, but it also exposes
+# every other-readable file inside, so the next three lines are mandatory with it.
+chmod 600 /var/lib/abr/*.db*
+chmod 700 /var/lib/abr/traces
+[ -d /var/lib/abr/.ssh ] && chown -R abr:abr /var/lib/abr/.ssh && chmod 700 /var/lib/abr/.ssh   # lab SSH key
+chmod 711 /var/lib/abr
+chgrp abr-sandbox /var/lib/abr/scratch && chmod 1770 /var/lib/abr/scratch   # agent may write here, not rename .agents
+```
+
+Do not `chmod 600 /opt/abr/.env` on the Pi. It is `admin:admin 640` with the ACL `group:abr:rw-` and `other::---`. A `chmod` resets the ACL mask, so `abr` would lose read access and the server would fail on restart. `other::---` already denies `abr-sandbox`. On a host where `.env` is other-readable, remove that access without touching the service user's entry. Either way, confirm `sudo -u abr-sandbox cat /opt/abr/.env >/dev/null` fails and `sudo -u abr cat /opt/abr/.env >/dev/null` succeeds.
+
+The unit's `UMask=0002` drop-in makes new state files other-readable, so recheck modes in `/var/lib/abr` when a new file appears there.
+
+Block all outbound traffic from `abr-sandbox`, loopback included, so it cannot reach the API on `127.0.0.1:8765` or the internet. The Pi has nftables, so append this to `/etc/nftables.conf` and run `systemctl enable --now nftables`:
+
+```
+table inet abr_sandbox {
+  chain output {
+    type filter hook output priority 0; policy accept;
+    meta skuid "abr-sandbox" reject
+  }
+}
+```
+
+The Pi has no iptables. On other hosts that use iptables, run `iptables -A OUTPUT -m owner --uid-owner abr-sandbox -j REJECT` and the same `ip6tables` command, then persist them with `netfilter-persistent save`.
+
+To check the setup, restart `abr-orchestrator.service`, then run this from `/opt/abr` as root. It should print `ok`:
+
+```bash
+runuser -u abr -- env ABR_SANDBOX_USER=abr-sandbox ABR_STATE_DIR=/var/lib/abr .venv/bin/python tests/test_sandbox.py
+```
+
 ### Accounts and roles
 
 Open the app in a browser and register with a username and password. Anyone who can reach the app can register. The first registered account claims any existing unowned chats, reports, robot notes, and automations.
@@ -184,6 +225,8 @@ docker compose up --build
 ```
 
 The UI is served at `http://127.0.0.1:8765`. Docker Compose reads `.env` at runtime and does not copy it into the image. Driver state, logs, summaries, and agent workspaces live in Docker volumes. Mount your lab SSH key at `/home/abr/.ssh` when you need the Weston journal, protocol downloads, or robot terminals. The default `Dockerfile` does not install `ffmpeg`, so camera clip capture is off inside the container.
+
+The image sets `ABR_SANDBOX_USER=abr-sandbox` so the orchestrator agent's shell drops privileges, but the container does not block that user's egress. Apply the [Sandbox isolation](#sandbox-isolation-pi-host-setup) nftables/iptables rules (or an equivalent Compose network policy) before exposing the container, or a dropped shell can still reach the API on `127.0.0.1:8765` and the internet.
 
 ## Add or change a robot
 
