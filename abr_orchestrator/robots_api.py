@@ -150,6 +150,16 @@ def _date_added(created_at) -> str:
     return f"{when.month}/{when.day}/{when.year % 100}"
 
 
+async def protocol_list(ip: str, client) -> list[dict]:
+    """Every protocol on the robot as the ODD lists it: name and Date Added, newest first."""
+    response = await client.get(f"http://{ip}:31950/protocols", headers={"opentrons-version": "*"}, timeout=10)
+    response.raise_for_status()
+    return [
+        {"protocol_id": p["id"], "name": _protocol_name({"data": p}), "date_added": _date_added(p["createdAt"])}
+        for p in sorted(response.json()["data"], key=lambda p: p.get("createdAt") or "", reverse=True)
+    ]
+
+
 async def protocol_parameters(ip: str, launches, client) -> list[dict]:
     """Runtime parameters of each protocol a driver launches, from the robot's latest analysis.
 

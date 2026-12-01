@@ -91,7 +91,10 @@ def main():
         old_client = sandbox_mod.client
         reading = {"usedTokens": 30, "maxTokens": 400_000, "categories": [{"key": "conversation", "tokens": 30}]}
 
-        def _run_streamed(*args, hooks, **kwargs):
+        agents_ran = []
+
+        def _run_streamed(agent, *args, hooks, **kwargs):
+            agents_ran.append(agent.name)
             hooks.latest = reading
             return _Result()
 
@@ -236,6 +239,42 @@ def main():
                 assert client.delete(f"/api/automations/{auto['automation_id']}").status_code == 204
                 assert client.get("/api/automations").json() == []
 
+                legs = [{"protocol": "Olink Target 96/ 48 v3 Deck Safe", "date_added": "9/17/26", "camera": {"enabled": True}},
+                        {"protocol": "Reverse Olink Target 96/48 v3 Deck", "date_added": "8/25/26"}]
+                custom = {"name": "Olink camera", "robot": "abr6", "kind": "spec", "spec": {"legs": legs}}
+                assert client.post("/api/custom-drivers", json={**custom, "robot": "nope"}).status_code == 400
+                assert client.post("/api/custom-drivers", json={**custom, "spec": {"legs": legs[:1]}}).status_code == 400
+                made = client.post("/api/custom-drivers", json=custom)
+                assert made.status_code == 200, made.text
+                driver = made.json()
+                assert driver["robot_ip"] == "10.14.19.114"
+                script_id = driver["script_id"]
+                legs_seen.clear()
+                robots_api.protocol_parameters = fake_parameters
+                try:
+                    assert client.get(f"/api/fleet/{script_id}/parameters").status_code == 200
+                    assert legs_seen == [("10.14.19.114", [
+                        ("forward", "Olink Target 96/ 48 v3 Deck Safe", "9/17/26"),
+                        ("reverse", "Reverse Olink Target 96/48 v3 Deck", "8/25/26"),
+                    ])], legs_seen
+                    one = client.get("/api/robots/abr6/protocol-parameters", params={"name": "Olink", "date_added": "9/17/26"})
+                    assert one.status_code == 200 and one.json()["protocol"] == "Olink", one.text
+                    assert legs_seen[-1] == ("10.14.19.114", [("forward", "Olink", "9/17/26")])
+                finally:
+                    robots_api.protocol_parameters = old_parameters
+                code = 'ROBOT_IP = "10.14.19.114"\n\ndef launches(page):\n    return ()\n'
+                assert client.post("/api/custom-drivers", json={**custom, "kind": "code", "code": code}).status_code == 403, "Python needs a developer"
+                assert client.put(f"/api/custom-drivers/{driver['driver_id']}", json={**custom, "kind": "code", "code": code}).status_code == 403
+                coded = client.post("/api/custom-drivers", json={**custom, "name": "Olink camera 2"}).json()
+                assert [d["name"] for d in client.get("/api/custom-drivers?robot=abr6").json()] == ["Olink camera", "Olink camera 2"]
+                _login(client, "lee")
+                assert client.get("/api/custom-drivers").json() == [], "custom drivers are per user"
+                assert client.post("/api/custom-drivers", json=custom).status_code == 403
+                _login(client, "maria")
+                assert client.delete(f"/api/custom-drivers/{coded['driver_id']}").status_code == 204
+                assert client.delete(f"/api/custom-drivers/{driver['driver_id']}").status_code == 204
+                assert client.get(f"/api/fleet/{script_id}/parameters").status_code == 404
+
                 from abr_orchestrator import store
 
                 store.ensure_conversation(tmp, "conv-1", None, owner="maria")
@@ -370,6 +409,12 @@ def main():
                 assert client.post("/api/chat", json={"id": "conv-2", "robot": "abr6", "messages": hello}).status_code == 200
                 assert [row["id"] for row in client.get("/api/conversations?robot=abr6").json()] == ["conv-2"]
                 assert {row["id"] for row in client.get("/api/conversations").json()} == {"conv-1", "conv-2"}
+                assert client.post("/api/chat", json={"id": "conv-b", "agent": "nope", "messages": hello}).status_code == 400
+                assert client.post("/api/chat", json={"id": "conv-b", "agent": "custom_driver", "messages": hello}).status_code == 200
+                assert agents_ran[-2:] == ["ABR Orchestrator", "Custom driver agent"]
+                (builder,) = [row for row in client.get("/api/conversations").json() if row["id"] == "conv-b"]
+                assert builder["agent"] == "custom_driver"
+                assert client.delete("/api/conversations/conv-b").status_code == 204
 
                 assert client.get("/api/robots/abr99").status_code == 404
                 assert client.post("/api/robots/abr99/notes", json={"text": "x"}).status_code == 404
@@ -421,7 +466,7 @@ def main():
                 assert set(detail) == {"robot", "ip", "model", "reachable", "active_driver", "last_finished", "notes", "conversations"}
                 assert detail["notes"] == []
                 assert [c["id"] for c in detail["conversations"]] == ["conv-2"]
-                assert set(detail["conversations"][0]) == {"id", "title", "created_at", "updated_at", "robot", "owner_id"}
+                assert set(detail["conversations"][0]) == {"id", "title", "created_at", "updated_at", "robot", "owner_id", "agent"}
                 con = store.connection(tmp)
                 actions = [row[0] for row in con.execute("SELECT action FROM audit WHERE target='abr6' ORDER BY id")]
                 con.close()

@@ -374,6 +374,9 @@ class _Loc:
     async def is_visible(self):
         return self.name in self.page.visible
 
+    async def count(self):
+        return int(self.name in self.page.visible)
+
 
 class _Page:
     robot_ip = "10.0.0.5"
@@ -415,8 +418,7 @@ def test_rtp_values_create_the_run_instead_of_the_setup_screens():
         page = _Page(visible={"Apply offsets", "Proceed to run"}, route=f"#/protocols/{pid}")
         plain = launch_mod.Launch(page, "P", "1/1/26", setup_steps=["CSV File"])
         assert [label for label, _ in plain.steps()][1:4] == ["Start setup", "CSV File", "Confirm values"]
-        launch = launch_mod.Launch(page, "P", "1/1/26", setup_steps=["CSV File"])
-        launch.rtp = {"dot_bottom": 0.3}
+        launch = launch_mod.Launch(page, "P", "1/1/26", setup_steps=["CSV File"], rtp={"dot_bottom": 0.3})
         labels = [label for label, _ in launch.steps()]
         assert labels[1] == launch_mod.CREATE_RUN and not {"Start setup", "CSV File", "Confirm values"} & set(labels)
         asyncio.run(launch.run())
@@ -424,6 +426,15 @@ def test_rtp_values_create_the_run_instead_of_the_setup_screens():
         assert taps == ["row", "^Labware offsets$", "Apply offsets", "play", "Start run", "Proceed to run"], taps
     finally:
         launch_mod.tap, launch_mod.protocol_row, launch_mod.create_run, launch_mod.goto_route = real
+
+
+def test_automation_values_win_over_the_drivers_own():
+    real = launch_mod.RTP
+    launch_mod.RTP = {"P": {"n": 48}}
+    try:
+        assert launch_mod.Launch(None, "P", "1/1/26", rtp={"n": 96, "camera": True}).rtp == {"n": 48, "camera": True}
+    finally:
+        launch_mod.RTP = real
 
 
 def test_offsets_already_applied_goes_back_to_the_setup_list():
@@ -453,6 +464,12 @@ def test_start_run_straight_to_the_run_screen_needs_no_proceed_to_run():
     finally:
         launch_mod.tap = real
     assert taps == ["Proceed to run"], taps
+
+
+def test_confirm_placements_taps_labware_and_liquids_then_confirm():
+    launch = launch_mod.Launch(_Page(), "P", "1/1/26", apply_offsets=False, confirm_placements=True)
+    labels = [label for label, _ in launch.steps()]
+    assert labels[2:5] == ["Confirm values", "Labware & liquids", "Confirm placements"], labels
 
 
 def test_create_run_keeps_the_csv_the_protocol_last_used():

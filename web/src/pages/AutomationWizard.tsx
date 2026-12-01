@@ -307,7 +307,7 @@ function StepTitle({ title, help }: { title: string; help?: string }) {
   );
 }
 
-function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
+export function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-1.5">
       <StyledText desktopStyle="bodyDefaultSemiBold">{label}</StyledText>
@@ -317,7 +317,7 @@ function Field({ label, help, children }: { label: string; help?: string; childr
   );
 }
 
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
+export function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
       <input type="checkbox" className="size-4 accent-primary" checked={checked} onChange={(event) => onChange(event.target.checked)} />
@@ -370,7 +370,7 @@ function RobotsStep({ state, set }: StepProps) {
                 >
                   <input type="checkbox" className="size-4 accent-primary" checked={on} onChange={(event) => toggle(driver, event.target.checked)} />
                   <span className="grid min-w-0 flex-1">
-                    <StyledText desktopStyle="bodyDefaultSemiBold" className="truncate">{robotName(driver)}</StyledText>
+                    <StyledText desktopStyle="bodyDefaultSemiBold" className="truncate">{robot.driver_names?.[driver] ?? robotName(driver)}</StyledText>
                     {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("automations.offline")}</StyledText>}
                   </span>
                   <DriverBadge status={status} runId={robot.active_driver?.run_id || robot.last_finished?.run_id} started={robot.active_driver?.started_at} />
@@ -694,7 +694,7 @@ function shown(param: RuntimeParameter, value: RtpValue | undefined): string {
 }
 
 /** One parameter. Sends undefined when the value is back to the protocol default. */
-function Parameter({ param, value, onChange }: { param: RuntimeParameter; value: RtpValue | undefined; onChange: (value: RtpValue | undefined) => void }) {
+export function Parameter({ param, value, onChange }: { param: RuntimeParameter; value: RtpValue | undefined; onChange: (value: RtpValue | undefined) => void }) {
   const { t } = useTranslation();
   const current = value ?? param.default;
   const pick = (next: RtpValue) => onChange(next === param.default ? undefined : next);

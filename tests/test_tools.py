@@ -16,6 +16,8 @@ from abr_runner import runner
 
 _ALL = {
     "list_scripts",
+    "robot_protocols",
+    "build_custom_driver",
     "start_run",
     "cancel_run",
     "get_run",
@@ -316,12 +318,13 @@ def main():
         developer_tools = {tool.name for tool in tools.tools_for("developer")}
         operator_tools = {tool.name for tool in tools.tools_for("operator")}
         admin = {tool.name for tool in tools.tools_for("admin")}
-        assert manager_tools == _ALL - {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"}
+        assert manager_tools == _ALL - {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen", "build_custom_driver"}
         assert developer_tools == _ALL - {"cancel_run", "fix_screen"}
         assert operator_tools == _ALL and admin == _ALL
         approved = {tool.name for tool in tools.tools_for("operator") if tool.needs_approval}
-        assert approved == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen", "save_robot_note"}
+        assert approved == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen", "build_custom_driver", "save_robot_note"}
         assert store.required_roles_for("save_robot_note") == list(tools._ROLES)
+        assert store.required_roles_for("build_custom_driver") == ["developer", "operator", "admin"]
 
         from agents import RunContextWrapper
 

@@ -181,19 +181,22 @@ function DriverControls({ robot }: { robot: Robot }) {
         </Select>
       )}
       {startable &&
-        robot.drivers.map((script) => (
-          <PrimaryButton
-            key={script}
-            onClick={() =>
-              void api.start(script, mode).then(() => {
-                toast(t("fleet.started", { name: robotName(script), mode }));
-                void client.invalidateQueries({ queryKey: ["fleet"] });
-              }).catch((error: Error) => toast.error(t("fleet.couldNotStart", { name: robotName(script), message: error.message })))
-            }
-          >
-            {t("fleet.start", { name: robotName(script) })}
-          </PrimaryButton>
-        ))}
+        robot.drivers.map((script) => {
+          const name = robot.driver_names?.[script] ?? robotName(script);
+          return (
+            <PrimaryButton
+              key={script}
+              onClick={() =>
+                void api.start(script, mode).then(() => {
+                  toast(t("fleet.started", { name, mode }));
+                  void client.invalidateQueries({ queryKey: ["fleet"] });
+                }).catch((error: Error) => toast.error(t("fleet.couldNotStart", { name, message: error.message })))
+              }
+            >
+              {t("fleet.start", { name })}
+            </PrimaryButton>
+          );
+        })}
       {stoppable && (
         <StopDriver runId={robot.active_driver!.run_id} label={robotName(robot.robot)} onStopped={() => void client.invalidateQueries({ queryKey: ["fleet"] })} />
       )}

@@ -22,8 +22,8 @@ Summary, Jira, Error, Dashboard, and General agents SKIP this folder.
    from `fleet_status`. Never present a registry status as a protocol outcome.
 2. **Read-only evidence, gated writes.** Logs, runs, context, and skills are
    mounted read-only. The only writable place is the sandbox root (scratch).
-   `start_run`, `cancel_run`, `file_ticket`, `apply_driver_fix`, and
-   `fix_screen` are the only state-changing actions. All but `start_run` need
+   `start_run`, `cancel_run`, `file_ticket`, `apply_driver_fix`,
+   `fix_screen`, and `build_custom_driver` are the only state-changing actions. All but `start_run` need
    human approval. `fix_driver` only proposes a diff.
 
 ## Routing

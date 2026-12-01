@@ -93,6 +93,10 @@ export function toolLabel(name: string, input: unknown, done: boolean): string {
       return done
         ? i18n.t("tools.startedScreen", { robot: robot || i18n.t("tools.theRobot") })
         : i18n.t("tools.startingScreen", { robot: robot || i18n.t("tools.aRobot") });
+    case "build_custom_driver":
+      return done
+        ? i18n.t("tools.startedCustomDriver", { robot: robot || i18n.t("tools.theRobot") })
+        : i18n.t("tools.startingCustomDriver", { robot: robot || i18n.t("tools.aRobot") });
     case "list_schedules":
       return done ? i18n.t("tools.checkedSchedules") : i18n.t("tools.checkingSchedules");
     default:
@@ -133,6 +137,11 @@ const SUB_AGENTS: Record<string, { agent: string; task: (input: unknown) => stri
     agent: "tools.screenAgent",
     task: (input) => i18n.t("tools.fixScreen", { robot: field(input, "robot") || i18n.t("tools.robot") }),
     doing: (input) => field(input, "goal") || i18n.t("tools.screenDoing"),
+  },
+  build_custom_driver: {
+    agent: "tools.customDriverAgent",
+    task: (input) => i18n.t("tools.buildCustomDriver", { robot: field(input, "robot") || i18n.t("tools.robot") }),
+    doing: (input) => field(input, "request") || i18n.t("tools.customDriverDoing"),
   },
 };
 

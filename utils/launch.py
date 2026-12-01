@@ -20,6 +20,9 @@ CREATE_RUN = "the run with the automation's parameter values"
 _PROTOCOL_ROUTE = re.compile(r"#/protocols/([0-9a-fA-F-]{36})")
 # "Labware Offsets" before 10.2, "Labware offsets" from 10.2.
 _OFFSETS_ROW = re.compile(r"^Labware offsets$", re.IGNORECASE)
+# Run-setup Camera screen (10.2+): camera option -> row label. A row shows its state as its last line.
+CAMERA_ROWS = {"enabled": "Camera", "live_video": "Live video", "error_image_capture": "Error image capture"}
+_ON, _OFF = {"On", "Enabled"}, {"Off", "Disabled"}
 
 
 def create_run(robot_ip, protocol_id, values) -> str:
@@ -64,7 +67,10 @@ class Launch:
         confirm_values=True,
         apply_offsets=True,
         proceed_to_run=True,
+        confirm_placements=False,
+        camera=None,
         setup_steps=None,
+        rtp=None,
     ):
         self.page = page
         self.protocol_name = protocol_name
@@ -72,8 +78,11 @@ class Launch:
         self.confirm_values = confirm_values
         self.apply_offsets = apply_offsets
         self.proceed_to_run = proceed_to_run
+        self.confirm_placements = confirm_placements
+        self.camera = camera  # {enabled, live_video, error_image_capture: bool}; a missing key is left as is
         self.setup_steps = setup_steps or []
-        self.rtp = RTP.get(protocol_name) or {}
+        # An automation's values (ABR_RTP) win over the driver's own.
+        self.rtp = {**(rtp or {}), **(RTP.get(protocol_name) or {})}
         self.step = None  # label of the step in progress, for the driver checkpoint
 
     def steps(self):
@@ -99,6 +108,13 @@ class Launch:
                 ("Labware offsets", lambda: page.get_by_text(_OFFSETS_ROW).first),
                 ("Apply offsets", _Act(self._apply_offsets)),
             ]
+        if self.confirm_placements:
+            steps += [
+                ("Labware & liquids", "Labware & liquids"),
+                ("Confirm placements", lambda: page.get_by_role("button", name="Confirm placements").first),
+            ]
+        if self.camera:
+            steps.append(("Camera preferences", _Act(self._camera)))
         steps += [
             ("the play button", lambda: page.get_by_role("button", name="play")),
             ("Start run", lambda: page.get_by_role("button", name="Start run").first),
@@ -149,6 +165,45 @@ class Launch:
         await proceed.or_(page.get_by_role("button", name="pause")).first.wait_for(state="visible", timeout=ms)
         if await proceed.is_visible():
             await tap(page, proceed, timeout=ms)
+
+    async def _camera_row(self, label):
+        """(row, on) for a Camera screen row: the smallest box holding label first and On/Off last."""
+        texts = self.page.get_by_text(label, exact=True)
+        for i in range(await texts.count()):
+            for depth in (1, 2, 3):
+                row = texts.nth(i).locator(f"xpath=ancestor::div[{depth}]")
+                lines = [line.strip() for line in (await row.inner_text()).splitlines() if line.strip()]
+                if len(lines) > 1 and lines[0] == label and lines[-1] in _ON | _OFF:
+                    return row, lines[-1] in _ON
+        raise PlaywrightTimeoutError(f"no {label} row with its On/Off on the Camera screen")
+
+    async def _camera(self):
+        """Open the run-setup Camera screen, set each preference given, Confirm preferences if the
+        screen has it (it stays on the Camera screen), then back to the setup list.
+        Software without a Camera step (before 10.2) is left alone."""
+        page, ms = self.page, STEP_TIMEOUT_S * 1000
+        await page.get_by_role("button", name="play").wait_for(state="visible", timeout=ms)
+        row = page.get_by_text("Camera", exact=True)
+        if not await row.count():
+            print(f"no Camera step while launching {self.protocol_name!r}; camera preferences left as they are", flush=True)
+            return
+        await tap(page, row.first, timeout=ms)
+        confirm = page.get_by_role("button", name="Confirm preferences")
+        await confirm.or_(page.get_by_text("Review your camera preferences")).first.wait_for(state="visible", timeout=ms)
+        for key, label in CAMERA_ROWS.items():
+            want = self.camera.get(key)
+            if want is None or (key != "enabled" and self.camera.get("enabled") is False):
+                continue
+            target, on = await self._camera_row(label)
+            if on == want:
+                continue
+            await tap(page, target, timeout=ms)
+            _, on = await self._camera_row(label)
+            if on != want:
+                raise StepError(f"{label} stayed {'On' if on else 'Off'} after a tap while launching {self.protocol_name!r}")
+        if await confirm.is_visible():
+            await tap(page, confirm, timeout=ms)
+        await tap(page, page.get_by_role("button").first, timeout=ms)
 
     async def _tap(self, label, target):
         async def once():
