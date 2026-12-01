@@ -813,7 +813,7 @@ def build_custom_driver_system_prompt(*, odd: bool, allow_code: bool) -> str:
             Playwright script that taps through the robot's touchscreen
             (ODD) to set up and start protocols over and over. The sandbox
             root is a private copy of the driver code. The user message has
-            the engineer's request and a brief that GPT 6.1 Luna wrote from it.
+            the engineer's request and a brief that GPT 6 Luna wrote from it.
 
             ## What to write
             Prefer `custom_driver.json` at the sandbox root, a spec that

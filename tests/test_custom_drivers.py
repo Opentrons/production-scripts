@@ -353,7 +353,7 @@ def test_brief_is_one_luna_call_on_the_configured_host():
         out = asyncio.run(driver_brief.write("abr6", protocols, "run olink with 48 samples, camera on " + "x" * 5000))
     finally:
         agents.Runner.run, _ = real_run, agent_model.use(real_model)
-    assert seen["agent"].model == "us.openai.gpt-6.1-luna" and seen["agent"].output_type is driver_brief.Brief
+    assert seen["agent"].model == "us.openai.gpt-6-luna" and seen["agent"].output_type is driver_brief.Brief
     assert seen["max_turns"] == 1 and seen["agent"].tools == []
     assert "- Olink | 9/17/26\n- camera | 9/11/26" in seen["prompt"] and "<request>\nrun olink" in seen["prompt"]
     assert len(seen["prompt"]) < 4200, "the request is capped"

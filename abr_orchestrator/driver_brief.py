@@ -1,4 +1,4 @@
-"""GPT 6.1 Luna turns what someone typed about a custom driver into a brief for the custom-driver agent."""
+"""GPT 6 Luna turns what someone typed about a custom driver into a brief for the custom-driver agent."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MODEL = "gpt-6.1-luna"
+MODEL = "gpt-6-luna"
 Toggle = Literal["leave", "on", "off"]
 
 INSTRUCTIONS = """\

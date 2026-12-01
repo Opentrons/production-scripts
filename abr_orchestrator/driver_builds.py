@@ -1,4 +1,4 @@
-"""Custom drivers from chat: GPT 6.1 Luna writes a brief, the GPT 6.1 Terra custom-driver agent writes the driver.
+"""Custom drivers from chat: GPT 6 Luna writes a brief, the GPT 6.1 Terra custom-driver agent writes the driver.
 
 build() copies protocol_runs/ and utils/ into a private workspace, where the agent writes custom_driver.json
 (a spec, see abr_runner.custom_drivers.clean_spec) or custom_driver.py, checking it as saving would. The result

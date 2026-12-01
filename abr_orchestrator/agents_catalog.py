@@ -78,7 +78,7 @@ _STATIC = (
     {
         "name": "custom_driver",
         "display": "Custom driver agent",
-        "purpose": "Builds a custom soak driver from a request, after GPT 6.1 Luna turns it into a brief",
+        "purpose": "Builds a custom soak driver from a request, after GPT 6 Luna turns it into a brief",
         "availability": "enabled",
         "reason": None,
         "trigger": "orchestrator chat",
