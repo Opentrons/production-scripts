@@ -20,9 +20,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DriverBadge } from "../components/DriverBadge";
+import { FeatureHelp } from "../components/FeatureHelp";
 import { PageHeader } from "../components/PageHeader";
 import { api } from "../lib/api";
 import { STEPS, type Step } from "../lib/automation-steps";
+import type { HelpTopic } from "../lib/help";
 import { robotName } from "../lib/robot";
 import {
   type Repeat,
@@ -131,7 +133,7 @@ function WizardHeader({ editing, subtitle }: { editing: boolean; subtitle?: stri
   const { t } = useTranslation();
   const title = editing ? t("automations.editTitle") : t("automations.newTitle");
   return (
-    <PageHeader title={title} subtitle={subtitle}>
+    <PageHeader title={title} subtitle={subtitle} help="automations">
       <Breadcrumb className="mb-2">
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -298,10 +300,13 @@ function Stepper({ current, reachable, onPick }: { current: number; reachable: n
 
 type StepProps = { state: State; set: (patch: Partial<State>) => void };
 
-function StepTitle({ title, help }: { title: string; help?: string }) {
+function StepTitle({ title, help, topic }: { title: string; help?: string; topic?: HelpTopic }) {
   return (
     <header className="grid gap-1">
-      <StyledText desktopStyle="headingSmallBold" as="h2" id="wizard-step-title">{title}</StyledText>
+      <div className="flex items-center gap-1.5">
+        <StyledText desktopStyle="headingSmallBold" as="h2" id="wizard-step-title">{title}</StyledText>
+        {topic && <FeatureHelp topic={topic} />}
+      </div>
       {help && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{help}</StyledText>}
     </header>
   );
@@ -438,7 +443,7 @@ function WhenStep({ state, set }: StepProps) {
 
   return (
     <>
-      <StepTitle title={t("automations.whenTitle")} help={t("automations.whenHelp")} />
+      <StepTitle title={t("automations.whenTitle")} help={t("automations.whenHelp")} topic="release" />
       <div className="grid gap-3 rounded-lg border p-4">
         <Check checked={state.scheduleOn} onChange={(on) => set({ scheduleOn: on })}>
           <StyledText desktopStyle="bodyDefaultSemiBold">{t("automations.onSchedule")}</StyledText>
@@ -582,7 +587,7 @@ function ParametersStep({ state, set }: StepProps) {
   }
   return (
     <>
-      <StepTitle title={t("automations.parametersTitle")} help={t("automations.parametersHelp")} />
+      <StepTitle title={t("automations.parametersTitle")} help={t("automations.parametersHelp")} topic="parameters" />
       <div className="grid gap-2">
         {state.robots.map((robot) => (
           <RobotParameters key={robot} robot={robot} values={state.rtp[robot] || {}} onChange={(protocol, name, value) => setValue(robot, protocol, name, value)} />

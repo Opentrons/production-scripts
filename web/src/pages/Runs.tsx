@@ -85,7 +85,7 @@ export function RunsPage() {
 
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title={t("runs.title")} subtitle={t("runs.subtitle")} />
+      <PageHeader title={t("runs.title")} subtitle={t("runs.subtitle")} help="runs" />
       <div className="px-6 py-5">
       <div className="flex gap-2">
         <Input value={robot} onChange={(event) => setRobot(event.target.value)} placeholder={t("runs.robotPlaceholder")} className="max-w-40 bg-card" />

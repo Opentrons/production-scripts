@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { DriverBadge } from "../components/DriverBadge";
+import { FeatureHelp } from "../components/FeatureHelp";
 import { OddCard } from "../components/OddCard";
 import { ProtocolDownload } from "../components/ProtocolDownload";
 import { RobotLive } from "../components/RobotLive";
@@ -168,7 +169,7 @@ function DriverControls({ robot }: { robot: Robot }) {
   if (!startable && !stoppable) return null;
 
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
+    <div className="mt-4 flex flex-wrap items-center gap-2">
       {startable && (
         <Select value={mode} onValueChange={(value) => setMode(value as DriverMode)}>
           <SelectTrigger className="w-56 bg-card" aria-label={t("fleet.schedule")}>
@@ -200,6 +201,7 @@ function DriverControls({ robot }: { robot: Robot }) {
       {stoppable && (
         <StopDriver runId={robot.active_driver!.run_id} label={robotName(robot.robot)} onStopped={() => void client.invalidateQueries({ queryKey: ["fleet"] })} />
       )}
+      <FeatureHelp topic="driver" />
     </div>
   );
 }
@@ -253,7 +255,10 @@ function Notes({ robot, notes }: { robot: string; notes: Note[] }) {
 
   return (
     <aside aria-labelledby="notes-title" className="rounded-xl border bg-card p-4">
-      <StyledText id="notes-title" desktopStyle="bodyLargeSemiBold" as="h2">{t("robots.notes")}</StyledText>
+      <div className="flex items-center gap-1">
+        <StyledText id="notes-title" desktopStyle="bodyLargeSemiBold" as="h2">{t("robots.notes")}</StyledText>
+        <FeatureHelp topic="notes" />
+      </div>
       <StyledText desktopStyle="captionRegular" className="mt-1 text-muted-foreground">{t("robots.notesHelp")}</StyledText>
       <form
         className="mt-3 grid gap-2"

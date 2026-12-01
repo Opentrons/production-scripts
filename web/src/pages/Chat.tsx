@@ -21,6 +21,7 @@ import { ApprovalCard } from "../components/ApprovalCard";
 import { AskQuestionDialog, type QuestionReply } from "../components/AskQuestionDialog";
 import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
 import { ContextUsage } from "../components/ContextUsage";
+import { FeatureHelp } from "../components/FeatureHelp";
 import { SubagentCard, SubagentHold, type SubagentState } from "../components/SubagentHold";
 import { Thinking } from "../components/Thinking";
 import { api } from "../lib/api";
@@ -90,7 +91,10 @@ function Heading({ builder = false }: { builder?: boolean }) {
       <span className="flex size-12 items-center justify-center rounded-2xl bg-sidebar text-white">
         <Icon name={builder ? "step-detail" : "ot-logo"} size="1.75rem" />
       </span>
-      <StyledText desktopStyle="headingLargeBold" as="h1">{t(builder ? "customDrivers.chatTitle" : "chat.title")}</StyledText>
+      <div className="flex items-center gap-1.5">
+        <StyledText desktopStyle="headingLargeBold" as="h1">{t(builder ? "customDrivers.chatTitle" : "chat.title")}</StyledText>
+        <FeatureHelp topic={builder ? "customDrivers" : "chat"} />
+      </div>
       <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">
         {t(builder ? "customDrivers.chatSubtitle" : "chat.subtitle")}
       </StyledText>

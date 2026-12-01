@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FeatureHelp } from "../components/FeatureHelp";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { useSession } from "../session";
 
@@ -33,6 +34,7 @@ export function LoginPage() {
         <div className="flex items-center gap-2">
           <Icon name="ot-logo" size="1.5rem" />
           <StyledText desktopStyle="headingSmallBold" as="h1">{t(registering ? "auth.register" : "auth.login")}</StyledText>
+          <FeatureHelp topic="signIn" />
         </div>
         <label className="grid gap-1">
           <StyledText desktopStyle="bodyDefaultSemiBold">{t("auth.username")}</StyledText>

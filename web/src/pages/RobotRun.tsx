@@ -273,6 +273,7 @@ export function RobotRunView({ robot, runId, embedded = false }: { robot: string
       ) : (
       <PageHeader
         title={protocol}
+        help="protocolRun"
         subtitle={
           <>
             {robotName(robot)} · <span className="font-mono">{run.id.slice(0, 8)}</span> · <span className="nums">{localTime(run.startedAt || run.createdAt)}</span>
