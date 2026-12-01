@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +16,10 @@ from abr_orchestrator.store import fold_chunks
 class Ev:
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
+
+
+class BadRequest(Exception):
+    status_code = 400
 
 
 def _raw(data_type, **fields):
@@ -105,6 +110,7 @@ def main():
     assert "super-secret-value" not in text
     assert "Traceback" not in text
     assert stream.plain_error(PermissionError("no")).startswith("You do not")
+    assert "too long" in stream.plain_error(BadRequest("The provided request is not valid."))
 
     recorded = []
     recorded += stream.translate(_raw("response.output_text.delta", item_id="m1", delta="Hello "), set(), {}, set())
@@ -117,6 +123,65 @@ def main():
     assert folded["parts"] == [{"type": "text", "text": "Hello lab"}]
 
     asyncio.run(live_turns())
+    asyncio.run(failed_input_dropped())
+    asyncio.run(resumed_call_named())
+
+
+async def resumed_call_named():
+    from agents.run_state import RunState
+
+    from abr_orchestrator import store
+
+    class State:
+        def get_interruptions(self):
+            return [Ev(raw_item={"call_id": "call_n"})]
+
+        def approve(self, item):
+            pass
+
+    row = {"tool_call_id": "call_n", "tool_name": "save_robot_note", "input": {"robot": "abr6", "text": "hi"}}
+
+    async def from_json(*args, **kwargs):
+        return State()
+
+    saved = store.load_pending, store.decide, RunState.from_json
+    store.load_pending, store.decide = (lambda *a: ({}, row)), (lambda *a: None)
+    RunState.from_json = from_json
+    try:
+        user = Ev(id="u", role="operator")
+        decision = ("approval", {"approvalId": "ap", "approved": True})
+        _, denied, call = await stream._resume_approval(decision, None, user, None, "c1")
+    finally:
+        store.load_pending, store.decide, RunState.from_json = saved
+    assert denied == set()
+    sent = set()
+    parts = stream._tool_input_part(call, sent)
+    # The resumed run's output item names neither the tool nor its input.
+    output = Ev(output='{"ok": true}', raw_item={"call_id": "call_n", "type": "function_call_output"})
+    parts += stream.translate(Ev(type="run_item_stream_event", name="tool_output", item=output), set(), {}, sent)
+    assert [part["type"] for part in parts] == ["tool-input-available", "tool-output-available"]
+    tool = fold_chunks(parts)["parts"][0]
+    assert tool["type"] == "tool-save_robot_note" and tool["input"] == row["input"]
+    assert tool["state"] == "output-available"
+
+
+async def failed_input_dropped():
+    from abr_orchestrator import store
+
+    with tempfile.TemporaryDirectory() as tmp:
+        session = store.sdk_session(Path(tmp), "c1")
+        answered = [
+            {"role": "developer", "content": "snapshot"},
+            {"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "hello"},
+        ]
+        await session.add_items(answered)
+        # The SDK saved the next turn's input, then the model call failed.
+        await session.add_items([{"role": "developer", "content": "snapshot"}, {"role": "user", "content": "x" * 1000}])
+        await stream._drop_unanswered(session)
+        assert await session.get_items() == answered
+        await stream._drop_unanswered(session)
+        assert await session.get_items() == answered
 
 
 async def live_turns():
@@ -149,6 +214,17 @@ async def live_turns():
         stream.stop_turn("c1")
         gate.set()
         assert await _collect(stream.follow(turn)) == ["a", "stopped"]
+
+        # A second turn while one streams is refused with an error frame; the first carries on.
+        gate.clear()
+        first = stream.start_turn({"id": "c1"}, None, "hi")
+        second = stream.start_turn({"id": "c1"}, None, "again")
+        refused = await asyncio.wait_for(_collect(stream.follow(second)), 5)
+        assert '"type":"error"' in refused[1] and refused[-1] == "data: [DONE]\n\n"
+        assert stream.live_turn("c1") is first and not first.done
+        gate.set()
+        assert await _collect(stream.follow(first)) == ["a", "b"]
+        assert stream.live_turn("c1") is None
     finally:
         stream.stream_turn_safe = real
 

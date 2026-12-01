@@ -1,0 +1,6 @@
+# Lets the orchestrator (abr) run its agent's shell as the unprivileged abr-sandbox user.
+# Install: sudo install -m 0440 -o root -g root deploy/sudoers.d/abr-sandbox /etc/sudoers.d/abr-sandbox
+# Check:   sudo visudo -c
+# secure_path replaces the caller's PATH; it lists the bundled rg for /opt/abr (Pi) and /app (Docker).
+Defaults>abr-sandbox !use_pty, command_timeout=300, secure_path="/opt/abr/sandbox/bin:/app/sandbox/bin:/usr/local/bin:/usr/bin:/bin"
+abr ALL=(abr-sandbox) NOPASSWD: ALL

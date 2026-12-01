@@ -244,10 +244,10 @@ async def chat(request: Request, user: User = Depends(current_user)):
         raise HTTPException(400, f"unknown agent {agent!r}")
     if agent:
         _require(user, _START_ROLES)
-    conv = store.ensure_conversation(_state(), body["id"], robot, owner=user.id, agent=agent)
     messages = body.get("messages") or []
     if not messages:
         raise HTTPException(400, "messages required")
+    conv = store.ensure_conversation(_state(), body["id"], robot, owner=user.id, agent=agent)
     last = messages[-1]
     approval = stream.approval_response_in(last) or _approval_field(body)
     if approval is None and app.state.model_error:
@@ -255,6 +255,8 @@ async def chat(request: Request, user: User = Depends(current_user)):
     title_from = None
     if approval:
         run_input = ("approval", approval)
+    elif (live := stream.live_turn(conv["id"])) is not None and not live.done:
+        run_input = stream.text_of(last)
     else:
         first = not conv.get("title")
         store.save_user_message(_state(), conv, last)
