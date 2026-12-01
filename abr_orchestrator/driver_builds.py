@@ -20,6 +20,9 @@ from abr_orchestrator.driver_fixes import CODE_DIRS
 from abr_runner import custom_drivers, runner
 
 SPEC, CODE = "custom_driver.json", "custom_driver.py"
+# playwright-cli's socket goes under the sandbox's TMPDIR, inside the workspace, and macOS caps socket
+# paths at 104 bytes: sandbox/workspaces/<uuid> is too deep.
+WORKSPACES = Path(__file__).resolve().parents[1] / ".tmp"
 HEADERS = {"opentrons-version": "*"}
 
 
@@ -85,13 +88,12 @@ async def build(robot: str, robot_ip: str, text: str, *, owner: str, by: str, al
 
     from abr_orchestrator import driver_brief, robots_api
     from agent import agent_runner, build_prompts
-    from agent.workspace import ROOT
 
     state = runner._state()
     async with httpx.AsyncClient() as client:
         brief = await driver_brief.write(robot, await robots_api.protocol_list(robot_ip, client), text)
         blocked = await odd_blocked(state, robot_ip, client)
-        root = ROOT / f"custom-driver-{uuid.uuid4().hex}"
+        root = WORKSPACES / uuid.uuid4().hex[:8]
         since = datetime.now(timezone.utc)
         closed: list[str] = []
         try:

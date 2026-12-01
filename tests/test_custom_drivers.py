@@ -398,7 +398,7 @@ def test_build_saves_the_agents_driver_and_tidies_the_screen(tmp: Path):
     import httpx2
 
     from abr_orchestrator import driver_brief, driver_builds, robots_api
-    from agent import agent_runner, workspace
+    from agent import agent_runner
 
     abr_runner.init(tmp)
     robot = _Robot([{"id": "theirs", "current": False, "status": "succeeded", "createdAt": "2026-01-01T00:00:00Z"}])
@@ -427,7 +427,7 @@ def test_build_saves_the_agents_driver_and_tidies_the_screen(tmp: Path):
         dashboards.append(ip)
 
     patches = [
-        (httpx2, "AsyncClient", lambda: robot), (runner, "_state", lambda: tmp), (workspace, "ROOT", tmp / "ws"),
+        (httpx2, "AsyncClient", lambda: robot), (runner, "_state", lambda: tmp), (driver_builds, "WORKSPACES", tmp / "ws"),
         (robots_api, "protocol_list", protocols), (driver_brief, "write", write),
         (agent_runner, "custom_driver_agent", agent), (agent_runner, "_on_dashboard", lambda ip: False),
         (agent_runner, "dashboard_agent", dashboard),
