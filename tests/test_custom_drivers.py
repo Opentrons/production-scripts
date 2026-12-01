@@ -277,7 +277,9 @@ def _camera(state, want, stuck=(), confirm=True):
         screen.taps.append(target.name)
         if target.name == "Camera" and not screen.on_camera:
             screen.on_camera = True
-        elif target.name in ("Confirm preferences", None):
+        elif target.name == "Confirm preferences":
+            screen.confirm = False
+        elif target.name is None:
             screen.on_camera = False
         elif target.name not in screen.stuck:
             screen.state[target.name] = not screen.state[target.name]
@@ -294,10 +296,10 @@ def _camera(state, want, stuck=(), confirm=True):
 def test_camera_sets_only_what_differs_then_confirms():
     start = {"Camera": True, "Live video": False, "Error image capture": True}
     screen = _camera(start, {"enabled": True, "live_video": True, "error_image_capture": True})
-    assert screen.taps == ["Camera", "Live video", "Confirm preferences"], screen.taps
+    assert screen.taps == ["Camera", "Live video", "Confirm preferences", None], "confirm stays on Camera; back"
     assert screen.state == {**start, "Live video": True} and not screen.on_camera
     off = _camera(start, {"enabled": False, "live_video": True})
-    assert off.taps == ["Camera", "Camera", "Confirm preferences"], "camera off leaves the other rows alone"
+    assert off.taps == ["Camera", "Camera", "Confirm preferences", None], "camera off leaves the other rows alone"
     said = _raises(lambda: _camera(start, {"live_video": True}, stuck={"Live video"}), launch_mod.StepError)
     assert "Live video stayed Off" in said
     back = _camera(start, {"live_video": False}, confirm=False)

@@ -178,8 +178,8 @@ class Launch:
         raise PlaywrightTimeoutError(f"no {label} row with its On/Off on the Camera screen")
 
     async def _camera(self):
-        """Open the run-setup Camera screen, set each preference given, then Confirm preferences, or
-        go back to the setup list when the screen has none (preferences already confirmed).
+        """Open the run-setup Camera screen, set each preference given, Confirm preferences if the
+        screen has it (it stays on the Camera screen), then back to the setup list.
         Software without a Camera step (before 10.2) is left alone."""
         page, ms = self.page, STEP_TIMEOUT_S * 1000
         await page.get_by_role("button", name="play").wait_for(state="visible", timeout=ms)
@@ -201,7 +201,9 @@ class Launch:
             _, on = await self._camera_row(label)
             if on != want:
                 raise StepError(f"{label} stayed {'On' if on else 'Off'} after a tap while launching {self.protocol_name!r}")
-        await tap(page, confirm if await confirm.is_visible() else page.get_by_role("button").first, timeout=ms)
+        if await confirm.is_visible():
+            await tap(page, confirm, timeout=ms)
+        await tap(page, page.get_by_role("button").first, timeout=ms)
 
     async def _tap(self, label, target):
         async def once():
