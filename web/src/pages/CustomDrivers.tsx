@@ -73,7 +73,7 @@ export function CustomDriversPage() {
             <div className="flex gap-2">
               <SecondaryButton
                 onClick={() =>
-                  void navigate({ to: "/chat/$conversationId", params: { conversationId: newId() }, search: { draft: t("customDrivers.agentDraft") } })
+                  void navigate({ to: "/chat/$conversationId", params: { conversationId: newId() }, search: { agent: "custom_driver" } })
                 }
               >
                 {t("customDrivers.withAgent")}

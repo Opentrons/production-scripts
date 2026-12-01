@@ -90,6 +90,7 @@ export type Conversation = {
   title: string | null;
   updated_at: string;
   robot: string | null;
+  agent?: "custom_driver" | null;
 };
 
 export type Note = {

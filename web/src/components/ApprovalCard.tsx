@@ -14,7 +14,7 @@ import { robotName } from "../lib/robot";
 
 export function canApprove(role: Role, tool: string): boolean {
   if (tool === "cancel_run") return role === "operator" || role === "admin";
-  if (tool === "file_ticket") return role === "developer" || role === "operator" || role === "admin";
+  if (tool === "file_ticket" || tool === "build_custom_driver") return role === "developer" || role === "operator" || role === "admin";
   return role === "operator" || role === "admin";
 }
 
@@ -22,6 +22,10 @@ export function approvalCopy(tool: string, input: unknown): { body: string; verb
   const record = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const run = typeof record.run_id === "string" ? record.run_id.slice(0, 8) : "";
   const script = typeof record.script_id === "string" ? record.script_id : "";
+  if (tool === "build_custom_driver") {
+    const robot = typeof record.robot === "string" ? robotName(record.robot) : i18n.t("tools.robot");
+    return { body: i18n.t("approval.buildDriverBody", { robot }), verb: i18n.t("approval.buildDriver") };
+  }
   if (tool === "file_ticket") {
     const robot = typeof record.robot === "string" ? record.robot : "";
     return {

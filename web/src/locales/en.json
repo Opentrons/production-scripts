@@ -230,7 +230,14 @@
     "saving": "Saving…",
     "save": "Save",
     "withAgent": "Build with the agent",
-    "agentDraft": "I want to build a custom driver. Ask me which robot and what it should do, then build it with build_custom_driver."
+    "chatTitle": "Custom driver agent",
+    "chatSubtitle": "Say which robot and what the driver should do. It asks for anything missing, then builds and saves the driver.",
+    "chatPlaceholder": "Describe the driver: robot, protocols, loop, setup, camera…",
+    "chatSuggestions": [
+      "Loop Olink forward and reverse on ABR6 with 48 samples, camera on",
+      "Repeat one protocol on ABR6 with error image capture on",
+      "Run a protocol once on ABR6 and confirm labware placements"
+    ]
   },
   "schedule": {
     "describe_daily": "Every day at {{time}}",
@@ -744,7 +751,9 @@
     "who": "{{name}} ({{role}})",
     "onlyOperator": "Only an operator or admin can confirm this.",
     "confirmed": "Confirmed.",
-    "cancelled": "Canceled."
+    "cancelled": "Canceled.",
+    "buildDriverBody": "Build and save a custom driver for {{robot}}. If the robot is idle, the agent taps through setup on its touchscreen to check the steps, then closes the run it opened. Nothing is started.",
+    "buildDriver": "Build driver"
   },
   "artifact": {
     "file": "File · {{ext}}",

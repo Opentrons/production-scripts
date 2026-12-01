@@ -230,7 +230,14 @@
     "saving": "正在保存…",
     "save": "保存",
     "withAgent": "让智能体构建",
-    "agentDraft": "我想构建一个自定义驱动。请问我用哪台机器人、要它做什么，然后用 build_custom_driver 构建。"
+    "chatTitle": "自定义驱动智能体",
+    "chatSubtitle": "说明机器人和驱动要做什么。它会询问缺少的信息，然后构建并保存驱动。",
+    "chatPlaceholder": "描述驱动：机器人、协议、循环、设置、相机…",
+    "chatSuggestions": [
+      "在 ABR6 上正反向循环 Olink，48 个样本，开启相机",
+      "在 ABR6 上重复一个协议，开启错误图像捕获",
+      "在 ABR6 上运行一次协议并确认耗材摆放"
+    ]
   },
   "schedule": {
     "describe_daily": "每天 {{time}}",
@@ -742,7 +749,9 @@
     "who": "{{name}}（{{role}}）",
     "onlyOperator": "只有操作员或管理员可以确认。",
     "confirmed": "已确认。",
-    "cancelled": "已取消。"
+    "cancelled": "已取消。",
+    "buildDriverBody": "为 {{robot}} 构建并保存自定义驱动。如果机器人空闲，智能体会在触摸屏上点击设置步骤进行检查，然后关闭它打开的运行。不会启动任何运行。",
+    "buildDriver": "构建驱动"
   },
   "artifact": {
     "file": "文件 · {{ext}}",
