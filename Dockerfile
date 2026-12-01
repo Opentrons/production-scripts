@@ -23,6 +23,9 @@ COPY --chmod=0440 deploy/sudoers.d/abr-sandbox /etc/sudoers.d/abr-sandbox
 COPY --from=web /usr/local/bin/node /usr/local/bin/node
 COPY --from=web /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -sf ../lib/node_modules/@playwright/cli/playwright-cli.js /usr/local/bin/playwright-cli
+# Robot agents refuse to start without bwrap. Inside Docker it also needs user namespaces and a
+# procfs mount, which the default seccomp/AppArmor profiles block.
+RUN apt-get update && apt-get install -y --no-install-recommends bubblewrap && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY requirements.txt .

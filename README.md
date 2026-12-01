@@ -36,6 +36,8 @@ Each robot must accept connections on these endpoints:
 - Port `31950` for the robot HTTP API and the HLS camera stream.
 - SSH as `root@<robot-ip>` for the Weston journal, `/etc/VERSION.json`, protocol source downloads, memory samples, and browser terminals.
 
+On Linux, robot agents run their shell in a [bubblewrap](https://github.com/containers/bubblewrap) jail and refuse to start if `bwrap` is missing (`apt install bubblewrap`). The jail shares the network, makes the host read-only except the agent's workspace, and hides `~`, the state directory, `/tmp`, `.env`, `database/`, and other processes. macOS uses Seatbelt instead.
+
 ## Start the lab app
 
 Start the backend and frontend with one command:

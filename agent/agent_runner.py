@@ -2,6 +2,7 @@ import asyncio
 import glob
 import os
 import re
+import shlex
 import threading
 import traceback
 from datetime import datetime
@@ -10,7 +11,6 @@ from pathlib import Path
 from agents import Runner
 from agents.run import RunConfig
 from agents.sandbox import SandboxRunConfig
-from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 from openai.types.responses import ResponseTextDeltaEvent
 import requests, shutil, json
 
@@ -133,7 +133,7 @@ def _note(rec, line: str) -> None:
 
 
 async def _open_session(root: Path):
-    session = await UnixLocalSandboxClient().create(manifest=agent_setup.sandbox_manifest(root))
+    session = await agent_setup.RobotSandboxClient().create(manifest=agent_setup.sandbox_manifest(root))
     await session.start()
     return session
 
@@ -237,7 +237,7 @@ async def _error_agent(robot_ip: str, chat_id: str | None, rec) -> str:
     if rec is not None:
         rec["chat_id"] = chat_id
 
-    client = UnixLocalSandboxClient()
+    client = agent_setup.RobotSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
 
@@ -445,13 +445,10 @@ def ensure_playwright_cli() -> str:
     return cli
 
 
-async def _attach_odd(session, cdp_url: str) -> None:
+async def _attach_odd(session, cdp_url: str) -> asyncio.subprocess.Process:
+    """Attach playwright-cli in the agent's jail. Its daemon lives until the returned process is killed."""
     cli = ensure_playwright_cli()
-    result = await session.exec(cli, "attach", f"--cdp={cdp_url}")
-    if result.ok():
-        return
-    detail = (result.stderr or result.stdout).decode("utf-8", errors="replace").strip()
-    raise RuntimeError(f"playwright-cli attach failed ({result.exit_code}): {detail}")
+    return await agent_setup.keep_open(session, shlex.join([cli, "attach", f"--cdp={cdp_url}"]))
 
 
 async def dashboard_agent(robot_ip: str, *, trigger: str | None = None):
@@ -490,10 +487,10 @@ async def _odd_agent(robot_ip: str, rec, title: str, agent, prompt: str, *, watc
     if rec is not None:
         rec["chat_id"] = chat_id
 
-    client = UnixLocalSandboxClient()
+    client = agent_setup.RobotSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
     await session.start()
-    await _attach_odd(session, f"http://{robot_ip}:9223")
+    daemon = await _attach_odd(session, f"http://{robot_ip}:9223")
     watcher = None
     try:
         result = Runner.run_streamed(
@@ -526,6 +523,9 @@ async def _odd_agent(robot_ip: str, rec, title: str, agent, prompt: str, *, watc
             await session.exec("playwright-cli", "detach")
         except Exception:
             traceback.print_exc()
+        if daemon.returncode is None:
+            daemon.kill()
+        await daemon.wait()
 
 
 async def driver_agent(robot_ip: str, root: Path, prompt: str, *, trigger: str | None = None) -> str:
@@ -580,7 +580,7 @@ async def general_agent(robot_ip: str, prompt: str | None = None, *, trigger: st
         if rec is not None:
             rec["chat_id"] = chat_id
 
-        client = UnixLocalSandboxClient()
+        client = agent_setup.RobotSandboxClient()
         session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
         await session.start()
 
