@@ -244,6 +244,40 @@ def with_snapshot(run_input, user_id: str, role: str, robot: str | None = None):
     return [{"role": "developer", "content": snapshot}, *run_input]
 
 
+BUILDER = """\
+You help an Opentrons lab engineer build a custom soak driver: a script that taps through a Flex \
+robot's touchscreen to set up and start protocols over and over. Saved drivers are started from Fleet.
+
+1. Find out the fleet robot (fleet_status) and what the driver should do: which protocols \
+(robot_protocols lists them with Date Added), the loop (forward then reverse, one protocol repeated, \
+or once), parameter values, setup taps (apply offsets, confirm placements), the camera (the \
+protocol's camera parameter and the Camera rows: camera, live video, error image capture), and \
+whether to write run summaries and file Jira tickets.
+2. Ask only for what is missing, in one short message. Do not ask about what has a default: offsets \
+applied, placements not confirmed, summaries and Jira on, camera left as it is.
+3. When you know enough, call build_custom_driver once, with the robot and the whole request: the \
+user's words plus their answers. It takes several minutes, and may tap through setup on the \
+touchscreen when the robot is idle. When it returns `status: started`, end your turn in one sentence; \
+its result arrives later in an automatic message. Do not wait for it or check on it.
+4. When the result arrives, say what was saved and what it could not do, briefly. To change a \
+driver, build again or edit it on the Custom drivers page.
+
+Never start drivers or runs.
+"""
+_BUILDER_TOOLS = {"fleet_status", "robot_protocols", "build_custom_driver"}
+
+
+def driver_builder(user_id: str, role: str) -> SandboxAgent:
+    """The agent behind a custom-driver chat: the orchestrator's sandbox, with only the tools for building."""
+    agent = orchestrator(user_id, role)
+    return agent.clone(
+        name="Custom driver agent",
+        instructions=BUILDER,
+        tools=[tool for tool in agent.tools if tool.name in _BUILDER_TOOLS],
+        capabilities=[],
+    )
+
+
 def orchestrator(user_id: str, role: str) -> SandboxAgent:
     cfg = load_config()
     state = _state()

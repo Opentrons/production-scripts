@@ -390,7 +390,7 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
     from agents.sandbox import SandboxRunConfig
 
     from abr_orchestrator import store
-    from abr_orchestrator.agent import orchestrator, with_snapshot
+    from abr_orchestrator.agent import driver_builder, orchestrator, with_snapshot
     from abr_orchestrator.context_meter import ContextMeter
     from abr_orchestrator.sandbox import client as sandbox_client
 
@@ -429,7 +429,8 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
             for part in lead_parts:
                 yield emit(part)
             ctx = _context(user, conv_id)
-            agent = orchestrator(user.id, user.role)
+            build = driver_builder if isinstance(conv, dict) and conv.get("agent") == "custom_driver" else orchestrator
+            agent = build(user.id, user.role)
             run_input, extra_denied = await _resume_approval(run_input, agent, user, state_dir, conv_id)
             denied.update(extra_denied)
             for call_id in denied:

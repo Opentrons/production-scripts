@@ -162,6 +162,8 @@ _MIGRATIONS: list[list] = [
         "CREATE INDEX IF NOT EXISTS idx_conversations_owner ON conversations(owner_id, updated_at)",
         "CREATE INDEX IF NOT EXISTS idx_robot_notes_owner ON robot_notes(owner_id, robot)",
     ],
+    # 11: the agent a chat talks to. NULL is the orchestrator; "custom_driver" builds custom drivers.
+    ["ALTER TABLE conversations ADD COLUMN agent TEXT"],
 ]
 
 _SESSION_HOURS = 8
@@ -277,7 +279,7 @@ def _conv_id(conv) -> str | None:
 
 
 def required_roles_for(name: str) -> list[str]:
-    if name == "file_ticket":
+    if name in ("file_ticket", "build_custom_driver"):
         return ["developer", "operator", "admin"]
     if name == "save_robot_note":
         return ["manager", "developer", "operator", "admin"]
@@ -295,8 +297,8 @@ def _user_message_text(message: dict) -> str:
     return "".join(bits)
 
 
-def ensure_conversation(state_dir: Path, conv_id: str, robot: str | None, *, owner: str) -> dict:
-    """The robot is only set when the chat is created; a chat never moves to another robot.
+def ensure_conversation(state_dir: Path, conv_id: str, robot: str | None, *, owner: str, agent: str | None = None) -> dict:
+    """The robot and agent are only set when the chat is created; a chat never moves to another robot.
     The client picks the id, so an id that is someone else's chat is not found."""
     if not conv_id or not isinstance(conv_id, str) or len(conv_id) > 200:
         raise StoreError("bad conversation id", 400)
@@ -304,8 +306,8 @@ def ensure_conversation(state_dir: Path, conv_id: str, robot: str | None, *, own
     con = _db(state_dir)
     try:
         con.execute(
-            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at, robot, owner_id) VALUES (?,NULL,?,?,?,?)",
-            (conv_id, now, now, robot, owner),
+            "INSERT OR IGNORE INTO conversations (id, title, created_at, updated_at, robot, owner_id, agent) VALUES (?,NULL,?,?,?,?,?)",
+            (conv_id, now, now, robot, owner, agent),
         )
         row = con.execute("SELECT * FROM conversations WHERE id=? AND owner_id=?", (conv_id, owner)).fetchone()
     finally:

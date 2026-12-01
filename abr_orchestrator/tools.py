@@ -478,6 +478,17 @@ async def apply_driver_fix(ctx: RunContextWrapper[OrchestratorContext], fix_id: 
     return _json(done)
 
 
+async def robot_protocols(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
+    """Every protocol on a fleet robot (e.g. "abr6") as its touchscreen lists them: name and Date Added,
+    newest first. Several protocols often share a name; the Date Added tells them apart."""
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    async with httpx.AsyncClient() as client:
+        return json.dumps(await robots_api.protocol_list(_robot_ip(robot), client))
+
+
 async def build_custom_driver(ctx: RunContextWrapper[OrchestratorContext], robot: str, request: str) -> str:
     """Deploy the custom-driver agent to build a soak driver for a fleet robot (e.g. "abr6") from what the
     user asked: which protocols, the loop, setup taps, camera, and parameter values. Pass the request in the
@@ -691,6 +702,7 @@ _ALL = [
     function_tool(fix_driver),
     function_tool(apply_driver_fix, needs_approval=True),
     function_tool(fix_screen, needs_approval=True),
+    function_tool(robot_protocols),
     function_tool(build_custom_driver, needs_approval=True),
     function_tool(robot_notes),
     function_tool(save_robot_note, needs_approval=True),
