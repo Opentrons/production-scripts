@@ -68,6 +68,7 @@ export function CustomDriversPage() {
       <PageHeader
         title={t("customDrivers.title")}
         subtitle={t("customDrivers.subtitle")}
+        help="customDrivers"
         actions={
           canEdit && (
             <div className="flex gap-2">
@@ -101,7 +102,7 @@ export function CustomDriversPage() {
                   ? `${t(`customDrivers.loop_${driver.spec.loop}`)} · ${driver.spec.legs.map((leg) => `${leg.protocol} (${leg.date_added})`).join(" · ")}`
                   : t("customDrivers.agentCode")}
               </StyledText>
-              <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("customDrivers.startFromFleet")}</StyledText>
+              <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("customDrivers.startFromRobot")}</StyledText>
               {canEdit && (
                 <div className="mt-1 flex flex-wrap gap-2">
                   {driver.kind === "spec" && (
@@ -158,7 +159,7 @@ export function CustomDriverEditorPage() {
   else if (driverId && (!found || !found.spec)) problem = <Banner type="error">{t("customDrivers.notFound")}</Banner>;
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title={driverId ? t("customDrivers.editTitle") : t("customDrivers.newTitle")} subtitle={found?.name} />
+      <PageHeader title={driverId ? t("customDrivers.editTitle") : t("customDrivers.newTitle")} subtitle={found?.name} help="customDrivers" />
       <div className="mx-auto grid max-w-3xl gap-5 px-4 py-5 md:px-6">
         {problem ?? <Editor key={driverId || "new"} driver={found} />}
         {problem && <Link to="/drivers" className="text-sm text-primary hover:underline">{t("customDrivers.backToList")}</Link>}

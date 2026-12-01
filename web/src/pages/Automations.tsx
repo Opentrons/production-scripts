@@ -83,6 +83,7 @@ export function AutomationsPage() {
       <PageHeader
         title={t("automations.title")}
         subtitle={t("automations.subtitle")}
+        help="automations"
         actions={canEdit && <PrimaryButton onClick={() => void navigate({ to: "/automations/new" })}>{t("automations.new")}</PrimaryButton>}
       />
       <div className="px-4 py-5 md:px-6">

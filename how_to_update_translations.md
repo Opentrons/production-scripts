@@ -44,6 +44,7 @@ Groups in both files:
 | `artifact` | Artifact panel |
 | `protocol` | Protocol download |
 | `tools` | Labels on agent tool steps |
+| `help` | Text in the question-mark help popovers. Each topic's **Learn more** link is in `web/src/lib/help.ts` |
 
 Suggestion chips are arrays under `chat.suggestions`, one array per role (`manager`, `developer`, `operator`, `admin`). The chip text is what gets sent as the user's question, so keep each Chinese chip a question someone would actually ask.
 

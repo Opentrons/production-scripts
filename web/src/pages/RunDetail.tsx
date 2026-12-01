@@ -144,6 +144,7 @@ export function RunDetailPage() {
     <div className="h-full overflow-auto">
       <PageHeader
         title={t("run.driverTitle", { robot: robotLabel })}
+        help="driverRun"
         subtitle={
           <>
             <span className="font-mono">{row.run_id.slice(0, 8)}</span> · {t("run.script", { id: row.script_id })} · <span className="nums">{localTime(row.started_at || row.created_at)}</span>

@@ -5,8 +5,10 @@ import { useTranslation } from "react-i18next";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { api } from "../lib/api";
+import type { HelpTopic } from "../lib/help";
 import { robotName } from "../lib/robot";
 import { LIVE_TAB, usePanel, type PanelTab } from "../panel";
+import { FeatureHelp } from "./FeatureHelp";
 import { OddScreen } from "./OddScreen";
 import { TerminalTab } from "./TerminalTab";
 
@@ -93,10 +95,13 @@ const Row = forwardRef<HTMLButtonElement, RowProps>(function Row({ icon, label, 
   );
 });
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, help, children }: { title: string; help?: HelpTopic; children: ReactNode }) {
   return (
     <section className="mb-5">
-      <h3 className="mb-1 px-2 text-[12px] text-muted-foreground">{title}</h3>
+      <div className="mb-1 flex items-center gap-1 px-2">
+        <h3 className="text-[12px] text-muted-foreground">{title}</h3>
+        {help && <FeatureHelp topic={help} />}
+      </div>
       <div className="grid">{children}</div>
     </section>
   );
@@ -130,7 +135,7 @@ function Home({ liveCount }: { liveCount: number }) {
           ))}
         </Section>
       )}
-      <Section title={t("panel.onFleet")}>
+      <Section title={t("panel.onFleet")} help="sidePanel">
         <Row
           icon={<Activity />}
           label={t("panel.activity")}

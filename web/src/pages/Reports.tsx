@@ -33,7 +33,7 @@ export function ReportsPage() {
   return (
     <div className="relative flex h-full">
       <div className="min-w-0 flex-1 overflow-auto">
-        <PageHeader title={t("reports.title")} subtitle={t("reports.subtitle")} />
+        <PageHeader title={t("reports.title")} subtitle={t("reports.subtitle")} help="reports" />
         <div className="px-6 py-5">
           <div className="flex gap-2">
             <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("reports.search")} className="max-w-md bg-card" />
