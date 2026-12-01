@@ -18,6 +18,8 @@ SCREEN_AGENTS_PER_STEP = 2
 RTP = json.loads(os.environ.get("ABR_RTP") or "{}")
 CREATE_RUN = "the run with the automation's parameter values"
 _PROTOCOL_ROUTE = re.compile(r"#/protocols/([0-9a-fA-F-]{36})")
+# "Labware Offsets" before 10.2, "Labware offsets" from 10.2.
+_OFFSETS_ROW = re.compile(r"^Labware offsets$", re.IGNORECASE)
 
 
 def create_run(robot_ip, protocol_id, values) -> str:
@@ -45,6 +47,13 @@ class StepError(RuntimeError):
     """A launch control never appeared, even after screen agents."""
 
 
+class _Act:
+    """A launch step that is more than one tap: the Launch method doing it."""
+
+    def __init__(self, method):
+        self.method = method
+
+
 class Launch:
     def __init__(
         self,
@@ -68,7 +77,8 @@ class Launch:
         self.step = None  # label of the step in progress, for the driver checkpoint
 
     def steps(self):
-        """(label, target) in tap order. A target is text, or a callable returning a locator."""
+        """(label, target) in tap order. A target is text, a callable returning a locator, an _Act
+        for a step that is more than one tap, or None to create the run over HTTP."""
         page, ms = self.page, STEP_TIMEOUT_S * 1000
         steps = [
             (
@@ -85,20 +95,26 @@ class Launch:
             if self.confirm_values:
                 steps.append(("Confirm values", "Confirm values"))
         if self.apply_offsets:
-            steps += [("Labware Offsets", "Labware Offsets"), ("Apply offsets", "Apply offsets")]
+            steps += [
+                ("Labware offsets", lambda: page.get_by_text(_OFFSETS_ROW).first),
+                ("Apply offsets", _Act(self._apply_offsets)),
+            ]
         steps += [
             ("the play button", lambda: page.get_by_role("button", name="play")),
             ("Start run", lambda: page.get_by_role("button", name="Start run").first),
         ]
         if self.proceed_to_run:
-            steps.append(("Proceed to run", lambda: page.get_by_role("button", name="Proceed to run").first))
+            steps.append(("Proceed to run", _Act(self._proceed_to_run)))
         return steps
 
     async def run(self):
         for label, target in self.steps():
             self.step = label
+            print(f"launching {self.protocol_name!r}: {label}", flush=True)
             if target is None:
                 await self._create_run()
+            elif isinstance(target, _Act):
+                await self._retry(label, target.method)
             else:
                 await self._tap(label, target)
         self.step = None
@@ -113,13 +129,40 @@ class Launch:
         print(f"created run {run_id} of {self.protocol_name!r} with {self.rtp}", flush=True)
         await goto_route(self.page, f"#/runs/{run_id}/setup")
 
+    async def _apply_offsets(self):
+        """Tap Apply offsets. From 10.2 the robot applies them itself and the screen says
+        "Offsets applied" instead, so go back to the setup list."""
+        page, ms = self.page, STEP_TIMEOUT_S * 1000
+        apply = page.get_by_text("Apply offsets", exact=True).first
+        applied = page.get_by_text("Offsets applied", exact=True).first
+        await apply.or_(applied).first.wait_for(state="visible", timeout=ms)
+        if await apply.is_visible():
+            await tap(page, apply, timeout=ms)
+        else:
+            await tap(page, page.get_by_role("button").first, timeout=ms)
+
+    async def _proceed_to_run(self):
+        """Tap Proceed to run. A protocol without that step (ABR6's Olink on 10.2) goes from Start run
+        straight to the run screen, whose pause button means the run is going."""
+        page, ms = self.page, STEP_TIMEOUT_S * 1000
+        proceed = page.get_by_role("button", name="Proceed to run").first
+        await proceed.or_(page.get_by_role("button", name="pause")).first.wait_for(state="visible", timeout=ms)
+        if await proceed.is_visible():
+            await tap(page, proceed, timeout=ms)
+
     async def _tap(self, label, target):
+        async def once():
+            found = target() if callable(target) else target
+            if inspect.isawaitable(found):
+                found = await found
+            await tap(self.page, found, timeout=STEP_TIMEOUT_S * 1000)
+
+        await self._retry(label, once)
+
+    async def _retry(self, label, step):
         for attempt in range(SCREEN_AGENTS_PER_STEP + 1):
             try:
-                found = target() if callable(target) else target
-                if inspect.isawaitable(found):
-                    found = await found
-                await tap(self.page, found, timeout=STEP_TIMEOUT_S * 1000)
+                await step()
                 return
             except PlaywrightTimeoutError:
                 if attempt == SCREEN_AGENTS_PER_STEP:

@@ -203,7 +203,7 @@ Configure `Launch` keyword arguments to match how the protocol's setup screens b
 |---|---|---|
 | `confirm_values` | `True` | Tap **Confirm values** during setup |
 | `apply_offsets` | `True` | Open **Labware Offsets** and tap **Apply offsets** |
-| `proceed_to_run` | `True` | Tap **Proceed to run** after **Start run** |
+| `proceed_to_run` | `True` | Tap **Proceed to run** after **Start run**, if it comes up before the run screen |
 | `setup_steps` | `[]` | Extra taps after **Start setup**, such as CSV pickers or back buttons |
 
 `abr1` and `abr2` use `setup_steps` to pick a CSV file. Protocols that skip confirmation, offsets, or the proceed screen set the matching flag to `False`.
