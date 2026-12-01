@@ -39,6 +39,7 @@ _ALL = {
     "fix_screen",
     "robot_notes",
     "save_robot_note",
+    "ask_question",
 }
 _IP = "10.14.19.116"
 _USER = "ada"
@@ -86,6 +87,29 @@ def _robot_protocol(tmp, tools, store, manager):
     assert out["artifact"]["filename"] == "12_Illumina.py" and out["artifact"]["title"] == "abr12 · Illumina RNA"
     doc = store.get_artifact(tmp, out["artifact"]["id"], owner=_USER)
     assert doc["content"] == "metadata = {}\n" and doc["filename"] == "12_Illumina.py"
+
+
+def _ask_question(tools):
+    questions = [
+        tools.Question(id="robot", prompt="Which robot?", options=[
+            tools.QuestionOption(id="abr6", label="abr6"), tools.QuestionOption(id="abr10", label="abr10")]),
+        tools.Question(id="logs", prompt="Which logs?", allow_multiple=True, options=[
+            tools.QuestionOption(id="api", label="api.log"), tools.QuestionOption(id="serial", label="serial.log")]),
+    ]
+    ctx = _ctx("manager")
+    assert json.loads(_call(tools.ask_question, ctx, questions)) == {"outcome": "skipped"}, "no reply is a skip"
+    ctx.context.answers = {"outcome": "answered", "answers": [
+        {"question_id": "robot", "selected_option_ids": ["abr6", "abr10", "nope"]},
+        {"question_id": "logs", "selected_option_ids": ["api", "serial"], "other": "  weston.log "},
+        {"question_id": "unknown", "selected_option_ids": ["x"]},
+    ]}
+    assert json.loads(_call(tools.ask_question, ctx, questions)) == {"outcome": "answered", "answers": [
+        {"question_id": "robot", "selected_option_ids": ["abr6"]},
+        {"question_id": "logs", "selected_option_ids": ["api", "serial"], "other": "weston.log"},
+    ]}
+    assert ctx.context.answers is None, "a reply answers one call only"
+    ctx.context.answers = {"outcome": "skipped"}
+    assert json.loads(_call(tools.ask_question, ctx, questions)) == {"outcome": "skipped"}
 
 
 def _driver_repair(tmp, tools, adapters, developer, operator, manager):
@@ -322,9 +346,11 @@ def main():
         assert developer_tools == _ALL - {"cancel_run", "fix_screen"}
         assert operator_tools == _ALL and admin == _ALL
         approved = {tool.name for tool in tools.tools_for("operator") if tool.needs_approval}
-        assert approved == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen", "build_custom_driver", "save_robot_note"}
+        assert approved == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen", "build_custom_driver", "save_robot_note", "ask_question"}
         assert store.required_roles_for("save_robot_note") == list(tools._ROLES)
         assert store.required_roles_for("build_custom_driver") == ["developer", "operator", "admin"]
+        assert store.required_roles_for("ask_question") == list(tools._ROLES)
+        _ask_question(tools)
 
         from agents import RunContextWrapper
 

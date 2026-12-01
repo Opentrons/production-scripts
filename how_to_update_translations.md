@@ -41,6 +41,7 @@ Groups in both files:
 | `ask` | Ask-the-agent dialog |
 | `stop` | Stop-driver dialog |
 | `approval` | Approval cards |
+| `question` | The dialog where the assistant asks you multiple-choice questions |
 | `artifact` | Artifact panel |
 | `protocol` | Protocol download |
 | `tools` | Labels on agent tool steps |

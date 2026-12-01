@@ -108,12 +108,14 @@ def approval_call(item) -> tuple[str, str, dict]:
 
 
 def approval_response_in(message: dict) -> dict | None:
-    """Prefer a tool part's approval.id; otherwise a message approval field."""
+    """Prefer a tool part's approval.id; otherwise a message approval field.
+    A message can carry earlier decisions too (their tools already ran), so the part still in
+    approval-responded is the one just decided."""
     if not isinstance(message, dict):
         return None
-    for part in message.get("parts") or message.get("content") or []:
-        if not isinstance(part, dict):
-            continue
+    parts = [part for part in message.get("parts") or message.get("content") or [] if isinstance(part, dict)]
+    parts.sort(key=lambda part: part.get("state") != "approval-responded")
+    for part in parts:
         approval = part.get("approval")
         if isinstance(approval, dict) and "id" in approval and "approved" in approval:
             return {"approvalId": approval["id"], "approved": bool(approval["approved"])}
@@ -444,6 +446,8 @@ async def stream_turn(conv, user, run_input, request, state: TurnState, denied_c
             for part in lead_parts:
                 yield emit(part)
             ctx = _context(user, conv_id)
+            if isinstance(run_input, tuple):
+                ctx.answers = run_input[1].get("answers")
             build = driver_builder if isinstance(conv, dict) and conv.get("agent") == "custom_driver" else orchestrator
             agent = build(user.id, user.role)
             run_input, extra_denied, decided = await _resume_approval(run_input, agent, user, state_dir, conv_id)

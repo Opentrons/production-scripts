@@ -102,6 +102,11 @@ def main():
     }
     assert stream.approval_response_in(message) == {"approvalId": "from-tool", "approved": True}
     assert stream.approval_response_in({"approval": {"approvalId": "body", "approved": False}})["approvalId"] == "body"
+    later = {"parts": [
+        {"type": "tool-ask_question", "state": "output-available", "approval": {"id": "answered", "approved": True}},
+        {"type": "tool-build_custom_driver", "state": "approval-responded", "approval": {"id": "just-now", "approved": False}},
+    ]}
+    assert stream.approval_response_in(later) == {"approvalId": "just-now", "approved": False}, "an earlier decision is not resent"
     assert stream.text_of(message) == "ok"
     assert stream.sse({"type": "finish"}).startswith("data:")
 

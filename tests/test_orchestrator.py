@@ -68,7 +68,7 @@ def main():
         assert op.model == cfg.model_id and mgr.model == cfg.model_id
         assert op.model_settings.reasoning.effort == cfg.reasoning_effort
         assert [tool.name for tool in op.tools] == [tool.name for tool in tools_for("operator")]
-        assert {tool.name for tool in op.tools if tool.needs_approval} == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen", "build_custom_driver", "save_robot_note"}
+        assert {tool.name for tool in op.tools if tool.needs_approval} == {"cancel_run", "file_ticket", "apply_driver_fix", "fix_screen", "build_custom_driver", "save_robot_note", "ask_question"}
         hidden = {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"}
         assert hidden.isdisjoint({tool.name for tool in mgr.tools})
         assert [type(cap) for cap in op.capabilities] == [_ReadShell, Skills]
