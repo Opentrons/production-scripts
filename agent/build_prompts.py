@@ -777,14 +777,17 @@ def build_custom_driver_system_prompt(*, odd: bool, allow_code: bool) -> str:
             The session is attached to the robot's touchscreen over CDP.
             Open `.agents/playwright-cli/SKILL.md` before any snapshot or
             click, and `.agents/opentrons-odd/SKILL.md` for the screen map.
-            Do not `open`, `close` or `detach`. Use it only to check that the
-            controls the driver will tap exist with that text: open the
-            protocol, tap "Start setup", look, and back out.
-            Never tap the play button, "Start run", "Proceed to run", "Home",
-            "Restart", "Recalibrate", "Drop tips", "Attach", "Detach",
-            "Device reset", Wi-Fi or network settings, and never confirm
-            camera preferences or values. A run you open by tapping "Start
-            setup" is closed for you afterwards.
+            Do not `open`, `close` or `detach`. Use it to check that the
+            controls the driver will tap exist with that text. You may open
+            the protocol, tap "Start setup", tap "Confirm values" with the
+            values as they are, and open setup rows such as "Labware offsets"
+            and "Camera" to read them, then back out. That run is yours and is
+            closed for you afterwards.
+            Never tap the play button, "Start run", "Proceed to run", "Apply
+            offsets", "Confirm placements", "Confirm preferences", or a Camera
+            row's toggle; never tap "Home", "Restart", "Recalibrate", "Drop
+            tips", "Attach", "Detach", "Device reset", Wi-Fi or network
+            settings. Never touch a run you did not open.
         """
         if odd
         else """
