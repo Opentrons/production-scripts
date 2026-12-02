@@ -101,6 +101,31 @@ def test_download_when_missing():
             ripgrep._download = real_download
 
 
+def test_download_error_names_the_url():
+    with tempfile.TemporaryDirectory() as tmp:
+        bin_dir = Path(tmp) / "bin"
+
+        def boom(dest: Path) -> Path:
+            raise RuntimeError("failed to download ripgrep from https://github.com/example/rg.tgz: HTTP Error 404: Not Found")
+
+        real_download = ripgrep._download
+        ripgrep._download = boom
+        try:
+
+            def check():
+                try:
+                    ripgrep.ensure_ripgrep(bin_dir=bin_dir)
+                except RuntimeError as exc:
+                    assert "HTTP Error 404" in str(exc)
+                    assert "github.com" in str(exc)
+                else:
+                    raise AssertionError("expected download failure")
+
+            _with_env("/usr/bin:/bin", check)
+        finally:
+            ripgrep._download = real_download
+
+
 def main():
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

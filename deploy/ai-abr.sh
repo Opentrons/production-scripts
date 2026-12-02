@@ -57,6 +57,29 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 chmod 600 "$ENV_FILE"
 
+# Chat creates a sandbox on every turn and looks for `rg`. If it is missing, the
+# orchestrator tries to download ripgrep from GitHub, which often 404s or hangs
+# on this office network and fails the turn.
+if ! command -v rg >/dev/null 2>&1; then
+    copied=""
+    for path in \
+        /usr/local/bin/rg \
+        /usr/share/code/resources/app/node_modules/@vscode/ripgrep/bin/rg \
+        /root/.vscode-server/cli/servers/*/server/node_modules/@vscode/ripgrep/bin/rg
+    do
+        if [ -x "$path" ]; then
+            install -D -m 755 "$path" /usr/local/bin/rg
+            copied="$path"
+            break
+        fi
+    done
+    if [ -n "$copied" ]; then
+        echo "Installed rg to /usr/local/bin/rg from $copied"
+    else
+        echo "Warning: rg is not on PATH. Chat will still start, but the sandbox cannot use ripgrep until it is installed."
+    fi
+fi
+
 if [ -n "$UV_BIN" ] && [ -x "$UV_BIN" ]; then
     if [ ! -x "$VENV_DIR/bin/python" ]; then
         "$UV_BIN" venv --python "$PYTHON" "$VENV_DIR"
