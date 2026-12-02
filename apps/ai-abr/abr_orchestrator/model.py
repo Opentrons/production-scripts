@@ -67,21 +67,30 @@ def _pick(raw: dict[str, str], *names: str) -> str | None:
     return None
 
 
+def _env(*names: str) -> str | None:
+    """First non-empty environment value, after stripping whitespace."""
+    for name in names:
+        val = os.environ.get(name)
+        if val and val.strip():
+            return val.strip()
+    return None
+
+
 def load_config(path: Path | None = None) -> Config:
     _load_env()
     if path is None:
         env = os.environ.get("ABR_ORCHESTRATOR_CONFIG")
         path = Path(env) if env else _repo() / "deploy/config-examples/orchestrator.yaml"
     raw = _parse(Path(path).read_text())
-    base = os.environ.get("ABR_BEDROCK_BASE_URL") or _pick(raw, "model.base_url", "base_url")
-    provider = _pick(raw, "model.provider", "provider")
-    model_id = _pick(raw, "model.model_id", "model_id")
+    base = _env("ABR_BEDROCK_BASE_URL", "OPENAI_BASE_URL") or _pick(raw, "model.base_url", "base_url")
+    provider = _env("ABR_MODEL_PROVIDER") or _pick(raw, "model.provider", "provider")
+    model_id = _env("OPENAI_MODEL", "ABR_MODEL_ID") or _pick(raw, "model.model_id", "model_id")
     if not provider or not base or not model_id:
         raise ValueError("orchestrator config needs provider, base_url, and model_id")
     fields: dict = {"provider": provider, "base_url": base, "model_id": model_id}
     for name, val in (
         ("reasoning_effort", _pick(raw, "model.reasoning_effort", "reasoning_effort")),
-        ("api", _pick(raw, "model.api", "api")),
+        ("api", _env("ABR_MODEL_API", "OPENAI_API") or _pick(raw, "model.api", "api")),
         ("local_dir", _pick(raw, "tracing.local_dir", "local_dir")),
     ):
         if val:
@@ -118,8 +127,8 @@ def configure_model(cfg: Config) -> str:
     _load_env()
     if not os.environ.get("OPENAI_API_KEY"):
         raise RuntimeError("OPENAI_API_KEY is not set")
-    if cfg.api != "responses":
-        raise ValueError("api must be responses")
+    if cfg.api not in {"responses", "chat_completions"}:
+        raise ValueError("api must be responses or chat_completions")
     client = AsyncOpenAI(
         base_url=cfg.base_url,
         api_key=os.environ["OPENAI_API_KEY"],
@@ -127,7 +136,7 @@ def configure_model(cfg: Config) -> str:
         max_retries=cfg.max_retries,
     )
     set_default_openai_client(client, use_for_tracing=False)
-    set_default_openai_api("responses")
+    set_default_openai_api(cfg.api)
     # The client above is shared by every sub-agent, so they must use its model id too.
     from agent import agent_model
 
