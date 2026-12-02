@@ -58,7 +58,9 @@ fi
 chmod 600 "$ENV_FILE"
 
 if [ -n "$UV_BIN" ] && [ -x "$UV_BIN" ]; then
-    "$UV_BIN" venv --python "$PYTHON" "$VENV_DIR"
+    if [ ! -x "$VENV_DIR/bin/python" ]; then
+        "$UV_BIN" venv --python "$PYTHON" "$VENV_DIR"
+    fi
     "$UV_BIN" pip install --python "$VENV_DIR/bin/python" -r "$AI_ABR_ROOT/requirements.txt"
 else
     if [ ! -x "$VENV_DIR/bin/python" ]; then
@@ -77,6 +79,7 @@ Wants=network-online.target
 Type=simple
 User=root
 WorkingDirectory=$AI_ABR_ROOT
+EnvironmentFile=-$ENV_FILE
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONPATH=$AI_ABR_ROOT
 Environment=ABR_REPO=$AI_ABR_ROOT

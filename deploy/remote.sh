@@ -217,6 +217,18 @@ rsync -az --delete \
     "$REPOSITORY_ROOT/apps/ai-abr/" \
     "$REMOTE_TARGET:$REMOTE_ROOT/apps/ai-abr/"
 
+
+if [ -f "$REPOSITORY_ROOT/apps/ai-abr/.env" ]; then
+    echo "Updating remote AI-ABR .env..."
+    rsync -az -e "$RSYNC_SSH" \
+        "$REPOSITORY_ROOT/apps/ai-abr/.env" \
+        "$REMOTE_TARGET:$REMOTE_ROOT/apps/ai-abr/.env"
+    "${SSH_COMMAND[@]}" "${SSH_OPTIONS[@]}" "$REMOTE_TARGET" \
+        "chmod 600 '$REMOTE_ROOT/apps/ai-abr/.env'"
+else
+    echo "No local apps/ai-abr/.env; leaving the remote file unchanged."
+fi
+
 echo "Syncing deployment files..."
 rsync -az --delete -e "$RSYNC_SSH" \
     "$REPOSITORY_ROOT/deploy/" \

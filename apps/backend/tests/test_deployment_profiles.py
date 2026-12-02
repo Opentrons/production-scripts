@@ -113,8 +113,12 @@ def test_remote_sync_includes_ai_abr_and_excludes_env() -> None:
     assert "$REPOSITORY_ROOT/apps/ai-abr/" in ai_abr_sync
     assert "--exclude '.env'" in ai_abr_sync
     assert "--exclude '.venv/'" in ai_abr_sync
+    assert "Updating remote AI-ABR .env" in source
+    assert '"$REPOSITORY_ROOT/apps/ai-abr/.env"' in source
     assert "bash deploy/ai-abr.sh" in source
     assert "production-ai-abr.service" in source
+    ai_abr_sh = (REPOSITORY_ROOT / "deploy" / "ai-abr.sh").read_text(encoding="utf-8")
+    assert "EnvironmentFile=-$ENV_FILE" in ai_abr_sh
 
 
 def test_targeted_ai_abr_sync_does_not_replace_platform_apps() -> None:
@@ -122,6 +126,8 @@ def test_targeted_ai_abr_sync_does_not_replace_platform_apps() -> None:
     assert "$REPOSITORY_ROOT/apps/backend/" not in source
     assert "bash deploy/backend.sh" not in source
     assert "--exclude '.env'" in source
+    assert "Updating remote AI-ABR .env" in source
+    assert '"$REPOSITORY_ROOT/apps/ai-abr/.env"' in source
     assert "bash deploy/ai-abr.sh" in source
     assert "WEB_SKIP_BUILD=true" in source
     assert "bash deploy/web.sh" in source
