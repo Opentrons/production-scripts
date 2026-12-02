@@ -199,7 +199,7 @@ make build
 
 ### 远程一键部署
 
-默认服务器为 `root@192.168.6.55`，默认安装目录为 `/opt/production-platform`。部署命令会先构建前端，然后通过 SSH / rsync 同步代码和静态资源，安装 Duro API Key，重启 FastAPI systemd 服务，更新 Nginx，并执行健康检查。
+默认服务器为 `root@192.168.6.55`，默认安装目录为 `/opt/production-platform`。部署命令会先构建生产平台前端和 AI-ABR 前端，然后通过 SSH / rsync 同步代码和静态资源，安装 Duro API Key，重启 FastAPI 与 AI-ABR systemd 服务，更新 Nginx（含 `/ai-abr/` 反代），并执行健康检查。若只需更新 AI-ABR 而不覆盖平台其它应用，使用 `make deploy-ai-abr`。
 
 部署前需要：
 

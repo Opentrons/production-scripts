@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { withBase } from "./lib/api";
 
 export function useLiveFeed(enabled: boolean) {
   const client = useQueryClient();
@@ -8,7 +9,7 @@ export function useLiveFeed(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    const source = new EventSource("/api/live");
+    const source = new EventSource(withBase("/api/live"));
     source.onopen = () => setConnected("open");
     source.onerror = () => setConnected((state) => (state === "open" ? "down" : state));
     source.addEventListener("fleet", (event) => {

@@ -76,3 +76,52 @@ def test_remote_sync_excludes_local_backend_environment_files() -> None:
     backend_sync = source.split('echo "Syncing backend code', 1)[1].split('echo "Syncing frontend', 1)[0]
     assert "--exclude '.env'" in backend_sync
     assert "--exclude '.env.*'" in backend_sync
+
+
+def test_deploy_remote_builds_and_deploys_ai_abr() -> None:
+    result = subprocess.run(
+        ["make", "-n", "deploy-remote"],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "VITE_BASE_PATH=" in result.stdout
+    assert "apps/ai-abr/web" in result.stdout
+    assert "bash deploy/remote.sh" in result.stdout
+    assert "AI_ABR_PORT=" in result.stdout
+
+
+def test_deploy_ai_abr_is_targeted() -> None:
+    result = subprocess.run(
+        ["make", "-n", "deploy-ai-abr"],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "bash deploy/remote-ai-abr.sh" in result.stdout
+    assert "bash deploy/remote.sh" not in result.stdout
+    assert "bash deploy/backend.sh" not in result.stdout
+    assert "apps/backend/" not in result.stdout
+    assert "VITE_BASE_PATH=" in result.stdout
+
+
+def test_remote_sync_includes_ai_abr_and_excludes_env() -> None:
+    source = (REPOSITORY_ROOT / "deploy" / "remote.sh").read_text(encoding="utf-8")
+    ai_abr_sync = source.split('echo "Syncing AI-ABR application', 1)[1].split('echo "Syncing deployment files', 1)[0]
+    assert "$REPOSITORY_ROOT/apps/ai-abr/" in ai_abr_sync
+    assert "--exclude '.env'" in ai_abr_sync
+    assert "--exclude '.venv/'" in ai_abr_sync
+    assert "bash deploy/ai-abr.sh" in source
+    assert "production-ai-abr.service" in source
+
+
+def test_targeted_ai_abr_sync_does_not_replace_platform_apps() -> None:
+    source = (REPOSITORY_ROOT / "deploy" / "remote-ai-abr.sh").read_text(encoding="utf-8")
+    assert "$REPOSITORY_ROOT/apps/backend/" not in source
+    assert "bash deploy/backend.sh" not in source
+    assert "--exclude '.env'" in source
+    assert "bash deploy/ai-abr.sh" in source
+    assert "WEB_SKIP_BUILD=true" in source
+    assert "bash deploy/web.sh" in source

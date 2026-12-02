@@ -15,6 +15,7 @@ WEB_SKIP_BUILD="${WEB_SKIP_BUILD:-false}"
 SERVER_NAME="${SERVER_NAME:-_}"
 SSL_CERTIFICATE="${SSL_CERTIFICATE:-}"
 SSL_CERTIFICATE_KEY="${SSL_CERTIFICATE_KEY:-}"
+AI_ABR_PORT="${AI_ABR_PORT:-8765}"
 SITE_NAME="production-web-ui"
 DATA_CENTER_SITE_NAME="production-data-center-client"
 VERSION_SOURCE="$REPOSITORY_ROOT/apps/version.json"
@@ -34,6 +35,11 @@ if [ "$WEB_ENABLE_HTTPS" = "true" ]; then
         echo "Configured TLS certificate or private key does not exist"
         exit 1
     fi
+fi
+
+if [[ ! "$AI_ABR_PORT" =~ ^[0-9]+$ ]] || (( AI_ABR_PORT < 1 || AI_ABR_PORT > 65535 )); then
+    echo "AI_ABR_PORT must be a valid TCP port"
+    exit 1
 fi
 
 cd "$WEB_ROOT"
@@ -66,6 +72,39 @@ write_proxy_headers() {
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 300s;
         proxy_buffering off;
+EOF
+}
+
+write_upgrade_map() {
+    cat <<'EOF'
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+EOF
+}
+
+write_ai_abr_locations() {
+    cat <<EOF
+    location = /ai-abr {
+        return 301 /ai-abr/;
+    }
+
+    location /ai-abr/ {
+        proxy_pass http://127.0.0.1:$AI_ABR_PORT/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_buffering off;
+    }
+
 EOF
 }
 
@@ -120,6 +159,9 @@ if [ "$WEB_ENABLE_HTTPS" = "true" ]; then
     {
         cat <<EOF
 limit_req_zone \$binary_remote_addr zone=production_auth_login:10m rate=5r/m;
+EOF
+        write_upgrade_map
+        cat <<EOF
 
 server {
     listen $WEB_HTTP_PORT;
@@ -175,6 +217,9 @@ EOF
         cat <<EOF
     }
 
+EOF
+        write_ai_abr_locations
+        cat <<EOF
     location = /login {
         try_files /index.html =404;
     }
@@ -214,6 +259,9 @@ else
     {
         cat <<EOF
 limit_req_zone \$binary_remote_addr zone=production_auth_login:10m rate=5r/m;
+EOF
+        write_upgrade_map
+        cat <<EOF
 
 server {
     listen $WEB_HTTP_PORT;
@@ -251,6 +299,9 @@ EOF
         cat <<EOF
     }
 
+EOF
+        write_ai_abr_locations
+        cat <<EOF
     location = /login {
         try_files /index.html =404;
     }

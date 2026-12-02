@@ -22,7 +22,7 @@ import { ArtifactCard, ArtifactPanel } from "../components/Artifacts";
 import { ContextUsage } from "../components/ContextUsage";
 import { SubagentCard, SubagentHold, type SubagentState } from "../components/SubagentHold";
 import { Thinking } from "../components/Thinking";
-import { api } from "../lib/api";
+import { api, withBase } from "../lib/api";
 import { newId } from "../lib/id";
 import { robotName } from "../lib/robot";
 import { isSubAgent } from "../lib/tool-labels";
@@ -226,7 +226,7 @@ function Thread({
     id: conversationId,
     messages: initial as never,
     resume,
-    transport: new DefaultChatTransport({ api: "/api/chat", credentials: "same-origin", body: newRobot ? { robot: newRobot } : undefined }),
+    transport: new DefaultChatTransport({ api: withBase("/api/chat"), credentials: "same-origin", body: newRobot ? { robot: newRobot } : undefined }),
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {
       if (part.type !== "data-title") return;

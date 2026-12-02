@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPOSITORY_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+AI_ABR_ROOT="$REPOSITORY_ROOT/apps/ai-abr"
+AI_ABR_PORT="${AI_ABR_PORT:-8765}"
+UV_BIN="${UV_BIN:-$(command -v uv || true)}"
+SERVICE_NAME="production-ai-abr"
+SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
+STATE_DIR="${AI_ABR_STATE_DIR:-/var/lib/production-platform/ai-abr}"
+ENV_FILE="$AI_ABR_ROOT/.env"
+VENV_DIR="$AI_ABR_ROOT/.venv"
+PYTHON="${AI_ABR_PYTHON:-python3}"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "ai-abr.sh must run as root"
+    exit 1
+fi
+
+if [[ ! "$AI_ABR_PORT" =~ ^[0-9]+$ ]] || (( AI_ABR_PORT < 1 || AI_ABR_PORT > 65535 )); then
+    echo "AI_ABR_PORT must be a valid TCP port"
+    exit 1
+fi
+
+if [ ! -f "$AI_ABR_ROOT/web/dist/index.html" ]; then
+    echo "AI-ABR frontend is not built: $AI_ABR_ROOT/web/dist/index.html is missing"
+    exit 1
+fi
+
+if [ ! -f "$AI_ABR_ROOT/requirements.txt" ]; then
+    echo "AI-ABR requirements.txt is missing"
+    exit 1
+fi
+
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "Error: $PYTHON is required"
+    exit 1
+fi
+
+mkdir -p "$STATE_DIR"
+chmod 755 "$STATE_DIR"
+
+if [ ! -f "$ENV_FILE" ]; then
+    if [ -f "$AI_ABR_ROOT/example.env" ]; then
+        cp "$AI_ABR_ROOT/example.env" "$ENV_FILE"
+    else
+        touch "$ENV_FILE"
+    fi
+    # Camera clips need ffmpeg, which is not part of this host's production image.
+    if ! grep -q '^ABR_VIDEO_MONITOR=' "$ENV_FILE"; then
+        printf '\nABR_VIDEO_MONITOR=0\n' >> "$ENV_FILE"
+    else
+        sed -i 's/^ABR_VIDEO_MONITOR=.*/ABR_VIDEO_MONITOR=0/' "$ENV_FILE"
+    fi
+fi
+chmod 600 "$ENV_FILE"
+
+if [ -n "$UV_BIN" ] && [ -x "$UV_BIN" ]; then
+    "$UV_BIN" venv --python "$PYTHON" "$VENV_DIR"
+    "$UV_BIN" pip install --python "$VENV_DIR/bin/python" -r "$AI_ABR_ROOT/requirements.txt"
+else
+    if [ ! -x "$VENV_DIR/bin/python" ]; then
+        "$PYTHON" -m venv "$VENV_DIR"
+    fi
+    "$VENV_DIR/bin/pip" install -r "$AI_ABR_ROOT/requirements.txt"
+fi
+
+cat > "$SERVICE_FILE" <<UNIT
+[Unit]
+Description=AI-ABR orchestrator
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=$AI_ABR_ROOT
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=$AI_ABR_ROOT
+Environment=ABR_REPO=$AI_ABR_ROOT
+Environment=ABR_STATE_DIR=$STATE_DIR
+Environment=ABR_EMBED_RUNNER=1
+Environment=ABR_VIDEO_MONITOR=0
+ExecStart=$VENV_DIR/bin/uvicorn abr_orchestrator.api:app --host 127.0.0.1 --port $AI_ABR_PORT --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable "$SERVICE_NAME"
+systemctl restart "$SERVICE_NAME"
+systemctl --no-pager --lines=20 status "$SERVICE_NAME"
+
+for attempt in $(seq 1 30); do
+    if curl --fail --silent "http://127.0.0.1:$AI_ABR_PORT/api/health" >/dev/null; then
+        echo "AI-ABR deployed on 127.0.0.1:$AI_ABR_PORT (systemd $SERVICE_NAME)"
+        exit 0
+    fi
+    sleep 1
+done
+
+echo "AI-ABR health check failed after 30 seconds"
+systemctl --no-pager status "$SERVICE_NAME" || true
+journalctl -u "$SERVICE_NAME" -n 80 --no-pager || true
+exit 1
