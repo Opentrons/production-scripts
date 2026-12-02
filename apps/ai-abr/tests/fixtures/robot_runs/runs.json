@@ -1,0 +1,116 @@
+{
+  "data": [
+    {
+      "id": "completed-run",
+      "status": "succeeded",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-06T12:00:00.000000+00:00",
+      "startedAt": "2026-10-06T12:00:05.000000+00:00",
+      "completedAt": "2026-10-06T13:00:00.000000+00:00",
+      "errors": [],
+      "hasEverEnteredErrorRecovery": false
+    },
+    {
+      "id": "recovered-run",
+      "status": "succeeded",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-06T14:00:00.000000+00:00",
+      "startedAt": "2026-10-06T14:00:05.000000+00:00",
+      "completedAt": "2026-10-06T15:00:00.000000+00:00",
+      "errors": [],
+      "warnings": [],
+      "hasEverEnteredErrorRecovery": true
+    },
+    {
+      "id": "warnings-run",
+      "status": "succeeded",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-05T12:00:00.000000+00:00",
+      "startedAt": "2026-10-05T12:00:05.000000+00:00",
+      "completedAt": "2026-10-05T13:00:00.000000+00:00",
+      "errors": [],
+      "warnings": ["tip presence check"],
+      "hasEverEnteredErrorRecovery": false
+    },
+    {
+      "id": "failed-run",
+      "status": "failed",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-04T12:00:00.000000+00:00",
+      "startedAt": "2026-10-04T12:00:05.000000+00:00",
+      "completedAt": "2026-10-04T12:30:00.000000+00:00",
+      "errors": [{"detail": "stall", "errorType": "motion"}],
+      "hasEverEnteredErrorRecovery": true
+    },
+    {
+      "id": "running-run",
+      "status": "running",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-07T12:00:00.000000+00:00",
+      "startedAt": "2026-10-07T12:00:05.000000+00:00",
+      "completedAt": null,
+      "errors": [],
+      "hasEverEnteredErrorRecovery": false
+    },
+    {
+      "id": "paused-run",
+      "status": "paused",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-07T11:00:00.000000+00:00",
+      "startedAt": "2026-10-07T11:00:05.000000+00:00",
+      "completedAt": null,
+      "errors": [],
+      "hasEverEnteredErrorRecovery": false
+    },
+    {
+      "id": "finishing-run",
+      "status": "finishing",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-07T10:00:00.000000+00:00",
+      "startedAt": "2026-10-07T10:00:05.000000+00:00",
+      "completedAt": null,
+      "errors": [],
+      "hasEverEnteredErrorRecovery": false
+    },
+    {
+      "id": "recovery-run",
+      "status": "awaiting-recovery",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-07T09:00:00.000000+00:00",
+      "startedAt": "2026-10-07T09:00:05.000000+00:00",
+      "completedAt": null,
+      "errors": [{"detail": "no tip", "errorType": "tip"}],
+      "hasEverEnteredErrorRecovery": true
+    },
+    {
+      "id": "stopped-run",
+      "status": "stopped",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-03T12:00:00.000000+00:00",
+      "startedAt": "2026-10-03T12:00:05.000000+00:00",
+      "completedAt": "2026-10-03T12:10:00.000000+00:00",
+      "errors": [],
+      "hasEverEnteredErrorRecovery": false
+    },
+    {
+      "id": "idle-run",
+      "status": "idle",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-02T12:00:00.000000+00:00",
+      "startedAt": null,
+      "completedAt": null,
+      "errors": [],
+      "hasEverEnteredErrorRecovery": false
+    },
+    {
+      "id": "other-run",
+      "status": "queued",
+      "protocolId": "p-olink",
+      "createdAt": "2026-10-01T12:00:00.000000+00:00",
+      "startedAt": null,
+      "completedAt": null,
+      "errors": [],
+      "hasEverEnteredErrorRecovery": false
+    }
+  ]
+}
