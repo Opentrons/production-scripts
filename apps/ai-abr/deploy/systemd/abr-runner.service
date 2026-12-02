@@ -4,6 +4,8 @@ After=network-online.target
 
 [Service]
 User=abr
+WorkingDirectory=/opt/abr
+Environment=PYTHONPATH=/opt/abr
 Environment=ABR_STATE_DIR=/var/lib/abr
 Environment=ABR_REPO=/opt/abr
 Environment=ABR_ORCHESTRATOR_CONFIG=/etc/abr/orchestrator.yaml
