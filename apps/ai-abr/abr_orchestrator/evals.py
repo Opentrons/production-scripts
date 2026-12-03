@@ -230,9 +230,13 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     from abr_orchestrator.model import configure_model, load_config
+    from abr_runner.runner import _repo
 
     configure_model(load_config())
-    cases = [case for case in parse(CASES.read_text()) if not args.case or case["id"] in args.case]
+    cases_path = _repo() / "evals" / "cases.yaml"
+    if not cases_path.is_file():
+        cases_path = CASES
+    cases = [case for case in parse(cases_path.read_text()) if not args.case or case["id"] in args.case]
     grade = os.environ.get("ABR_EVAL_GRADER") == "1"
     failed = 0
     for case in cases:

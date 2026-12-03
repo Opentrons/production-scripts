@@ -131,3 +131,79 @@ def test_targeted_ai_abr_sync_does_not_replace_platform_apps() -> None:
     assert "bash deploy/ai-abr.sh" in source
     assert "WEB_SKIP_BUILD=true" in source
     assert "bash deploy/web.sh" in source
+
+
+@pytest.mark.parametrize("script_name", ["remote.sh", "remote-ai-abr.sh"])
+def test_ai_abr_rsync_preserves_logs_package_and_runtime_sandbox(script_name: str, tmp_path: Path) -> None:
+    source = (REPOSITORY_ROOT / "deploy" / script_name).read_text(encoding="utf-8")
+    ai_abr_sync = source.split('echo "Syncing AI-ABR application', 1)[1].split("if [ -f", 1)[0]
+    assert "--exclude 'logs/'" not in ai_abr_sync
+    assert "--exclude '/sandbox/logs/'" in ai_abr_sync
+    assert "--exclude '/sandbox/summaries/'" in ai_abr_sync
+    assert "--exclude '/sandbox/workspaces/'" in ai_abr_sync
+
+    # Run rsync locally with the exact --exclude flags from the deploy script.
+    excludes: list[str] = []
+    for line in ai_abr_sync.splitlines():
+        stripped = line.strip().rstrip("\\").strip()
+        if stripped.startswith("--exclude "):
+            excludes.extend(shlex.split(stripped))
+
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    (src / "logs").mkdir(parents=True)
+    (src / "logs" / "__init__.py").write_text("")
+    (src / "logs" / "log.py").write_text("# logs package\n")
+    (src / "sandbox" / "logs" / "latest").mkdir(parents=True)
+    (src / "sandbox" / "logs" / "latest" / "api.log").write_text("local runtime log\n")
+    (src / "sandbox" / "skills" / "demo").mkdir(parents=True)
+    (src / "sandbox" / "skills" / "demo" / "SKILL.md").write_text("skill\n")
+
+    # Pre-existing runtime files on the remote server must survive --delete.
+    (dst / "sandbox" / "logs" / "latest").mkdir(parents=True)
+    (dst / "sandbox" / "logs" / "latest" / "remote.log").write_text("keep\n")
+    (dst / "sandbox" / "summaries").mkdir(parents=True)
+    (dst / "sandbox" / "summaries" / "report.md").write_text("keep\n")
+    (dst / "sandbox" / "workspaces" / "active").mkdir(parents=True)
+    (dst / "sandbox" / "workspaces" / "active" / "run.json").write_text("{}\n")
+
+    subprocess.run(
+        ["rsync", "-az", "--delete", *excludes, f"{src}/", f"{dst}/"],
+        check=True,
+    )
+
+    assert (dst / "logs" / "__init__.py").is_file()
+    assert (dst / "logs" / "log.py").is_file()
+    assert (dst / "sandbox" / "skills" / "demo" / "SKILL.md").is_file()
+    assert not (dst / "sandbox" / "logs" / "latest" / "api.log").exists()
+    assert (dst / "sandbox" / "logs" / "latest" / "remote.log").read_text() == "keep\n"
+    assert (dst / "sandbox" / "summaries" / "report.md").read_text() == "keep\n"
+    assert (dst / "sandbox" / "workspaces" / "active" / "run.json").read_text() == "{}\n"
+
+
+def test_gitignore_does_not_ignore_ai_abr_logs_package() -> None:
+    ignored = subprocess.run(
+        ["git", "check-ignore", "apps/ai-abr/logs/__init__.py", "apps/ai-abr/logs/log.py"],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert ignored.returncode == 1, f"apps/ai-abr/logs package files are gitignored: {ignored.stdout}"
+    runtime_ignored = subprocess.run(
+        ["git", "check-ignore", "apps/ai-abr/sandbox/logs/latest/api.log", "logs/runtime.log"],
+        cwd=REPOSITORY_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert runtime_ignored.returncode == 0
+    assert "apps/ai-abr/sandbox/logs/latest/api.log" in runtime_ignored.stdout
+    assert "logs/runtime.log" in runtime_ignored.stdout
+
+
+def test_deploy_ai_abr_creates_sandbox_dirs_and_verifies_imports() -> None:
+    ai_abr_sh = (REPOSITORY_ROOT / "deploy" / "ai-abr.sh").read_text(encoding="utf-8")
+    assert "$AI_ABR_ROOT/sandbox/logs" in ai_abr_sh
+    assert "$AI_ABR_ROOT/sandbox/summaries" in ai_abr_sh
+    assert "$AI_ABR_ROOT/sandbox/workspaces" in ai_abr_sh
+    assert "agent.agent_runner" in ai_abr_sh
+    assert "logs.log" in ai_abr_sh
