@@ -209,7 +209,19 @@ rsync -az --delete \
     --exclude '.node/' \
     --exclude 'node_modules/' \
     --exclude 'web/node_modules/' \
-    --exclude 'logs/' \
+    --exclude '/sandbox/logs/' \
+    --exclude '/sandbox/summaries/' \
+    --exclude '/sandbox/workspaces/' \
+    --exclude '/sandbox/.agents/' \
+    --exclude '/sandbox/.agents-stale-*/' \
+    --exclude '/sandbox/.tmp*/' \
+    --exclude '/sandbox/.artifacts.lock' \
+    --exclude '/sandbox/bin/' \
+    --exclude '/sandbox/Library/' \
+    --exclude '/sandbox/.opentrons/' \
+    --exclude '/sandbox/protocol_intent.json' \
+    --exclude '/sandbox/error.jpg' \
+    --exclude '/sandbox/run_summary.md' \
     --exclude 'abr_videos/' \
     --exclude '__pycache__/' \
     --exclude '.pytest_cache/' \

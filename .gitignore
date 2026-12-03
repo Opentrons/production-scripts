@@ -38,6 +38,7 @@ node_modules/
 
 # Runtime logs and generated local data
 logs/
+!/apps/ai-abr/logs/
 *.log
 testing_data/
 **/datas/temp/
