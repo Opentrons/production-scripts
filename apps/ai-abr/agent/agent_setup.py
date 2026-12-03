@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import shutil
@@ -18,6 +19,8 @@ from ticketing.jira import (
     search_similar_issues,
 )
 from utils.ripgrep import ensure_ripgrep
+
+logger = logging.getLogger(__name__)
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 
@@ -112,7 +115,10 @@ def sandbox_env(**values: str) -> dict[str, str]:
 
 def sandbox_manifest(host_repo_dir: Path) -> Manifest:
     """Manifest with temp dirs under the workspace (seatbelt blocks /var/folders)."""
-    ensure_ripgrep()
+    try:
+        ensure_ripgrep()
+    except Exception as exc:
+        logger.warning("ripgrep is unavailable; sandbox search may fail: %s", exc)
     claim_skills_dir(host_repo_dir)
     tmp = host_repo_dir / ".tmp"
     if tmp.exists() and not os.access(tmp, os.W_OK | os.X_OK) or (

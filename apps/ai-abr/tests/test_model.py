@@ -46,7 +46,16 @@ def test_prompt():
 def test_example():
     path = _repo() / "deploy/config-examples/orchestrator.yaml"
     text = path.read_text()
-    with _Env(ABR_BEDROCK_BASE_URL=None, ABR_ORCHESTRATOR_CONFIG=None):
+    with _Env(
+        ABR_BEDROCK_BASE_URL=None,
+        ABR_ORCHESTRATOR_CONFIG=None,
+        OPENAI_BASE_URL="",
+        OPENAI_MODEL="",
+        ABR_MODEL_ID="",
+        ABR_MODEL_PROVIDER="",
+        ABR_MODEL_API="",
+        OPENAI_API="",
+    ):
         cfg = load_config()
     assert cfg.model_id in text
     assert f"model_id: {cfg.model_id}" in text
@@ -60,7 +69,13 @@ def test_example():
     assert cfg.context_window == 400_000
     web = load_web_config()
     assert (web.host, web.port, web.static_dir) == ("127.0.0.1", 8765, "web/dist")
-    with _Env(ABR_BEDROCK_BASE_URL="https://override.example/v1", ABR_ORCHESTRATOR_CONFIG=None):
+    with _Env(
+        ABR_BEDROCK_BASE_URL="https://override.example/v1",
+        ABR_ORCHESTRATOR_CONFIG=None,
+        OPENAI_BASE_URL="",
+        OPENAI_MODEL="",
+        ABR_MODEL_ID="",
+    ):
         assert load_config().base_url == "https://override.example/v1"
         assert load_config().model_id == cfg.model_id
 
@@ -70,7 +85,16 @@ def test_other_file(tmp: Path):
     path.write_text(
         "provider: bedrock\nbase_url: https://file.example/v1\nmodel_id: from-file\n"
     )
-    with _Env(ABR_ORCHESTRATOR_CONFIG=str(path), ABR_BEDROCK_BASE_URL=None):
+    with _Env(
+        ABR_ORCHESTRATOR_CONFIG=str(path),
+        ABR_BEDROCK_BASE_URL=None,
+        OPENAI_BASE_URL="",
+        OPENAI_MODEL="",
+        ABR_MODEL_ID="",
+        ABR_MODEL_PROVIDER="",
+        ABR_MODEL_API="",
+        OPENAI_API="",
+    ):
         cfg = load_config()
     assert cfg.model_id == "from-file"
     assert cfg.base_url == "https://file.example/v1"
@@ -79,11 +103,43 @@ def test_other_file(tmp: Path):
     assert "from-file" not in (ROOT / "abr_orchestrator/model.py").read_text()
 
 
+def test_openai_env_overrides():
+    with _Env(
+        ABR_ORCHESTRATOR_CONFIG=None,
+        ABR_BEDROCK_BASE_URL=None,
+        OPENAI_BASE_URL="https://api.deepseek.com/v1",
+        OPENAI_MODEL="deepseek-flash",
+        ABR_MODEL_PROVIDER="openai",
+        ABR_MODEL_API="responses",
+    ):
+        cfg = load_config()
+    assert cfg.base_url == "https://api.deepseek.com/v1"
+    assert cfg.model_id == "deepseek-flash"
+    assert cfg.provider == "openai"
+    assert cfg.api == "responses"
+    # ABR_BEDROCK_BASE_URL still wins over OPENAI_BASE_URL.
+    with _Env(
+        ABR_ORCHESTRATOR_CONFIG=None,
+        ABR_BEDROCK_BASE_URL="https://bedrock-override.example/v1",
+        OPENAI_BASE_URL="https://api.deepseek.com/v1",
+        OPENAI_MODEL="deepseek-flash",
+    ):
+        cfg = load_config()
+    assert cfg.base_url == "https://bedrock-override.example/v1"
+    assert cfg.model_id == "deepseek-flash"
+
+
 def test_missing_key(tmp: Path):
-    cfg = replace(
-        load_config(_repo() / "deploy/config-examples/orchestrator.yaml"),
-        local_dir=str(tmp),
-    )
+    with _Env(
+        OPENAI_BASE_URL="",
+        OPENAI_MODEL="",
+        ABR_MODEL_ID="",
+        ABR_BEDROCK_BASE_URL=None,
+    ):
+        cfg = replace(
+            load_config(_repo() / "deploy/config-examples/orchestrator.yaml"),
+            local_dir=str(tmp),
+        )
     with _Env(OPENAI_API_KEY=""):
         try:
             configure_model(cfg)
@@ -98,7 +154,15 @@ def test_configure(tmp: Path):
     from agents.tracing import get_trace_provider
     from agents.tracing.processors import default_exporter
 
-    cfg = replace(load_config(_repo() / "deploy/config-examples/orchestrator.yaml"), local_dir=str(tmp))
+    with _Env(
+        OPENAI_BASE_URL="",
+        OPENAI_MODEL="",
+        ABR_MODEL_ID="",
+        ABR_BEDROCK_BASE_URL=None,
+        ABR_MODEL_API="",
+        OPENAI_API="",
+    ):
+        cfg = replace(load_config(_repo() / "deploy/config-examples/orchestrator.yaml"), local_dir=str(tmp))
     provider = get_trace_provider()
     exporter = default_exporter()
     prev_client = _openai_shared.get_default_openai_client()
@@ -167,6 +231,7 @@ def main():
 
     test_prompt()
     test_example()
+    test_openai_env_overrides()
     with tempfile.TemporaryDirectory() as raw:
         test_other_file(Path(raw))
         test_missing_key(Path(raw) / "traces")

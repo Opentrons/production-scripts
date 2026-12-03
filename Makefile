@@ -21,11 +21,13 @@ REMOTE_SSL_CERTIFICATE ?= /etc/ssl/production-platform/production-platform.crt
 REMOTE_SSL_CERTIFICATE_KEY ?= /etc/ssl/production-platform/production-platform.key
 DURO_API_KEY_PATH ?= $(CURDIR)/apps/backend/auth-files/duro-api-key.txt
 REMOTE_DURO_API_KEY_PATH ?= /configs/duro-api-key.txt
+AI_ABR_PORT ?= 8765
+AI_ABR_BASE_PATH ?= /ai-abr/
 MONGO_IMAGE ?= mongo:7
 MONGO_CONTAINER ?= production-platform-mongodb
 MONGO_PORT ?= 27017
 
-.PHONY: help sync dev dev-stop-ports mongo-dev mongo-stop backend-dev backend-prod backend-test backend-health web-install web-dev web-build hardware hardware-test hardware-build high-voltage test build deploy-backend deploy-web deploy-remote deploy_remote
+.PHONY: help sync dev dev-stop-ports mongo-dev mongo-stop backend-dev backend-prod backend-test backend-health web-install web-dev web-build ai-abr-web-install ai-abr-web-build hardware hardware-test hardware-build high-voltage test build deploy-backend deploy-web deploy-remote deploy_remote deploy-ai-abr
 
 help:
 	@echo "Production Scripts targets:"
@@ -48,8 +50,10 @@ help:
 	@echo "  make build            Build web and hardware executable"
 	@echo "  make deploy-backend   Install/restart the backend service"
 	@echo "  make deploy-web       Build/configure the nginx site"
-	@echo "  make deploy-remote    Build and deploy web/backend to $(REMOTE_HOST)"
+	@echo "  make ai-abr-web-build Build the AI-ABR frontend with base $(AI_ABR_BASE_PATH)"
+	@echo "  make deploy-remote    Build and deploy web/backend/AI-ABR to $(REMOTE_HOST)"
 	@echo "  make deploy_remote    Alias for deploy-remote (production profile)"
+	@echo "  make deploy-ai-abr    Build and deploy only AI-ABR + nginx /ai-abr/ to $(REMOTE_HOST)"
 
 sync:
 	uv sync --all-packages
@@ -125,6 +129,12 @@ web-dev:
 web-build:
 	cd apps/web-ui && npm run build
 
+ai-abr-web-install:
+	cd apps/ai-abr/web && npm ci
+
+ai-abr-web-build:
+	cd apps/ai-abr/web && npm ci && VITE_BASE_PATH=$(AI_ABR_BASE_PATH) npm run build
+
 hardware:
 	$(MAKE) -C apps/hardwares run
 
@@ -145,11 +155,11 @@ deploy-backend:
 	sudo API_PORT=$(API_PORT) bash deploy/backend.sh
 
 deploy-web:
-	sudo API_PORT=$(API_PORT) WEB_HTTP_PORT=$(WEB_HTTP_PORT) WEB_HTTPS_PORT=$(WEB_HTTPS_PORT) SERVER_NAME=$(SERVER_NAME) SSL_CERTIFICATE=$(SSL_CERTIFICATE) SSL_CERTIFICATE_KEY=$(SSL_CERTIFICATE_KEY) bash deploy/web.sh
+	sudo API_PORT=$(API_PORT) WEB_HTTP_PORT=$(WEB_HTTP_PORT) WEB_HTTPS_PORT=$(WEB_HTTPS_PORT) SERVER_NAME=$(SERVER_NAME) SSL_CERTIFICATE=$(SSL_CERTIFICATE) SSL_CERTIFICATE_KEY=$(SSL_CERTIFICATE_KEY) AI_ABR_PORT=$(AI_ABR_PORT) bash deploy/web.sh
 
 deploy_remote: deploy-remote
 
-deploy-remote: web-build
+deploy-remote: web-build ai-abr-web-build
 	REMOTE_HOST="$(REMOTE_HOST)" \
 	REMOTE_USER="$(REMOTE_USER)" \
 	REMOTE_PASSWORD="$(REMOTE_PASSWORD)" \
@@ -166,4 +176,25 @@ deploy-remote: web-build
 	SSL_CERTIFICATE_KEY="$(REMOTE_SSL_CERTIFICATE_KEY)" \
 	DURO_API_KEY_PATH="$(DURO_API_KEY_PATH)" \
 	REMOTE_DURO_API_KEY_PATH="$(REMOTE_DURO_API_KEY_PATH)" \
+	AI_ABR_PORT="$(AI_ABR_PORT)" \
+	AI_ABR_BASE_PATH="$(AI_ABR_BASE_PATH)" \
 	bash deploy/remote.sh
+
+deploy-ai-abr: ai-abr-web-build
+	REMOTE_HOST="$(REMOTE_HOST)" \
+	REMOTE_USER="$(REMOTE_USER)" \
+	REMOTE_PASSWORD="$(REMOTE_PASSWORD)" \
+	REMOTE_SSH_PORT="$(REMOTE_SSH_PORT)" \
+	REMOTE_ROOT="$(REMOTE_ROOT)" \
+	REMOTE_UV_BIN="$(REMOTE_UV_BIN)" \
+	API_PORT="$(DEPLOY_API_PORT)" \
+	WEB_HTTP_PORT="$(WEB_HTTP_PORT)" \
+	WEB_HTTPS_PORT="$(WEB_HTTPS_PORT)" \
+	DATA_CENTER_HTTP_PORT="$(DATA_CENTER_HTTP_PORT)" \
+	DATA_CENTER_ALLOWED_CIDRS="$(DATA_CENTER_ALLOWED_CIDRS)" \
+	SERVER_NAME="$(SERVER_NAME)" \
+	SSL_CERTIFICATE="$(REMOTE_SSL_CERTIFICATE)" \
+	SSL_CERTIFICATE_KEY="$(REMOTE_SSL_CERTIFICATE_KEY)" \
+	AI_ABR_PORT="$(AI_ABR_PORT)" \
+	AI_ABR_BASE_PATH="$(AI_ABR_BASE_PATH)" \
+	bash deploy/remote-ai-abr.sh

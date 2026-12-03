@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Banner, StyledText } from "@opentrons/components";
 import { Button } from "@/components/ui/button";
-import { api } from "../lib/api";
+import { api, withBase } from "../lib/api";
 import { robotName } from "../lib/robot";
 
 type Status = "connecting" | "live" | "closed";
@@ -17,7 +17,7 @@ type Message =
 
 function socketUrl(robot: string) {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${location.host}/api/fleet/${encodeURIComponent(robot)}/odd-screen`;
+  return `${scheme}://${location.host}${withBase(`/api/fleet/${encodeURIComponent(robot)}/odd-screen`)}`;
 }
 
 export function OddScreen({ robot }: { robot: string }) {

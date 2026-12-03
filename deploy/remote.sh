@@ -31,6 +31,8 @@ REMOTE_BRIDGE_ENV_FILE="$REMOTE_BRIDGE_AUTH_DIR/bridgefloods.env"
 REMOTE_BRIDGE_WHITELIST_PATH="$REMOTE_BRIDGE_AUTH_DIR/bridgefloods_whitelist.csv"
 REMOTE_BRIDGE_GMAIL_TOKEN_PATH="$REMOTE_BRIDGE_AUTH_DIR/bridge-gmail-token.json"
 REMOTE_BRIDGE_ALERT_STATE_PATH="$REMOTE_BRIDGE_AUTH_DIR/bridge-main-balance-alert-state.json"
+AI_ABR_PORT="${AI_ABR_PORT:-8765}"
+AI_ABR_BASE_PATH="${AI_ABR_BASE_PATH:-/ai-abr/}"
 
 for command_name in ssh rsync mktemp npm; do
     if ! command -v "$command_name" >/dev/null 2>&1; then
@@ -57,6 +59,10 @@ if [ -n "$DATA_CENTER_HTTP_PORT" ] && { [[ ! "$DATA_CENTER_HTTP_PORT" =~ ^[0-9]+
 fi
 if [ -n "$DATA_CENTER_HTTP_PORT" ] && [ "$DATA_CENTER_HTTP_PORT" = "$API_PORT" ]; then
     echo "Error: DATA_CENTER_HTTP_PORT must differ from API_PORT"
+    exit 1
+fi
+if [[ ! "$AI_ABR_PORT" =~ ^[0-9]+$ ]] || (( AI_ABR_PORT < 1 || AI_ABR_PORT > 65535 )); then
+    echo "Error: AI_ABR_PORT must be a valid TCP port"
     exit 1
 fi
 if [[ ! "$REMOTE_ROOT" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
@@ -127,9 +133,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
+if [ ! -f "$REPOSITORY_ROOT/apps/ai-abr/web/dist/index.html" ]; then
+    echo "Error: AI-ABR frontend is not built. Run the ai-abr-web-build make target first."
+    exit 1
+fi
+if ! grep -q "$AI_ABR_BASE_PATH" "$REPOSITORY_ROOT/apps/ai-abr/web/dist/index.html"; then
+    echo "Error: AI-ABR build is missing base path $AI_ABR_BASE_PATH. Rebuild with VITE_BASE_PATH set."
+    exit 1
+fi
+
 echo "Connecting to $REMOTE_TARGET..."
 "${SSH_COMMAND[@]}" "${SSH_OPTIONS[@]}" "$REMOTE_TARGET" \
-    "mkdir -p '$REMOTE_ROOT/apps/backend' '$REMOTE_ROOT/apps/web-ui' '$REMOTE_ROOT/deploy'"
+    "mkdir -p '$REMOTE_ROOT/apps/backend' '$REMOTE_ROOT/apps/web-ui' '$REMOTE_ROOT/apps/ai-abr' '$REMOTE_ROOT/deploy'"
 
 echo "Installing Duro API Key..."
 remote_duro_key_dir="${REMOTE_DURO_API_KEY_PATH%/*}"
@@ -186,6 +201,34 @@ rsync -az --delete \
     "$REPOSITORY_ROOT/apps/web-ui/" \
     "$REMOTE_TARGET:$REMOTE_ROOT/apps/web-ui/"
 
+echo "Syncing AI-ABR application and production assets..."
+rsync -az --delete \
+    --exclude '.env' \
+    --exclude '.env.*' \
+    --exclude '.venv/' \
+    --exclude '.node/' \
+    --exclude 'node_modules/' \
+    --exclude 'web/node_modules/' \
+    --exclude 'logs/' \
+    --exclude 'abr_videos/' \
+    --exclude '__pycache__/' \
+    --exclude '.pytest_cache/' \
+    -e "$RSYNC_SSH" \
+    "$REPOSITORY_ROOT/apps/ai-abr/" \
+    "$REMOTE_TARGET:$REMOTE_ROOT/apps/ai-abr/"
+
+
+if [ -f "$REPOSITORY_ROOT/apps/ai-abr/.env" ]; then
+    echo "Updating remote AI-ABR .env..."
+    rsync -az -e "$RSYNC_SSH" \
+        "$REPOSITORY_ROOT/apps/ai-abr/.env" \
+        "$REMOTE_TARGET:$REMOTE_ROOT/apps/ai-abr/.env"
+    "${SSH_COMMAND[@]}" "${SSH_OPTIONS[@]}" "$REMOTE_TARGET" \
+        "chmod 600 '$REMOTE_ROOT/apps/ai-abr/.env'"
+else
+    echo "No local apps/ai-abr/.env; leaving the remote file unchanged."
+fi
+
 echo "Syncing deployment files..."
 rsync -az --delete -e "$RSYNC_SSH" \
     "$REPOSITORY_ROOT/deploy/" \
@@ -205,7 +248,8 @@ echo "Restarting the remote backend and reloading Nginx..."
     "$DATA_CENTER_HTTP_PORT" "$DATA_CENTER_ALLOWED_CIDRS" \
     "$SERVER_NAME" "$SSL_CERTIFICATE" "$SSL_CERTIFICATE_KEY" \
     "$REMOTE_BRIDGE_AUTH_DIR" "$REMOTE_BRIDGE_ENV_FILE" \
-    "$REMOTE_BRIDGE_WHITELIST_PATH" "$REMOTE_BRIDGE_GMAIL_TOKEN_PATH" <<'REMOTE_SCRIPT'
+    "$REMOTE_BRIDGE_WHITELIST_PATH" "$REMOTE_BRIDGE_GMAIL_TOKEN_PATH" \
+    "$AI_ABR_PORT" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 remote_root="$1"
@@ -222,6 +266,7 @@ bridge_auth_dir="${11}"
 bridge_env_file="${12}"
 bridge_whitelist_path="${13}"
 bridge_gmail_token_path="${14}"
+ai_abr_port="${15}"
 
 cd "$remote_root"
 PRODUCTION_PLATFORM_RUN_ENV=server \
@@ -243,20 +288,38 @@ WEB_SKIP_BUILD=true \
 SERVER_NAME="$server_name" \
 SSL_CERTIFICATE="$ssl_certificate" \
 SSL_CERTIFICATE_KEY="$ssl_certificate_key" \
+AI_ABR_PORT="$ai_abr_port" \
 bash deploy/web.sh
 
+AI_ABR_PORT="$ai_abr_port" \
+UV_BIN="$uv_bin" \
+bash deploy/ai-abr.sh
+
 systemctl is-active --quiet production-backend.service
+systemctl is-active --quiet production-ai-abr.service
 systemctl is-active --quiet nginx.service
 
 for attempt in $(seq 1 30); do
     if curl --fail --silent "http://127.0.0.1:$api_port/" >/dev/null; then
+        break
+    fi
+    if [ "$attempt" -eq 30 ]; then
+        echo "Backend health check failed after 30 seconds"
+        systemctl --no-pager status production-backend.service || true
+        exit 1
+    fi
+    sleep 1
+done
+
+for attempt in $(seq 1 30); do
+    if curl --fail --silent "http://127.0.0.1:$ai_abr_port/api/health" >/dev/null; then
         exit 0
     fi
     sleep 1
 done
 
-echo "Backend health check failed after 30 seconds"
-systemctl --no-pager status production-backend.service || true
+echo "AI-ABR health check failed after 30 seconds"
+systemctl --no-pager status production-ai-abr.service || true
 exit 1
 REMOTE_SCRIPT
 

@@ -11,6 +11,12 @@ async function fail(response: Response): Promise<never> {
   throw Object.assign(new Error(detail), { status: response.status });
 }
 
+export function withBase(path: string): string {
+  const base = import.meta.env.BASE_URL;
+  const prefix = base.endsWith("/") ? base.slice(0, -1) : base;
+  return path.startsWith("/") ? `${prefix}${path}` : `${prefix}/${path}`;
+}
+
 const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { "Content-Type": "application/json" },
@@ -18,7 +24,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { credentials: "same-origin", ...init });
+  const response = await fetch(withBase(path), { credentials: "same-origin", ...init });
   if (!response.ok) await fail(response);
   if (response.status === 204) return undefined as T;
   const type = response.headers.get("content-type") || "";
@@ -27,7 +33,7 @@ async function read<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function download(path: string): Promise<void> {
-  const response = await fetch(path, { credentials: "same-origin" });
+  const response = await fetch(withBase(path), { credentials: "same-origin" });
   if (!response.ok) await fail(response);
   const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") || "")?.[1] || "download";
   const url = URL.createObjectURL(await response.blob());
@@ -86,7 +92,7 @@ export const api = {
   runAutomation: (id: string) => read<{ started: Record<string, string | null> }>(`/api/automations/${encodeURIComponent(id)}/run`, { method: "POST" }),
   artifacts: (q: string) => read<ArtifactRow[]>(`/api/artifacts?q=${encodeURIComponent(q)}`),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
-  artifactDownloadUrl: (id: string) => `/api/artifacts/${encodeURIComponent(id)}/download`,
+  artifactDownloadUrl: (id: string) => withBase(`/api/artifacts/${encodeURIComponent(id)}/download`),
   robots: () => read<RobotSummary[]>("/api/robots"),
   robot: (robot: string) => read<RobotDetail>(`/api/robots/${encodeURIComponent(robot)}`),
   addNote: (robot: string, text: string) =>

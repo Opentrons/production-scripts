@@ -56,7 +56,13 @@ def _download(bin_dir: Path) -> Path:
     dest = bin_dir / "rg"
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / asset
-        urllib.request.urlretrieve(url, archive)
+        # urlretrieve has no timeout; GitHub from some networks hangs ~90s then
+        # disconnects, or a proxy returns HTTP 404. Either surfaces in chat.
+        try:
+            with urllib.request.urlopen(url, timeout=15) as resp, archive.open("wb") as out:
+                out.write(resp.read())
+        except Exception as exc:
+            raise RuntimeError(f"failed to download ripgrep from {url}: {exc}") from exc
         with tarfile.open(archive, "r:gz") as tar:
             tar.extractall(tmp)
         found = next(Path(tmp).rglob("rg"), None)

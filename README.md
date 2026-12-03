@@ -199,7 +199,7 @@ make build
 
 ### 远程一键部署
 
-默认服务器为 `root@192.168.6.55`，默认安装目录为 `/opt/production-platform`。部署命令会先构建前端，然后通过 SSH / rsync 同步代码和静态资源，安装 Duro API Key，重启 FastAPI systemd 服务，更新 Nginx，并执行健康检查。
+默认服务器为 `root@192.168.6.55`，默认安装目录为 `/opt/production-platform`。部署命令会先构建生产平台前端和 AI-ABR 前端，然后通过 SSH / rsync 同步代码和静态资源，安装 Duro API Key，重启 FastAPI 与 AI-ABR systemd 服务，更新 Nginx（含 `/ai-abr/` 反代），并执行健康检查。若只需更新 AI-ABR 而不覆盖平台其它应用，使用 `make deploy-ai-abr`。本地 `apps/ai-abr/.env` 会在这两条部署命令中同步到服务器（权限 600），并随服务一起重启；没有本地文件时不会覆盖远端已有配置。
 
 部署前需要：
 
@@ -261,7 +261,7 @@ sudo "$(command -v uv)" run --package production-backend \
 
 `make deploy_remote` 与 `make deploy-remote` 等价，均部署生产环境。服务器 systemd 启动命令强制设置 `PRODUCTION_PLATFORM_RUN_ENV=server`、`PRODUCTION_PLATFORM_AUTH_STORAGE=mongodb` 和 `PRODUCTION_PLATFORM_DEVICE_SCAN_MODE=real`，即使环境文件残留开发配置也不会改变这些值。生产服务继续使用原有数据库名。`make backend-prod` 也显式使用 `server` 环境。
 
-远程部署不会同步本机后端 `.env`、`.env.*`；Mongo URI 等服务器专属变量应写在远端 `/etc/production-platform.env`，该文件会被保留。认证密钥保存在该文件中，部署脚本会生成缺失的 JWT Secret，并将登录会话设置为 360 小时（15 天）。运行数据、数据库、本地环境文件和认证文件不会被远程同步删除。数据库隔离不改变显式上传时配置的 Google Sheets/Drive 和 Slack 目标。
+远程部署不会同步本机后端 `.env`、`.env.*`；Mongo URI 等服务器专属变量应写在远端 `/etc/production-platform.env`，该文件会被保留。AI-ABR 例外：若本地存在 `apps/ai-abr/.env`，`make deploy-remote` 和 `make deploy-ai-abr` 会把它更新到服务器上的 `/opt/production-platform/apps/ai-abr/.env`。认证密钥保存在该文件中，部署脚本会生成缺失的 JWT Secret，并将登录会话设置为 360 小时（15 天）。运行数据、数据库、本地环境文件和认证文件不会被远程同步删除。数据库隔离不改变显式上传时配置的 Google Sheets/Drive 和 Slack 目标。
 
 ## 数据持久化
 

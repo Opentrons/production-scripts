@@ -1,5 +1,6 @@
 """Orchestrator sandbox. Writable root is a scratch dir; evidence is read-only."""
 
+import logging
 import os
 from pathlib import Path
 
@@ -11,6 +12,8 @@ from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 
 from agent.agent_setup import _RelativePathShell, claim_skills_dir, prune_skills, sandbox_env
 from utils.ripgrep import ensure_ripgrep
+
+logger = logging.getLogger(__name__)
 
 _REPO = Path(__file__).resolve().parents[1]
 # The SDK lists only the top-level folders of the skills source, so the orchestrator gets its own
@@ -31,7 +34,10 @@ class _ReadShell(_RelativePathShell):
 
 
 def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
-    ensure_ripgrep()
+    try:
+        ensure_ripgrep()
+    except Exception as exc:
+        logger.warning("ripgrep is unavailable; sandbox search may fail: %s", exc)
     scratch.mkdir(parents=True, exist_ok=True)
     claim_skills_dir(scratch)
     prune_skills(scratch, {entry.name for entry in SKILLS.iterdir()} if SKILLS.is_dir() else set())

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Banner, StyledText } from "@opentrons/components";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { withBase } from "../lib/api";
 import { restoredTabs } from "../panel";
 
 type Status = "connecting" | "live" | "closed";
@@ -46,7 +47,7 @@ const THEME = {
 
 function socketUrl(robot: string) {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
-  return `${scheme}://${location.host}/api/fleet/${encodeURIComponent(robot)}/terminal`;
+  return `${scheme}://${location.host}${withBase(`/api/fleet/${encodeURIComponent(robot)}/terminal`)}`;
 }
 
 export function TerminalTab({ id, robot, visible }: { id: string; robot: string; visible: boolean }) {

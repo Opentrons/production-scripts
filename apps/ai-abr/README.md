@@ -24,7 +24,8 @@ cp example.env .env
 Fill in `.env` using `example.env` as the reference:
 
 - `OPENAI_API_KEY`: required for chat and specialist agents. The web server starts without this key, and chat returns `503 model is not configured` until you set it.
-- `OPENAI_BASE_URL`: optional override when the orchestrator config does not set `model.base_url`.
+- `OPENAI_BASE_URL`: optional override for `model.base_url` in the orchestrator config. Use the provider's OpenAI-compatible root, including `/v1` when required (for example `https://api.deepseek.com/v1`). `ABR_BEDROCK_BASE_URL` still wins if set.
+- `OPENAI_MODEL`: optional override for `model.model_id`. Set this when `OPENAI_BASE_URL` points at a provider that does not accept the yaml model id (DeepSeek currently lists `deepseek-flash` and `deepseek-v4-pro`).
 - `JIRA_EMAIL` and `JIRA_API_TOKEN`: required to search Jira, comment on matching bugs, and file new error tickets.
 - `GITHUB_PERSONAL_ACCESS_TOKEN`: read access to `Opentrons/opentrons` for the release-change agent, the automation release watcher, and `.cursor/mcp.json`.
 - `ABR_DEFAULT_ROLE`: role assigned to new accounts created on the login page. Valid values are `manager`, `developer`, `operator`, and `admin`. The default is `operator`.
