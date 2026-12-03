@@ -7,6 +7,7 @@ import yaml
 
 from modules.uploads.handler.drivers.csv_driver import CsvDriver
 from modules.uploads.handler.drivers.google_drive import GoogleDriveDriver
+from modules.uploads.handler.product_catalog import get_upload_handler_config
 from modules.uploads.handler.uploaders.common import UploadCommonMixin
 
 
@@ -222,7 +223,7 @@ def test_get_first_blank_tracker_row_can_start_after_two_header_rows() -> None:
     )
 
     assert uploader.get_first_blank_tracker_row(
-        "tracker-id", "Sheet1", "G:CP", start_row=3
+        "tracker-id", "ControlBox", "G:DE", start_row=3
     ) == 4
 
 
@@ -279,3 +280,28 @@ def test_gravimetric_upload_uses_configured_a_to_d_columns(config_name: str) -> 
         assert columns == ["A", "B", "C", "D"]
         assert values == [[["a", "b", "c", "d"]]]
         assert ranges == ["!A1:D1"]
+
+
+@pytest.mark.parametrize("config_name", ["upload_debug.yaml", "upload_production.yaml"])
+def test_vacuum_qc_upload_uses_controlbox_and_widened_summary_range(config_name: str) -> None:
+    config = yaml.safe_load((UPLOAD_CONFIG_DIR / config_name).read_text(encoding="utf-8"))
+    vacuum = config["vacuum_update_qc"][0]
+    copy_data = vacuum["ifcopydata"][0]
+    paste = vacuum["ifpaste"][0]
+
+    assert copy_data["copyRange"] == ["!A3:CY3"]
+    assert copy_data["failures"] == "!C3:C3"
+    assert copy_data["summary_source_sheet_name"] == "Summary"
+    assert paste["pastelineRange"] == {"star": "G", "end": "DE"}
+    assert paste["unit_tracker_tab"] == "ControlBox"
+    assert vacuum["result_cell"] == "!A5:A5"
+
+    for oem_config in vacuum["oem"].values():
+        assert oem_config["copyRange"] == ["!A3:CY3"]
+        assert oem_config["failures"] == "!C3:C3"
+        assert oem_config["pastelineRange"] == {"star": "G", "end": "DE"}
+
+    handler = get_upload_handler_config("vacuum_update_qc")
+    assert handler.tracker_sheet_name_template == "ControlBox"
+    assert handler.tracker_data_start_row == 3
+

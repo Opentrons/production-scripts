@@ -1841,14 +1841,14 @@ vacuum_update_qc:
     summary_source_sheet_name: Summary
     failures: '!C3:C3'
     copyRange:
-    - '!A3:CK3'
+    - '!A3:CY3'
   ifpaste:
   - off/on: true
     pastefileid: 1epK9gchoF9wzj3N887E5kYeTIBZzs3a7mQCe0xVcZR0
     pastelineRange:
       star: G
-      end: CQ
-    unit_tracker_tab: Sheet1
+      end: DE
+    unit_tracker_tab: ControlBox
   unit_tracker_sheet:
     fumulu: 1I7mpAHLHjGmhMG9BMWDAFXIsk4Aq5NS-
     1: 1I7mpAHLHjGmhMG9BMWDAFXIsk4Aq5NS-
@@ -1884,52 +1884,52 @@ vacuum_update_qc:
       total_result_cell: ''
       failures: '!C3:C3'
       copyRange:
-      - '!A3:CK3'
+      - '!A3:CY3'
       pastefileid: 1epK9gchoF9wzj3N887E5kYeTIBZzs3a7mQCe0xVcZR0
       pastelineRange:
         star: G
-        end: CQ
+        end: DE
     Ultima:
       copytemplate: 1aKAs0MBUagmKKbToKxZn9qZ5zb-cEJ-6wt-nKPIszZ8
       result_cell: '!A5:A5'
       total_result_cell: ''
       failures: '!C3:C3'
       copyRange:
-      - '!A3:CK3'
+      - '!A3:CY3'
       pastefileid: 1epK9gchoF9wzj3N887E5kYeTIBZzs3a7mQCe0xVcZR0
       pastelineRange:
         star: G
-        end: CQ
+        end: DE
     BD:
       copytemplate: 1aKAs0MBUagmKKbToKxZn9qZ5zb-cEJ-6wt-nKPIszZ8
       result_cell: '!A5:A5'
       total_result_cell: ''
       failures: '!C3:C3'
       copyRange:
-      - '!A3:CK3'
+      - '!A3:CY3'
       pastefileid: 1epK9gchoF9wzj3N887E5kYeTIBZzs3a7mQCe0xVcZR0
       pastelineRange:
         star: G
-        end: CQ
+        end: DE
     Millipore:
       copytemplate: 1aKAs0MBUagmKKbToKxZn9qZ5zb-cEJ-6wt-nKPIszZ8
       result_cell: '!A5:A5'
       total_result_cell: ''
       failures: '!C3:C3'
       copyRange:
-      - '!A3:CK3'
+      - '!A3:CY3'
       pastefileid: 1epK9gchoF9wzj3N887E5kYeTIBZzs3a7mQCe0xVcZR0
       pastelineRange:
         star: G
-        end: CQ
+        end: DE
     Sf:
       copytemplate: 1aKAs0MBUagmKKbToKxZn9qZ5zb-cEJ-6wt-nKPIszZ8
       result_cell: '!A5:A5'
       total_result_cell: ''
       failures: '!C3:C3'
       copyRange:
-      - '!A3:CK3'
+      - '!A3:CY3'
       pastefileid: 1epK9gchoF9wzj3N887E5kYeTIBZzs3a7mQCe0xVcZR0
       pastelineRange:
         star: G
-        end: CQ
+        end: DE
