@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Context, ContextContent, ContextIcon, ContextTrigger } from "@/components/ai-elements/context";
 import { Button } from "@/components/ui/button";
@@ -13,17 +14,28 @@ const COLOR: Record<Usage["categories"][number]["key"], string> = {
 
 export function ContextUsage({ usage, className }: { usage: Usage; className?: string }) {
   const { t, i18n } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [sideOffset, setSideOffset] = useState(12);
   const compact = new Intl.NumberFormat(i18n.language, { notation: "compact", maximumFractionDigits: 1 });
   const percent = Math.round((usage.usedTokens / usage.maxTokens) * 100);
   const full = t("chat.context.full", { percent });
+
+  function updateOffset() {
+    const button = triggerRef.current;
+    const group = button?.closest("[data-slot='input-group']");
+    if (!button || !group) return;
+    const gap = Math.round(button.getBoundingClientRect().top - group.getBoundingClientRect().top);
+    setSideOffset(Math.max(8, gap + 8));
+  }
+
   return (
-    <Context usedTokens={usage.usedTokens} maxTokens={usage.maxTokens}>
+    <Context usedTokens={usage.usedTokens} maxTokens={usage.maxTokens} onOpenChange={(open) => open && updateOffset()}>
       <ContextTrigger>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={full} className={`text-muted-foreground ${className ?? ""}`}>
+        <Button ref={triggerRef} type="button" variant="ghost" size="icon-sm" aria-label={full} className={`text-muted-foreground ${className ?? ""}`}>
           <ContextIcon />
         </Button>
       </ContextTrigger>
-      <ContextContent align="start" className="w-80 divide-y-0 p-3">
+      <ContextContent side="top" align="start" sideOffset={sideOffset} className="w-80 divide-y-0 p-3">
         <p className="text-sm font-semibold">{t("chat.context.title")}</p>
         <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
           <span>{full}</span>

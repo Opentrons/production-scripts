@@ -321,14 +321,14 @@ def test_missing_control_sends_screen_agents_then_retries():
     real = launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row
     launch_mod.tap, launch_mod.send_screen_agent, launch_mod.protocol_row = tap, send_screen_agent, protocol_row
     try:
-        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False)
+        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False, proceed_to_run=False)
         asyncio.run(launch.run())
         assert len(goals) == 2 and "'P'" in goals[0] and "Confirm values" in goals[0]
         assert taps.count("Confirm values") == 1 and launch.step is None
 
         goals.clear()
         visible_after[0] = 99
-        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False)
+        launch = launch_mod.Launch(Page(), "P", "1/1/26", apply_offsets=False, proceed_to_run=False)
         try:
             asyncio.run(launch.run())
         except launch_mod.StepError as exc:
@@ -355,21 +355,55 @@ class _Response:
             raise requests.HTTPError(str(self.status_code))
 
 
+class _Loc:
+    """A fake locator named by its text, role name or pattern. Visible when its page says so."""
+
+    def __init__(self, page, name):
+        self.page, self.name = page, name
+
+    @property
+    def first(self):
+        return self
+
+    def or_(self, other):
+        return _Loc(self.page, f"{self.name}|{other.name}")
+
+    async def wait_for(self, **_kwargs):
+        pass
+
+    async def is_visible(self):
+        return self.name in self.page.visible
+
+    async def count(self):
+        return int(self.name in self.page.visible)
+
+
+class _Page:
+    robot_ip = "10.0.0.5"
+
+    def __init__(self, visible=(), route="#/protocols/x"):
+        self.visible, self.route = set(visible), route
+
+    def get_by_text(self, text, exact=False):
+        return _Loc(self, getattr(text, "pattern", text))
+
+    def get_by_role(self, role, name=None):
+        return _Loc(self, name or role)
+
+    async def evaluate(self, _script):
+        return self.route
+
+
+def _named_taps(taps):
+    async def tap(page, target, timeout):
+        taps.append(target if isinstance(target, str) else target.name)
+
+    return tap
+
+
 def test_rtp_values_create_the_run_instead_of_the_setup_screens():
     taps, made, routes = [], [], []
     pid = "2ccd6f79-a626-4000-83b9-25e17c95b0df"
-
-    async def tap(page, target, timeout):
-        taps.append(target if isinstance(target, str) else "locator")
-
-    class Page:
-        robot_ip = "10.0.0.5"
-
-        def get_by_role(self, *_args, **_kwargs):
-            return type("L", (), {"first": "locator"})()
-
-        async def evaluate(self, _script):
-            return f"#/protocols/{pid}"
 
     async def protocol_row(*_args, **_kwargs):
         return "row"
@@ -378,20 +412,64 @@ def test_rtp_values_create_the_run_instead_of_the_setup_screens():
         routes.append(route)
 
     real = launch_mod.tap, launch_mod.protocol_row, launch_mod.create_run, launch_mod.goto_route
-    launch_mod.tap, launch_mod.protocol_row, launch_mod.goto_route = tap, protocol_row, goto_route
+    launch_mod.tap, launch_mod.protocol_row, launch_mod.goto_route = _named_taps(taps), protocol_row, goto_route
     launch_mod.create_run = lambda ip, protocol_id, values: made.append((ip, protocol_id, values)) or "run-1"
     try:
-        plain = launch_mod.Launch(Page(), "P", "1/1/26", setup_steps=["CSV File"])
+        page = _Page(visible={"Apply offsets", "Proceed to run"}, route=f"#/protocols/{pid}")
+        plain = launch_mod.Launch(page, "P", "1/1/26", setup_steps=["CSV File"])
         assert [label for label, _ in plain.steps()][1:4] == ["Start setup", "CSV File", "Confirm values"]
-        launch = launch_mod.Launch(Page(), "P", "1/1/26", setup_steps=["CSV File"])
-        launch.rtp = {"dot_bottom": 0.3}
+        launch = launch_mod.Launch(page, "P", "1/1/26", setup_steps=["CSV File"], rtp={"dot_bottom": 0.3})
         labels = [label for label, _ in launch.steps()]
         assert labels[1] == launch_mod.CREATE_RUN and not {"Start setup", "CSV File", "Confirm values"} & set(labels)
         asyncio.run(launch.run())
         assert made == [("10.0.0.5", pid, {"dot_bottom": 0.3})] and routes == ["#/runs/run-1/setup"]
-        assert taps == ["row", "Labware Offsets", "Apply offsets", "locator", "locator", "locator"], taps
+        assert taps == ["row", "^Labware offsets$", "Apply offsets", "play", "Start run", "Proceed to run"], taps
     finally:
         launch_mod.tap, launch_mod.protocol_row, launch_mod.create_run, launch_mod.goto_route = real
+
+
+def test_automation_values_win_over_the_drivers_own():
+    real = launch_mod.RTP
+    launch_mod.RTP = {"P": {"n": 48}}
+    try:
+        assert launch_mod.Launch(None, "P", "1/1/26", rtp={"n": 96, "camera": True}).rtp == {"n": 48, "camera": True}
+    finally:
+        launch_mod.RTP = real
+
+
+def test_offsets_already_applied_goes_back_to_the_setup_list():
+    """10.2 applies offsets itself: the screen says Offsets applied and has no Apply offsets."""
+    taps = []
+
+    async def protocol_row(*_args, **_kwargs):
+        return "row"
+
+    real = launch_mod.tap, launch_mod.protocol_row
+    launch_mod.tap, launch_mod.protocol_row = _named_taps(taps), protocol_row
+    try:
+        launch = launch_mod.Launch(_Page(visible={"Offsets applied"}), "P", "1/1/26", confirm_values=False, proceed_to_run=False)
+        asyncio.run(launch.run())
+    finally:
+        launch_mod.tap, launch_mod.protocol_row = real
+    assert taps == ["row", "Start setup", "^Labware offsets$", "button", "play", "Start run"], taps
+
+
+def test_start_run_straight_to_the_run_screen_needs_no_proceed_to_run():
+    taps = []
+    real = launch_mod.tap
+    launch_mod.tap = _named_taps(taps)
+    try:
+        asyncio.run(launch_mod.Launch(_Page(visible={"pause"}), "P", "1/1/26")._proceed_to_run())
+        asyncio.run(launch_mod.Launch(_Page(visible={"Proceed to run"}), "P", "1/1/26")._proceed_to_run())
+    finally:
+        launch_mod.tap = real
+    assert taps == ["Proceed to run"], taps
+
+
+def test_confirm_placements_taps_labware_and_liquids_then_confirm():
+    launch = launch_mod.Launch(_Page(), "P", "1/1/26", apply_offsets=False, confirm_placements=True)
+    labels = [label for label, _ in launch.steps()]
+    assert labels[2:5] == ["Confirm values", "Labware & liquids", "Confirm placements"], labels
 
 
 def test_create_run_keeps_the_csv_the_protocol_last_used():

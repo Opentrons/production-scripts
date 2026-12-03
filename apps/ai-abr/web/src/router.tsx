@@ -11,6 +11,8 @@ const RunDetailPage = lazy(() => import("./pages/RunDetail").then((mod) => ({ de
 const RobotRunPage = lazy(() => import("./pages/RobotRun").then((mod) => ({ default: mod.RobotRunPage })));
 const AutomationsPage = lazy(() => import("./pages/Automations").then((mod) => ({ default: mod.AutomationsPage })));
 const AutomationWizardPage = lazy(() => import("./pages/AutomationWizard").then((mod) => ({ default: mod.AutomationWizardPage })));
+const CustomDriversPage = lazy(() => import("./pages/CustomDrivers").then((mod) => ({ default: mod.CustomDriversPage })));
+const CustomDriverEditorPage = lazy(() => import("./pages/CustomDrivers").then((mod) => ({ default: mod.CustomDriverEditorPage })));
 const ReportsPage = lazy(() => import("./pages/Reports").then((mod) => ({ default: mod.ReportsPage })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((mod) => ({ default: mod.SettingsPage })));
 
@@ -37,9 +39,10 @@ const chatRoute = createRoute({
 const chatIdRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat/$conversationId",
-  validateSearch: (search: Record<string, unknown>): { draft: string; robot?: string } => ({
-    draft: typeof search.draft === "string" ? search.draft : "",
-    ...(typeof search.robot === "string" ? { robot: search.robot } : {}),
+  validateSearch: (search: Record<string, unknown>): { draft?: string; robot?: string; agent?: "custom_driver" } => ({
+    ...(typeof search.draft === "string" && search.draft ? { draft: search.draft } : {}),
+    ...(typeof search.robot === "string" && search.robot ? { robot: search.robot } : {}),
+    ...(search.agent === "custom_driver" ? { agent: search.agent } : {}),
   }),
   component: ChatPage,
 });
@@ -112,6 +115,24 @@ const editAutomationRoute = createRoute({
   component: AutomationWizardPage,
 });
 
+const driversRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/drivers",
+  component: CustomDriversPage,
+});
+
+const newDriverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/drivers/new",
+  component: CustomDriverEditorPage,
+});
+
+const editDriverRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/drivers/$driverId/edit",
+  component: CustomDriverEditorPage,
+});
+
 const reportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reports",
@@ -138,6 +159,9 @@ const routeTree = rootRoute.addChildren([
   automationsRoute,
   newAutomationRoute,
   editAutomationRoute,
+  driversRoute,
+  newDriverRoute,
+  editDriverRoute,
   reportsRoute,
   settingsRoute,
 ]);

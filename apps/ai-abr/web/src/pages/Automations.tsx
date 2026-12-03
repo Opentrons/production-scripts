@@ -51,6 +51,7 @@ export function AutomationsPage() {
   const canEdit = role === "developer" || role === "operator" || role === "admin";
   const automations = useQuery({ queryKey: ["automations"], queryFn: api.automations, refetchInterval: 30_000 });
   const [deleting, setDeleting] = useState<Automation | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const refresh = () => void client.invalidateQueries({ queryKey: ["automations"] });
 
   function save(draft: AutomationDraft, id?: string) {
@@ -82,6 +83,7 @@ export function AutomationsPage() {
       <PageHeader
         title={t("automations.title")}
         subtitle={t("automations.subtitle")}
+        help="automations"
         actions={canEdit && <PrimaryButton onClick={() => void navigate({ to: "/automations/new" })}>{t("automations.new")}</PrimaryButton>}
       />
       <div className="px-4 py-5 md:px-6">
@@ -107,8 +109,12 @@ export function AutomationsPage() {
               </StyledText>
               {automation.release_robots.length > 0 && (
                 <StyledText desktopStyle="captionRegular" className="text-muted-foreground">
-                  {t("automations.releaseSummary", { robots: names(automation.release_robots) })} ·{" "}
-                  {automation.release_tag ? t("automations.lastRelease", { tag: automation.release_tag }) : t("automations.releaseWaiting")}
+                  {t("automations.releaseSummary", { robots: names(automation.release_robots) })}
+                  {automation.release_tag
+                    ? ` · ${t("automations.lastRelease", { tag: automation.release_tag })}`
+                    : automation.enabled
+                      ? ` · ${t("automations.releaseWaiting")}`
+                      : ""}
                 </StyledText>
               )}
               <StyledText desktopStyle="captionRegular" className="text-muted-foreground">
@@ -124,14 +130,22 @@ export function AutomationsPage() {
                   <SecondaryButton onClick={() => void save({ ...draftOf(automation), enabled: !automation.enabled }, automation.automation_id)}>
                     {automation.enabled ? t("automations.pause") : t("automations.resume")}
                   </SecondaryButton>
-                  <SecondaryButton isDangerous onClick={() => setDeleting(automation)}>{t("automations.delete")}</SecondaryButton>
+                  <SecondaryButton
+                    isDangerous
+                    onClick={() => {
+                      setDeleting(automation);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    {t("automations.delete")}
+                  </SecondaryButton>
                 </div>
               )}
             </article>
           ))}
         </div>
       </div>
-      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("automations.deleteTitle", { name: deleting?.name })}</AlertDialogTitle>
