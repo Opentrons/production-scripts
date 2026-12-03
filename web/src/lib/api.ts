@@ -71,7 +71,7 @@ export const api = {
     read<{ run_id: string }>(`/api/fleet/${encodeURIComponent(scriptId)}/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "from the fleet page", params: { mode } }),
+      body: JSON.stringify({ reason: "from the fleet page", params: { mode, start: "next" } }),
     }),
   cancel: (runId: string) => read<{ status: string; run_id: string }>(`/api/runs/${runId}/cancel`, { method: "POST" }),
   driverParameters: (scriptId: string) => read<DriverParameters>(`/api/fleet/${encodeURIComponent(scriptId)}/parameters`),
