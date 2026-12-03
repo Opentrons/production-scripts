@@ -12,7 +12,7 @@ from agents.sandbox.runtime_agent_preparation import clone_capabilities
 logger = logging.getLogger(__name__)
 
 # Same names as SUB_AGENTS in web/src/lib/tool-labels.ts.
-SUB_AGENTS = {"summarize", "file_ticket", "investigate_release_change", "fix_driver", "fix_screen"}
+SUB_AGENTS = {"summarize", "file_ticket", "investigate_release_change", "fix_driver", "fix_screen", "build_custom_driver"}
 # Ids, enum values and encrypted reasoning are not read by the model as text.
 _SKIP = {"id", "call_id", "type", "status", "role", "encrypted_content"}
 

@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 
 from agents import RunContextWrapper, function_tool
+from pydantic import BaseModel
 
 import abr_runner
 from abr_orchestrator import adapters
@@ -478,6 +479,55 @@ async def apply_driver_fix(ctx: RunContextWrapper[OrchestratorContext], fix_id: 
     return _json(done)
 
 
+async def robot_protocols(ctx: RunContextWrapper[OrchestratorContext], robot: str) -> str:
+    """Every protocol on a fleet robot (e.g. "abr6") as its touchscreen lists them: name and Date Added,
+    newest first. Several protocols often share a name; the Date Added tells them apart."""
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    async with httpx.AsyncClient() as client:
+        return json.dumps(await robots_api.protocol_list(_robot_ip(robot), client))
+
+
+async def build_custom_driver(ctx: RunContextWrapper[OrchestratorContext], robot: str, request: str) -> str:
+    """Deploy the custom-driver agent to build a soak driver for a fleet robot (e.g. "abr6") from what the
+    user asked: which protocols, the loop, setup taps, camera, and parameter values. Pass the request in the
+    user's words. It saves the driver to the user's Custom drivers page, where they can edit or start it.
+    It may tap through setup on the touchscreen to check, only when the robot is idle. Takes several minutes."""
+    actor = _actor(ctx)
+    _allow(actor.role, "developer", "operator", "admin")
+    name = _fleet_robot(robot)
+    return await _deploy(actor, "custom_driver", name, _custom_driver(actor, name, _robot_ip(name), request, _who(ctx)))
+
+
+async def _custom_driver(actor: OrchestratorContext, robot: str, ip: str, request: str, by: str) -> dict:
+    try:
+        out = await adapters.run_custom_driver(
+            robot, ip, request, owner=actor.user_id, by=by, allow_code=actor.role in ("developer", "admin"),
+            trigger=f"orchestrator:{actor.user_id}",
+        )
+    except Exception as exc:
+        return {"robot": robot, "error": _failure(exc)}
+    if "error" in out:
+        return _clip({"robot": robot, **out})
+    driver = out["driver"]
+    _audit(actor, "build_custom_driver", driver["driver_id"], driver["name"])
+    source = json.dumps(driver["spec"], indent=2) if driver["kind"] == "spec" else driver["code"]
+    body = (
+        f"{out['explanation']}\n\n## Saved\n\n**{driver['name']}** is on your Custom drivers page. Start it from "
+        f"{robot}'s card in Fleet.\n\n```{'json' if driver['kind'] == 'spec' else 'python'}\n{source}\n```\n"
+    )
+    result = {
+        "robot": robot, "driver_id": driver["driver_id"], "name": driver["name"], "kind": driver["kind"],
+        "script_id": driver["script_id"], "touchscreen": out["touchscreen"], "closed_runs": out["closed_runs"],
+        "explanation": out["explanation"],
+    }
+    artifact = _attach(actor, f"{robot} custom driver · {driver['name']}", body, tags=[robot])
+    result["artifact" if artifact else "artifact_error"] = artifact or "the driver could not be attached to the chat"
+    return _clip(result)
+
+
 async def fix_screen(ctx: RunContextWrapper[OrchestratorContext], robot: str, goal: str) -> str:
     """Deploy the screen agent on a robot's touchscreen with one goal, for example "make the
     Start run button visible". It dismisses modals, scrolls, and steps back. It never starts,
@@ -628,8 +678,46 @@ async def save_robot_note(ctx: RunContextWrapper[OrchestratorContext], robot: st
     return json.dumps(note)
 
 
+class QuestionOption(BaseModel):
+    id: str
+    label: str
+
+
+class Question(BaseModel):
+    id: str
+    prompt: str
+    options: list[QuestionOption]
+    allow_multiple: bool = False
+
+
+async def ask_question(ctx: RunContextWrapper[OrchestratorContext], questions: list[Question], title: str = "") -> str:
+    """Ask the user multiple-choice questions in a modal and wait for their answers. Use it only
+    when you are blocked on a decision that is genuinely the user's to make and that the request,
+    your tools, or a sensible default cannot settle; never to ask for confirmation (actions that need
+    it already ask). Put every question in one call. Each question needs at least two options. The
+    user can always type an Other answer or skip, so do not add other- or skip-like options.
+    allow_multiple lets them pick several. If you recommend an option, put it first and end its label
+    with "(Recommended)". Returns outcome "answered" with each question's selected_option_ids and any
+    other text the user typed, or outcome "skipped": then go on with your best judgment and say so."""
+    actor = _actor(ctx)
+    reply, actor.answers = actor.answers, None
+    if not isinstance(reply, dict) or reply.get("outcome") != "answered":
+        return json.dumps({"outcome": "skipped"})
+    given = {row.get("question_id"): row for row in reply.get("answers") or [] if isinstance(row, dict)}
+    answers = []
+    for question in questions:
+        row = given.get(question.id) or {}
+        known = {option.id for option in question.options}
+        picked = [str(choice) for choice in row.get("selected_option_ids") or [] if str(choice) in known]
+        answer = {"question_id": question.id, "selected_option_ids": picked if question.allow_multiple else picked[:1]}
+        if other := str(row.get("other") or "").strip()[:1000]:
+            answer["other"] = other
+        answers.append(answer)
+    return json.dumps({"outcome": "answered", "answers": answers})
+
+
 _HIDDEN = {
-    "manager": {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen"},
+    "manager": {"start_run", "cancel_run", "file_ticket", "fix_driver", "apply_driver_fix", "fix_screen", "build_custom_driver"},
     "developer": {"cancel_run", "fix_screen"},
 }
 _ALL = [
@@ -653,8 +741,12 @@ _ALL = [
     function_tool(fix_driver),
     function_tool(apply_driver_fix, needs_approval=True),
     function_tool(fix_screen, needs_approval=True),
+    function_tool(robot_protocols),
+    function_tool(build_custom_driver, needs_approval=True),
     function_tool(robot_notes),
     function_tool(save_robot_note, needs_approval=True),
+    # The approval pause is what holds the run while the user answers in the modal.
+    function_tool(ask_question, needs_approval=True),
 ]
 
 

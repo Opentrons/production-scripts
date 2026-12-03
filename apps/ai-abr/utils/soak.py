@@ -81,12 +81,21 @@ class RecoveryPause(RuntimeError):
     """The run is paused in error recovery. A person (or the error agent) acts before the loop goes on."""
 
 
-async def soak(robot_ip, launches, hours=None, start=None):
-    """launches(page) returns the (forward, reverse) Launch pair.
+LOOPS = ("forward_reverse", "single_repeat", "once")
+
+
+async def soak(robot_ip, launches, hours=None, start=None, *, loop="forward_reverse", summary=True, jira=True):
+    """launches(page) returns the (forward, reverse) Launch pair, or one Launch for single_repeat.
+
+    loop: forward_reverse alternates the two; single_repeat runs the one protocol over and over;
+    once runs each protocol once and returns. summary/jira turn off the agent after a completed
+    or failed run.
 
     A run that pauses in error recovery is ticketed, then the driver stops with RecoveryPause instead
     of cancelling it. Resuming waits for that run to end; its first outcome is not ticketed again.
     """
+    if loop not in LOOPS:
+        raise ValueError(f"loop must be one of {LOOPS}")
     if os.environ.get("ABR_RELEASE"):
         await asyncio.to_thread(update_robot, robot_ip, os.environ["ABR_RELEASE"])
     shift = Shift(robot_ip, hours)
@@ -95,13 +104,15 @@ async def soak(robot_ip, launches, hours=None, start=None):
     ticketed = start == "resume" and (checkpoint or {}).get("phase") == "recovery"
     async with connect(robot_ip, reset_first=phase == "launch") as page:
         legs = launches(page)
-        if start == "next":
+        leg %= len(legs)
+        if start == "next" and len(legs) == 2:
             leg = await asyncio.to_thread(
                 leg_after_last_run, robot_ip, legs[0].protocol_name, legs[1].protocol_name
             )
             phase = "launch"
         print(f"starting the {LEGS[leg]} leg at {phase} ({start or 'forward'})", flush=True)
         where = {}
+        finished = 0
         try:
             while True:
                 launch = legs[leg]
@@ -122,8 +133,9 @@ async def soak(robot_ip, launches, hours=None, start=None):
                     save(robot_ip, **where, phase="recovery" if paused else "report", outcome=outcome)
                     await asyncio.to_thread(record_outcome, robot_ip, where, outcome)
                     if outcome == "completed":
-                        agent_runner.start_summary_agent(robot_ip, launch.protocol_name)
-                    elif not ticketed:
+                        if summary:
+                            agent_runner.start_summary_agent(robot_ip, launch.protocol_name)
+                    elif not ticketed and jira:
                         await agent_runner.file_jira(robot_ip)
                     if paused:
                         raise RecoveryPause(
@@ -135,7 +147,11 @@ async def soak(robot_ip, launches, hours=None, start=None):
                 ticketed = False
                 save(robot_ip, **where, phase="reset")
                 await reset(page)
-                leg, phase = 1 - leg, "launch"
+                finished += 1
+                if loop == "once" and finished == len(legs):
+                    print(f"ran each protocol once on {robot_ip}; the driver stops", flush=True)
+                    return
+                leg, phase = (leg + 1) % len(legs), "launch"
         except Exception as exc:
             save(robot_ip, **{
                 **(load_checkpoint(robot_ip) or {}),

@@ -239,17 +239,26 @@ async def chat(request: Request, user: User = Depends(current_user)):
     robot = body.get("robot") or None
     if robot is not None and _robot_ip(robot) is None:
         raise HTTPException(400, f"unknown robot {robot!r}")
-    conv = store.ensure_conversation(_state(), body["id"], robot, owner=user.id)
+    agent = body.get("agent") or None
+    if agent not in (None, "custom_driver"):
+        raise HTTPException(400, f"unknown agent {agent!r}")
+    if agent:
+        _require(user, _START_ROLES)
     messages = body.get("messages") or []
     if not messages:
         raise HTTPException(400, "messages required")
+    conv = store.ensure_conversation(_state(), body["id"], robot, owner=user.id, agent=agent)
     last = messages[-1]
     approval = stream.approval_response_in(last) or _approval_field(body)
     if approval is None and app.state.model_error:
         raise HTTPException(503, "model is not configured")
     title_from = None
     if approval:
+        if isinstance(body.get("answers"), dict):
+            approval["answers"] = body["answers"]
         run_input = ("approval", approval)
+    elif (live := stream.live_turn(conv["id"])) is not None and not live.done:
+        run_input = stream.text_of(last)
     else:
         first = not conv.get("title")
         store.save_user_message(_state(), conv, last)
@@ -660,17 +669,56 @@ async def driver_parameters(script_id: str, user: User = Depends(current_user)):
     import httpx2 as httpx
 
     from abr_orchestrator import robots_api
+    from abr_runner import custom_drivers
     from abr_runner.runner import CATALOG
 
-    if script_id not in dict(CATALOG):
+    if script_id in dict(CATALOG):
+        driver = importlib.import_module(f"protocol_runs.{script_id}")
+    elif script_id in custom_drivers.registered(_state()):
+        from utils import custom_driver
+
+        driver = custom_driver.load(script_id)
+    else:
         raise HTTPException(404, "unknown driver")
-    driver = importlib.import_module(f"protocol_runs.{script_id}")
     legs = [(leg, launch.protocol_name, launch.date_added) for leg, launch in zip(("forward", "reverse"), driver.launches(None))]
     try:
         async with httpx.AsyncClient() as client:
             return await robots_api.protocol_parameters(driver.ROBOT_IP, legs, client)
     except Exception:
         raise HTTPException(502, f"{script_id} did not answer on port 31950") from None
+
+
+@app.get("/api/robots/{robot}/protocols")
+async def robot_protocols(robot: str, user: User = Depends(current_user)):
+    """Every protocol on the robot as the ODD lists it: name and Date Added, newest first."""
+    del user
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    ip = _robot_ip_or_404(robot)
+    try:
+        async with httpx.AsyncClient() as client:
+            return await robots_api.protocol_list(ip, client)
+    except Exception:
+        raise HTTPException(502, f"{robot} did not answer on port 31950") from None
+
+
+@app.get("/api/robots/{robot}/protocol-parameters")
+async def robot_protocol_parameters(robot: str, name: str, date_added: str, user: User = Depends(current_user)):
+    """The runtime parameters of one protocol on the robot, picked like a driver picks it."""
+    del user
+    import httpx2 as httpx
+
+    from abr_orchestrator import robots_api
+
+    ip = _robot_ip_or_404(robot)
+    try:
+        async with httpx.AsyncClient() as client:
+            (found,) = await robots_api.protocol_parameters(ip, [("forward", name, date_added)], client)
+    except Exception:
+        raise HTTPException(502, f"{robot} did not answer on port 31950") from None
+    return found
 
 
 @app.get("/api/automations")
@@ -739,6 +787,86 @@ def run_automation(automation_id: str, user: User = Depends(current_user)):
         raise HTTPException(400, str(exc)) from None
     store.audit(_state(), user, "run_automation", automation_id, json.dumps(started))
     return {"started": started}
+
+
+@app.get("/api/custom-drivers")
+def list_custom_drivers(robot: str | None = None, user: User = Depends(current_user)):
+    from abr_runner import custom_drivers
+
+    return custom_drivers.list_drivers(_state(), owner=user.id, robot=robot)
+
+
+# Python from the custom-driver agent runs as soon as it is saved.
+_CODE_ROLES = ("developer", "admin")
+
+
+@app.post("/api/custom-drivers")
+async def create_custom_driver(request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import custom_drivers
+
+    body = await request.json()
+    _require(user, _CODE_ROLES if body.get("kind") == "code" else _START_ROLES)
+    try:
+        saved = custom_drivers.save_driver(
+            _state(), body, robot_ip=_robot_ip(str(body.get("robot") or "")), by=_user_label(user), owner=user.id
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    store.audit(_state(), user, "create_custom_driver", saved["driver_id"], saved["name"])
+    return saved
+
+
+@app.post("/api/custom-drivers/brief")
+async def custom_driver_brief(request: Request, user: User = Depends(current_user)):
+    """What someone typed about a driver, as a structured brief for the custom-driver agent."""
+    from abr_orchestrator import driver_brief
+
+    _require(user, _START_ROLES)
+    body = await request.json()
+    robot, text = str(body.get("robot") or ""), str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "say what the driver should do")
+    protocols = await robot_protocols(robot, user)
+    try:
+        return {"robot": robot, "brief": await driver_brief.write(robot, protocols, text)}
+    except Exception as exc:
+        raise HTTPException(502, f"the brief model did not answer ({type(exc).__name__}); try again") from None
+
+
+@app.put("/api/custom-drivers/{driver_id}")
+async def edit_custom_driver(driver_id: str, request: Request, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import custom_drivers
+
+    body = await request.json()
+    _require(user, _CODE_ROLES if body.get("kind") == "code" else _START_ROLES)
+    try:
+        saved = custom_drivers.save_driver(
+            _state(), body, driver_id, robot_ip=_robot_ip(str(body.get("robot") or "")), by=_user_label(user), owner=user.id
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    store.audit(_state(), user, "edit_custom_driver", driver_id, saved["name"])
+    return saved
+
+
+@app.delete("/api/custom-drivers/{driver_id}")
+def delete_custom_driver(driver_id: str, user: User = Depends(current_user)):
+    from abr_orchestrator import store
+    from abr_runner import custom_drivers
+
+    _require(user, _START_ROLES)
+    try:
+        custom_drivers.delete_driver(_state(), driver_id, owner=user.id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    except LookupError:
+        raise HTTPException(404, "not found") from None
+    store.audit(_state(), user, "delete_custom_driver", driver_id, None)
+    return Response(status_code=204)
 
 
 @app.get("/api/runs")

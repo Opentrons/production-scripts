@@ -66,7 +66,7 @@ def main():
         assert con.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         columns = [row[1] for row in con.execute("PRAGMA table_info(conversations)")]
         con.close()
-        assert columns == ["id", "title", "created_at", "updated_at", "robot", "owner_id"]
+        assert columns == ["id", "title", "created_at", "updated_at", "robot", "owner_id", "agent"]
 
         conv = store.ensure_conversation(state, "conv-1", None, owner="ada")
         assert conv["title"] is None and conv["owner_id"] == "ada" and conv["robot"] is None

@@ -20,9 +20,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DriverBadge } from "../components/DriverBadge";
+import { FeatureHelp } from "../components/FeatureHelp";
 import { PageHeader } from "../components/PageHeader";
 import { api } from "../lib/api";
 import { STEPS, type Step } from "../lib/automation-steps";
+import type { HelpTopic } from "../lib/help";
 import { robotName } from "../lib/robot";
 import {
   type Repeat,
@@ -131,7 +133,7 @@ function WizardHeader({ editing, subtitle }: { editing: boolean; subtitle?: stri
   const { t } = useTranslation();
   const title = editing ? t("automations.editTitle") : t("automations.newTitle");
   return (
-    <PageHeader title={title} subtitle={subtitle}>
+    <PageHeader title={title} subtitle={subtitle} help="automations">
       <Breadcrumb className="mb-2">
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -298,16 +300,19 @@ function Stepper({ current, reachable, onPick }: { current: number; reachable: n
 
 type StepProps = { state: State; set: (patch: Partial<State>) => void };
 
-function StepTitle({ title, help }: { title: string; help?: string }) {
+function StepTitle({ title, help, topic }: { title: string; help?: string; topic?: HelpTopic }) {
   return (
     <header className="grid gap-1">
-      <StyledText desktopStyle="headingSmallBold" as="h2" id="wizard-step-title">{title}</StyledText>
+      <div className="flex items-center gap-1.5">
+        <StyledText desktopStyle="headingSmallBold" as="h2" id="wizard-step-title">{title}</StyledText>
+        {topic && <FeatureHelp topic={topic} />}
+      </div>
       {help && <StyledText desktopStyle="bodyDefaultRegular" className="text-muted-foreground">{help}</StyledText>}
     </header>
   );
 }
 
-function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
+export function Field({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-1.5">
       <StyledText desktopStyle="bodyDefaultSemiBold">{label}</StyledText>
@@ -317,7 +322,7 @@ function Field({ label, help, children }: { label: string; help?: string; childr
   );
 }
 
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
+export function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
       <input type="checkbox" className="size-4 accent-primary" checked={checked} onChange={(event) => onChange(event.target.checked)} />
@@ -370,7 +375,7 @@ function RobotsStep({ state, set }: StepProps) {
                 >
                   <input type="checkbox" className="size-4 accent-primary" checked={on} onChange={(event) => toggle(driver, event.target.checked)} />
                   <span className="grid min-w-0 flex-1">
-                    <StyledText desktopStyle="bodyDefaultSemiBold" className="truncate">{robotName(driver)}</StyledText>
+                    <StyledText desktopStyle="bodyDefaultSemiBold" className="truncate">{robot.driver_names?.[driver] ?? robotName(driver)}</StyledText>
                     {!robot.reachable && <StyledText desktopStyle="captionRegular" className="text-muted-foreground">{t("automations.offline")}</StyledText>}
                   </span>
                   <DriverBadge status={status} runId={robot.active_driver?.run_id || robot.last_finished?.run_id} started={robot.active_driver?.started_at} />
@@ -438,7 +443,7 @@ function WhenStep({ state, set }: StepProps) {
 
   return (
     <>
-      <StepTitle title={t("automations.whenTitle")} help={t("automations.whenHelp")} />
+      <StepTitle title={t("automations.whenTitle")} help={t("automations.whenHelp")} topic="release" />
       <div className="grid gap-3 rounded-lg border p-4">
         <Check checked={state.scheduleOn} onChange={(on) => set({ scheduleOn: on })}>
           <StyledText desktopStyle="bodyDefaultSemiBold">{t("automations.onSchedule")}</StyledText>
@@ -582,7 +587,7 @@ function ParametersStep({ state, set }: StepProps) {
   }
   return (
     <>
-      <StepTitle title={t("automations.parametersTitle")} help={t("automations.parametersHelp")} />
+      <StepTitle title={t("automations.parametersTitle")} help={t("automations.parametersHelp")} topic="parameters" />
       <div className="grid gap-2">
         {state.robots.map((robot) => (
           <RobotParameters key={robot} robot={robot} values={state.rtp[robot] || {}} onChange={(protocol, name, value) => setValue(robot, protocol, name, value)} />
@@ -694,7 +699,7 @@ function shown(param: RuntimeParameter, value: RtpValue | undefined): string {
 }
 
 /** One parameter. Sends undefined when the value is back to the protocol default. */
-function Parameter({ param, value, onChange }: { param: RuntimeParameter; value: RtpValue | undefined; onChange: (value: RtpValue | undefined) => void }) {
+export function Parameter({ param, value, onChange }: { param: RuntimeParameter; value: RtpValue | undefined; onChange: (value: RtpValue | undefined) => void }) {
   const { t } = useTranslation();
   const current = value ?? param.default;
   const pick = (next: RtpValue) => onChange(next === param.default ? undefined : next);

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import requests
 
-from abr_runner import runner
+from abr_runner import custom_drivers, runner
 
 GITHUB_RELEASES = "https://api.github.com/repos/Opentrons/opentrons/releases"
 RELEASE_POLL_S = 600
@@ -126,9 +126,9 @@ def get_automation(state_dir: Path, automation_id: str, *, owner: str | None) ->
     return _decode(row)
 
 
-def _clean(body: dict) -> dict:
+def _clean(state_dir: Path, body: dict) -> dict:
     """The automation fields from a request body, or ValueError naming the first bad one."""
-    drivers = [script_id for script_id, _ in runner.CATALOG]
+    drivers = [script_id for script_id, _ in runner.CATALOG] + custom_drivers.registered(state_dir)
     props = runner._DRIVER_SCHEMA["properties"]
     name = str(body.get("name") or "").strip()
     robots = body.get("robots") or []
@@ -172,7 +172,7 @@ def _clean(body: dict) -> dict:
 
 
 def save_automation(state_dir: Path, body: dict, automation_id: str | None = None, by: str = "", *, owner: str) -> dict:
-    fields = _clean(body)
+    fields = _clean(state_dir, body)
     values = [json.dumps(fields[key]) if key in _JSON else fields[key] for key in _FIELDS]
     con = runner._con(state_dir)
     try:
@@ -228,7 +228,15 @@ def _set(state_dir: Path, automation_id: str, **fields) -> None:
 
 
 def _busy(state_dir: Path, robot: str) -> bool:
-    return any(runner.query_runs(state_dir, script_id=robot, status=status, limit=1)["runs"] for status in ("queued", "running"))
+    """Whether any driver of this driver's robot (same IP) is queued or running."""
+    scripts = runner.list_scripts(state_dir)
+    ip = next((runner._ip(script["tags"]) for script in scripts if script["script_id"] == robot), None)
+    same = [script["script_id"] for script in scripts if ip and runner._ip(script["tags"]) == ip] or [robot]
+    return any(
+        runner.query_runs(state_dir, script_id=script_id, status=status, limit=1)["runs"]
+        for script_id in same
+        for status in ("queued", "running")
+    )
 
 
 def fire(

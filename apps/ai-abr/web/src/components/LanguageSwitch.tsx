@@ -20,7 +20,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
       <SelectTrigger aria-label={t("settings.language")} className={className}>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent position="popper">
         {OPTIONS.map((item) => (
           <SelectItem key={item.id} value={item.id}>
             {item.label}

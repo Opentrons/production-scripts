@@ -3,7 +3,12 @@
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import Ansi from "ansi-to-react";
+import AnsiImport from "ansi-to-react";
+const Ansi = (
+  typeof AnsiImport === "function"
+    ? AnsiImport
+    : (AnsiImport as unknown as { default: typeof AnsiImport }).default
+) as typeof AnsiImport;
 import { CheckIcon, CopyIcon, TerminalIcon, Trash2Icon } from "lucide-react";
 import type { ComponentProps, HTMLAttributes } from "react";
 import {

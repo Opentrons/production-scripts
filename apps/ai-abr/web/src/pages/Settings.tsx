@@ -51,7 +51,7 @@ export function SettingsPage() {
   const { user, logout } = useSession();
   return (
     <div className="h-full overflow-auto">
-      <PageHeader title={t("settings.title")} />
+      <PageHeader title={t("settings.title")} help="settings" />
       <div className="grid max-w-2xl gap-2 px-6 py-5">
         <ListItem type="default" padding="1rem" justifyContent="space-between">
           <div>
