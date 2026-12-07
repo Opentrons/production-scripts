@@ -294,7 +294,7 @@ def _drivers_by_robot(state_dir: Path) -> dict[str, list[str]]:
     grouped: dict[str, list[str]] = {name: [] for name in ROBOTS}
     pairs = list(CATALOG)
     try:
-        pairs += [(script["script_id"], _ip_of(script)) for script in list_scripts(Path(state_dir))]
+        pairs += [(script["script_id"], _ip_of(script)) for script in list_scripts(Path(state_dir)) if script["enabled"]]
     except Exception:
         pass
     for script_id, ip in pairs:
@@ -409,6 +409,10 @@ def all_runs(state_dir: Path, protocol_runs=None) -> list[dict]:
 
 def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
     grouped = _drivers_by_robot(state_dir)
+    try:
+        custom = {s["script_id"]: s["display_name"] for s in list_scripts(Path(state_dir)) if s["script_id"].startswith("custom-")}
+    except Exception:
+        custom = {}
     start = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     now = datetime.now(timezone.utc).isoformat()
     robots = []
@@ -442,6 +446,7 @@ def snapshot(state_dir: Path, protocol_runs=None) -> list[dict]:
                 "robot": name,
                 "ip": ip,
                 "drivers": drivers,
+                "driver_names": {d: custom[d] for d in drivers if custom.get(d)},
                 "reachable": reachable,
                 "software": live.get("software") if isinstance(live, dict) else None,
                 "active_driver": _brief(active, False) if active else None,

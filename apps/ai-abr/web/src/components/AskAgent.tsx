@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { newId } from "../lib/id";
+import { FeatureHelp } from "./FeatureHelp";
 
 // The draft travels in the chat URL, so the attached context has to stay small.
 const CAP = 3000;
@@ -74,7 +75,10 @@ export function AskAgent({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-xl" onClick={(event) => event.stopPropagation()}>
           <DialogHeader>
-            <DialogTitle>{t("ask.title")}</DialogTitle>
+            <div className="flex items-center gap-1">
+              <DialogTitle>{t("ask.title")}</DialogTitle>
+              <FeatureHelp topic="askAgent" />
+            </div>
             <DialogDescription>{t("ask.description", { area: target.area })}</DialogDescription>
           </DialogHeader>
           <Textarea

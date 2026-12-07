@@ -51,6 +51,8 @@ export type Robot = {
   robot: string;
   ip: string;
   drivers: string[];
+  /** Names of custom drivers, by script id. */
+  driver_names: Record<string, string>;
   reachable: boolean;
   active_driver: DriverBrief | null;
   last_finished: DriverBrief | null;
@@ -88,6 +90,7 @@ export type Conversation = {
   title: string | null;
   updated_at: string;
   robot: string | null;
+  agent?: "custom_driver" | null;
 };
 
 export type Note = {
@@ -175,6 +178,45 @@ export type RuntimeParameter = {
 };
 
 export type DriverParameters = Array<{ leg: "forward" | "reverse"; protocol: string; protocol_id: string | null; parameters: RuntimeParameter[] | null }>;
+
+export type RobotProtocol = { protocol_id: string; name: string; date_added: string };
+
+export type CustomDriverLoop = "forward_reverse" | "single_repeat" | "once";
+
+export type CameraRow = "enabled" | "live_video" | "error_image_capture";
+
+/** One protocol of a custom driver: the Launch options in utils/launch.py. */
+export type CustomDriverLeg = {
+  protocol: string;
+  date_added: string;
+  rtp: Record<string, RtpValue>;
+  confirm_values: boolean;
+  apply_offsets: boolean;
+  proceed_to_run: boolean;
+  confirm_placements: boolean;
+  camera: Partial<Record<CameraRow, boolean>> | null;
+  setup_steps: Array<{ text: string } | { role: string; name: string }>;
+};
+
+export type CustomDriverSpec = {
+  loop: CustomDriverLoop;
+  legs: CustomDriverLeg[];
+  agents: { summary_agent: boolean; jira_agent: boolean };
+};
+
+export type CustomDriverDraft = { name: string; robot: string; kind: "spec"; spec: CustomDriverSpec };
+
+export type CustomDriver = {
+  driver_id: string;
+  name: string;
+  robot: string;
+  kind: "spec" | "code";
+  spec: CustomDriverSpec | null;
+  code: string | null;
+  script_id: string;
+  created_by: string;
+  updated_at: string;
+};
 
 export type DriverRobotRuns = { robot: string | null; ip: string | null; runs: ProtocolRun[] };
 

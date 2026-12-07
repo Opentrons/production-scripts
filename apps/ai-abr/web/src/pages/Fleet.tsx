@@ -153,6 +153,7 @@ export function FleetPage() {
         title={fleet.isLoading ? t("fleet.loading") : fleet.isError ? t("fleet.loadError") : t("fleet.runningTitle", { running: tally.running, total: tally.total })}
         subtitle={fleet.isError ? undefined : extras.join(", ") || t("fleet.noExceptions")}
         actions={<AddRobot />}
+        help="fleet"
       />
       {fleet.isError && (
         <div className="px-4 pt-4 md:px-6">

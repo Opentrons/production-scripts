@@ -2,6 +2,7 @@ import asyncio
 import glob
 import os
 import re
+import shlex
 import threading
 import traceback
 from datetime import datetime
@@ -40,6 +41,7 @@ GENERAL_AGENT_MAX_TURNS = 30
 SUMMARY_AGENT_MAX_TURNS = 100
 DASHBOARD_AGENT_MAX_TURNS = 30
 DRIVER_AGENT_MAX_TURNS = 40
+CUSTOM_DRIVER_AGENT_MAX_TURNS = 60
 SUMMARIES_DIR = _DEFAULT_SUMMARIES_DIR
 
 
@@ -475,13 +477,10 @@ def ensure_playwright_cli() -> str:
     return cli
 
 
-async def _attach_odd(session, cdp_url: str) -> None:
+async def _attach_odd(session, cdp_url: str) -> asyncio.subprocess.Process:
+    """Attach playwright-cli in the agent's jail. Its daemon lives until the returned process is killed."""
     cli = ensure_playwright_cli()
-    result = await session.exec(cli, "attach", f"--cdp={cdp_url}")
-    if result.ok():
-        return
-    detail = (result.stderr or result.stdout).decode("utf-8", errors="replace").strip()
-    raise RuntimeError(f"playwright-cli attach failed ({result.exit_code}): {detail}")
+    return await agent_setup.keep_open(session, shlex.join([cli, "attach", f"--cdp={cdp_url}"]))
 
 
 async def dashboard_agent(robot_ip: str, *, trigger: str | None = None):
@@ -526,7 +525,7 @@ async def _odd_agent(robot_ip: str, rec, title: str, agent, prompt: str, *, watc
     client = UnixLocalSandboxClient()
     session = await client.create(manifest=agent_setup.sandbox_manifest(sandbox))
     await session.start()
-    await _attach_odd(session, f"http://{robot_ip}:9223")
+    daemon = await _attach_odd(session, f"http://{robot_ip}:9223")
     watcher = None
     try:
         result = Runner.run_streamed(
@@ -559,6 +558,9 @@ async def _odd_agent(robot_ip: str, rec, title: str, agent, prompt: str, *, watc
             await session.exec("playwright-cli", "detach")
         except Exception:
             traceback.print_exc()
+        if daemon.returncode is None:
+            daemon.kill()
+        await daemon.wait()
 
 
 async def driver_agent(robot_ip: str, root: Path, prompt: str, *, trigger: str | None = None) -> str:
@@ -593,6 +595,62 @@ async def driver_agent(robot_ip: str, root: Path, prompt: str, *, trigger: str |
                     _note(rec, event.data.delta)
             print(flush=True)
         finally:
+            await _close_session(session)
+        text = str(result.final_output or "".join(parts)).strip()
+        database.add_message(chat_id, "assistant", text)
+        return text
+
+
+async def custom_driver_agent(
+    robot_ip: str, root: Path, prompt: str, *, odd: bool, allow_code: bool, check, trigger: str | None = None
+) -> str:
+    """
+    Write a custom driver in ``root`` from a brief, on GPT 6.1 Terra. Returns the agent's explanation.
+
+    ``abr_orchestrator.driver_builds`` prepares ``root``, reads the result, and saves it.
+    ``check()`` validates the result as saving would; the agent calls it as ``check_driver``.
+    With ``odd`` the session is attached to the touchscreen.
+    """
+    from agents import function_tool
+
+    def check_driver() -> str:
+        """Check custom_driver.json or custom_driver.py the way saving it will. Returns ok or the first problem."""
+        try:
+            check()
+            return "ok"
+        except ValueError as exc:
+            return str(exc)
+
+    async with recorded("custom_driver", robot_ip, trigger=trigger) as rec:
+        chat_id = database.create_chat(title="Custom driver")
+        database.add_message(chat_id, "user", prompt)
+        if rec is not None:
+            rec["chat_id"] = chat_id
+        session = await _open_session(root)
+        parts: list[str] = []
+        try:
+            if odd:
+                await _attach_odd(session, f"http://{robot_ip}:9223")
+            agent = agent_setup.build_custom_driver_agent(
+                agent_model.on_host(agent_model.TERRA), root, _skills_dir(),
+                odd=odd, allow_code=allow_code, tools=[function_tool(check_driver)],
+            )
+            result = Runner.run_streamed(
+                agent,
+                prompt,
+                run_config=RunConfig(sandbox=SandboxRunConfig(session=session), workflow_name="Custom driver"),
+                max_turns=CUSTOM_DRIVER_AGENT_MAX_TURNS,
+            )
+            async for event in result.stream_events():
+                if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
+                    parts.append(event.data.delta)
+                    _note(rec, event.data.delta)
+        finally:
+            if odd:
+                try:
+                    await session.exec("playwright-cli", "detach")
+                except Exception:
+                    traceback.print_exc()
             await _close_session(session)
         text = str(result.final_output or "".join(parts)).strip()
         database.add_message(chat_id, "assistant", text)

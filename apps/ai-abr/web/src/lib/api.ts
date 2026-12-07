@@ -1,4 +1,4 @@
-import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, DriverMode, DriverParameters, DriverRobotRuns, Note, OddDevtools, Prefs, Robot, RobotCommand, RobotDetail, RobotLive, RobotRunDetail, RobotSummary, RunRow, UiPart, User } from "./types";
+import type { AgentInfo, AnyRun, ArtifactDoc, ArtifactRow, Automation, AutomationDraft, ChatJobs, Conversation, CustomDriver, CustomDriverDraft, DriverMode, DriverParameters, DriverRobotRuns, Note, OddDevtools, Prefs, Robot, RobotCommand, RobotDetail, RobotLive, RobotProtocol, RobotRunDetail, RobotSummary, RunRow, UiPart, User } from "./types";
 
 async function fail(response: Response): Promise<never> {
   let detail = response.statusText;
@@ -77,7 +77,7 @@ export const api = {
     read<{ run_id: string }>(`/api/fleet/${encodeURIComponent(scriptId)}/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "from the fleet page", params: { mode } }),
+      body: JSON.stringify({ reason: "from the fleet page", params: { mode, start: "next" } }),
     }),
   cancel: (runId: string) => read<{ status: string; run_id: string }>(`/api/runs/${runId}/cancel`, { method: "POST" }),
   driverParameters: (scriptId: string) => read<DriverParameters>(`/api/fleet/${encodeURIComponent(scriptId)}/parameters`),
@@ -90,6 +90,15 @@ export const api = {
     }),
   deleteAutomation: (id: string) => read<void>(`/api/automations/${encodeURIComponent(id)}`, { method: "DELETE" }),
   runAutomation: (id: string) => read<{ started: Record<string, string | null> }>(`/api/automations/${encodeURIComponent(id)}/run`, { method: "POST" }),
+  robotProtocols: (robot: string) => read<RobotProtocol[]>(`/api/robots/${encodeURIComponent(robot)}/protocols`),
+  protocolParameters: (robot: string, name: string, dateAdded: string) =>
+    read<DriverParameters[number]>(
+      `/api/robots/${encodeURIComponent(robot)}/protocol-parameters?${new URLSearchParams({ name, date_added: dateAdded })}`,
+    ),
+  customDrivers: () => read<CustomDriver[]>("/api/custom-drivers"),
+  saveCustomDriver: (draft: CustomDriverDraft, id?: string) =>
+    read<CustomDriver>(id ? `/api/custom-drivers/${encodeURIComponent(id)}` : "/api/custom-drivers", json(id ? "PUT" : "POST", draft)),
+  deleteCustomDriver: (id: string) => read<void>(`/api/custom-drivers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   artifacts: (q: string) => read<ArtifactRow[]>(`/api/artifacts?q=${encodeURIComponent(q)}`),
   artifact: (id: string) => read<ArtifactDoc>(`/api/artifacts/${encodeURIComponent(id)}`),
   artifactDownloadUrl: (id: string) => withBase(`/api/artifacts/${encodeURIComponent(id)}/download`),

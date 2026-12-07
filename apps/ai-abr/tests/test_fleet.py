@@ -184,9 +184,11 @@ def main():
             "screen",
             "driver",
             "general",
+            "custom_driver",
         }
         assert by_name["error"]["availability"] == "Not connected to the loop"
         assert by_name["release_change"]["model"] == "openai.gpt-6.1-sol"
+        assert by_name["custom_driver"]["model"] == "openai.gpt-6.1-terra"
         assert by_name["jira"]["counts_24h"]["total"] == 1
         assert by_name["jira"]["instances"][0]["status"] == "Stopped unexpectedly"
         assert agents_catalog.invocations(state, "jira")["invocations"][0]["agent"] == "jira"
