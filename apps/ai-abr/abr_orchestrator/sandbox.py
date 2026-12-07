@@ -11,6 +11,7 @@ from agents.sandbox.entries import LocalDir
 from agents.sandbox.manifest import Environment
 from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 
+from abr_runner.runner import _repo
 from agent.agent_setup import _RelativePathShell, claim_skills_dir, prune_skills, sandbox_env
 from utils.ripgrep import ensure_ripgrep
 
@@ -21,6 +22,21 @@ _REPO = Path(__file__).resolve().parents[1]
 # group as the source. The other agents' skills would otherwise be listed with "MUST OPEN".
 SKILLS = _REPO / "sandbox" / "skills" / "abr-orchestrator-skills"
 TRIAGE = _REPO / "sandbox" / "skills" / "robot-log-triage"
+
+
+def _skills_dir() -> Path:
+    candidate = _repo() / "sandbox" / "skills" / "abr-orchestrator-skills"
+    return candidate if candidate.is_dir() else SKILLS
+
+
+def _triage_dir() -> Path:
+    candidate = _repo() / "sandbox" / "skills" / "robot-log-triage"
+    return candidate if candidate.is_dir() else TRIAGE
+
+
+def _context_dir() -> Path:
+    candidate = _repo() / "abr_orchestrator" / "context"
+    return candidate if candidate.is_dir() else Path(__file__).resolve().parent / "context"
 
 
 def _ro(path: Path) -> SandboxPathGrant:
@@ -45,24 +61,28 @@ class _ReadShell(_RelativePathShell):
 
 
 def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
+    repo = _repo()
+    skills = _skills_dir()
+    triage = _triage_dir()
+    bin_dir = repo / "sandbox" / "bin"
     try:
-        ensure_ripgrep()
+        ensure_ripgrep(bin_dir=bin_dir)
     except Exception as exc:
         logger.warning("ripgrep is unavailable; sandbox search may fail: %s", exc)
     scratch.mkdir(parents=True, exist_ok=True)
     claim_skills_dir(scratch)
-    prune_skills(scratch, {entry.name for entry in SKILLS.iterdir()} if SKILLS.is_dir() else set())
+    prune_skills(scratch, {entry.name for entry in skills.iterdir()} if skills.is_dir() else set())
     tmp = scratch / ".tmp"
     tmp.mkdir(exist_ok=True)
     grants = [
         _ro(logs),
         _ro(runs),
-        _ro(_REPO / "sandbox" / "summaries"),
-        _ro(Path(__file__).resolve().parent / "context"),
-        _ro(_REPO / "sandbox" / "bin"),
+        _ro(repo / "sandbox" / "summaries"),
+        _ro(_context_dir()),
+        _ro(bin_dir),
     ]
-    if TRIAGE.is_dir():
-        grants.append(_ro(TRIAGE))
+    if triage.is_dir():
+        grants.append(_ro(triage))
     tmp_path = tmp.resolve().as_posix()
     return Manifest(
         root=scratch.resolve().as_posix(),
@@ -76,8 +96,9 @@ def build_manifest(scratch: Path, logs: Path, runs: Path) -> Manifest:
 def capabilities():
     # No Filesystem: its apply_patch and view_image have nothing to act on in a read-only scratch sandbox.
     caps = [_ReadShell()]
-    if SKILLS.is_dir():
-        caps.append(Skills(from_=LocalDir(src=SKILLS)))
+    skills = _skills_dir()
+    if skills.is_dir():
+        caps.append(Skills(from_=LocalDir(src=skills)))
     return caps
 
 

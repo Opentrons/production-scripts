@@ -10,7 +10,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from abr_runner.runner import CATALOG, ROBOTS, get_run, list_scripts, query_runs
+from abr_runner.runner import CATALOG, ROBOTS, _repo, get_run, list_scripts, query_runs
 
 _DONE = {"succeeded", "failed", "timed_out", "cancelled", "crashed"}
 _ADDED = "added_robots.json"
@@ -29,10 +29,6 @@ _ASSIGN = re.compile(
 )
 _STAMP = re.compile(r"(\d{4}-\d{2}-\d{2})[ T](\d{2})-(\d{2})-(\d{2})")
 _MARKERS: dict[tuple, dict] = {}
-
-
-def _repo() -> Path:
-    return Path(os.environ.get("ABR_REPO", Path(__file__).resolve().parents[1]))
 
 
 def _ip_of(script: dict) -> str | None:

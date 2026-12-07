@@ -11,9 +11,11 @@ from pathlib import Path
 from agents import Runner
 from agents.run import RunConfig
 from agents.sandbox import SandboxRunConfig
+from agents.sandbox.sandboxes.unix_local import UnixLocalSandboxClient
 from openai.types.responses import ResponseTextDeltaEvent
 import requests, shutil, json
 
+from abr_runner.runner import _repo
 from agent import agent_model, agent_setup, build_prompts
 from agent.activity import note_detail, recorded
 from agent.artifact_lock import artifacts_locked
@@ -24,10 +26,13 @@ from logs.token_count import calculate_cost
 from logs.artifact_cache import ensure_artifacts
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
-HOST_REPO_DIR = EXAMPLE_DIR.parent / "sandbox"
-HOST_SKILLS_DIR = HOST_REPO_DIR / "skills"
-LOGS_DIR = HOST_REPO_DIR / "logs"
-LOGS_DIR.mkdir(parents=True, exist_ok=True)
+_DEFAULT_SANDBOX_DIR = EXAMPLE_DIR.parent / "sandbox"
+_DEFAULT_SKILLS_DIR = _DEFAULT_SANDBOX_DIR / "skills"
+_DEFAULT_LOGS_DIR = _DEFAULT_SANDBOX_DIR / "logs"
+_DEFAULT_SUMMARIES_DIR = _DEFAULT_SANDBOX_DIR / "summaries"
+HOST_REPO_DIR = _DEFAULT_SANDBOX_DIR
+HOST_SKILLS_DIR = _DEFAULT_SKILLS_DIR
+LOGS_DIR = _DEFAULT_LOGS_DIR
 ERROR_AGENT_MAX_TURNS = 50
 RELEASE_CHANGE_AGENT_MAX_TURNS = 30
 # Triage, create, and up to three attachments; the SDK default of 10 can end before the attachments.
@@ -37,7 +42,22 @@ SUMMARY_AGENT_MAX_TURNS = 100
 DASHBOARD_AGENT_MAX_TURNS = 30
 DRIVER_AGENT_MAX_TURNS = 40
 CUSTOM_DRIVER_AGENT_MAX_TURNS = 60
-SUMMARIES_DIR = HOST_REPO_DIR / "summaries"
+SUMMARIES_DIR = _DEFAULT_SUMMARIES_DIR
+
+
+def _sandbox_dir() -> Path:
+    return HOST_REPO_DIR if HOST_REPO_DIR != _DEFAULT_SANDBOX_DIR else _repo() / "sandbox"
+
+
+def _skills_dir() -> Path:
+    if HOST_SKILLS_DIR != _DEFAULT_SKILLS_DIR:
+        return HOST_SKILLS_DIR
+    candidate = _sandbox_dir() / "skills"
+    return candidate if candidate.is_dir() else _DEFAULT_SKILLS_DIR
+
+
+def _summaries_dir() -> Path:
+    return SUMMARIES_DIR if SUMMARIES_DIR != _DEFAULT_SUMMARIES_DIR else _sandbox_dir() / "summaries"
 
 
 def _safe_protocol_name(name: str) -> str:
@@ -98,7 +118,7 @@ def reserve_summary_path(
     The name is the protocol, the local date, and the local time. If that
     file already exists, a numeric suffix is added until the create is exclusive.
     """
-    folder = directory or SUMMARIES_DIR
+    folder = directory or _summaries_dir()
     folder.mkdir(parents=True, exist_ok=True)
     safe = _safe_protocol_name(protocol_name)
     stamp = when.strftime("%Y-%m-%d %H-%M-%S")
@@ -115,7 +135,8 @@ def reserve_summary_path(
         return path
 
 
-def _summary_identity(protocol_name: str | None, root: Path = HOST_REPO_DIR) -> tuple[str, datetime]:
+def _summary_identity(protocol_name: str | None, root: Path | None = None) -> tuple[str, datetime]:
+    root = root or _sandbox_dir()
     run_log_path = root / "logs" / "latest" / "run_log.json"
     run_log: dict = {}
     if run_log_path.exists():
@@ -134,7 +155,7 @@ def _note(rec, line: str) -> None:
 
 
 async def _open_session(root: Path):
-    session = await agent_setup.RobotSandboxClient().create(manifest=agent_setup.sandbox_manifest(root))
+    session = await UnixLocalSandboxClient().create(manifest=agent_setup.sandbox_manifest(root))
     await session.start()
     return session
 
@@ -159,6 +180,7 @@ async def summary_agent(
     """
     async with recorded("summary", robot_ip, trigger=trigger) as rec:
         async with workspace(robot_ip, need_image=True) as root:
+            sandbox = _sandbox_dir()
             name, when = _summary_identity(protocol_name, root)
             summary_path = reserve_summary_path(name, when)
             # The agent writes inside its workspace; the file is copied to summary_path afterwards.
@@ -175,7 +197,7 @@ async def summary_agent(
             session = await _open_session(root)
             try:
                 result = Runner.run_streamed(
-                    agent_setup.build_summary_agent(agent_model.get(), root, HOST_SKILLS_DIR),
+                    agent_setup.build_summary_agent(agent_model.get(), root, _skills_dir()),
                     prompt,
                     run_config=RunConfig(
                         sandbox=SandboxRunConfig(session=session),
@@ -196,7 +218,10 @@ async def summary_agent(
                 if written.is_file() and written.read_text().strip():
                     shutil.copyfile(written, summary_path)
             if rec is not None:
-                rec["output_ref"] = summary_path.relative_to(HOST_REPO_DIR).as_posix()
+                try:
+                    rec["output_ref"] = summary_path.relative_to(sandbox).as_posix()
+                except ValueError:
+                    rec["output_ref"] = summary_path.name
             result.summary_path = summary_path
             return result
 
@@ -233,17 +258,19 @@ async def error_agent(robot_ip: str, chat_id: str | None = None, *, trigger: str
 async def _error_agent(robot_ip: str, chat_id: str | None, rec) -> str:
     await ensure_artifacts(robot_ip, need_image=True)
 
+    sandbox = _sandbox_dir()
+    (sandbox / "logs").mkdir(parents=True, exist_ok=True)
     prompt = build_prompts.build_error_prompt()
     chat_id, input_messages = build_prompts.build_input(chat_id, prompt)
     if rec is not None:
         rec["chat_id"] = chat_id
 
-    client = agent_setup.RobotSandboxClient()
-    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+    client = UnixLocalSandboxClient()
+    session = await client.create(manifest=agent_setup.sandbox_manifest(sandbox))
     await session.start()
 
     result = Runner.run_streamed(
-        agent_setup.build_error_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR),
+        agent_setup.build_error_agent(agent_model.get(), sandbox, _skills_dir()),
         input_messages,
         run_config=RunConfig(
             sandbox=SandboxRunConfig(session=session),
@@ -340,7 +367,7 @@ async def jira_agent(robot_ip: str, *, trigger: str | None = None) -> str:
             session = await _open_session(root)
             try:
                 result = Runner.run_streamed(
-                    agent_setup.build_jira_agent(agent_model.get(), root, HOST_SKILLS_DIR),
+                    agent_setup.build_jira_agent(agent_model.get(), root, _skills_dir()),
                     prompt,
                     run_config=RunConfig(
                         sandbox=SandboxRunConfig(session=session),
@@ -402,12 +429,16 @@ async def _stop_when_dashboard(robot_ip: str, result) -> None:
 def _tool_dirs() -> list[str]:
     """Places npm puts global CLIs. A systemd service has a minimal PATH that misses most of them."""
     home = Path.home()
+    repo = _repo()
     dirs = [
         home / ".local" / "bin",
         home / ".npm-global" / "bin",
         Path("/usr/local/bin"),
         Path("/opt/homebrew/bin"),
         Path("/usr/bin"),
+        repo / ".node" / "bin",
+        repo / "node_modules" / ".bin",
+        EXAMPLE_DIR.parent / ".node" / "bin",
         EXAMPLE_DIR.parent / "node_modules" / ".bin",
         Path("/opt/abr/node_modules/.bin"),
     ]
@@ -463,7 +494,8 @@ async def dashboard_agent(robot_ip: str, *, trigger: str | None = None):
 
 
 async def _dashboard_agent(robot_ip: str, rec):
-    agent = agent_setup.build_dashboard_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR)
+    sandbox = _sandbox_dir()
+    agent = agent_setup.build_dashboard_agent(agent_model.get(), sandbox, _skills_dir())
     prompt = build_prompts.build_dashboard_prompt()
     return await _odd_agent(robot_ip, rec, "Return to dashboard", agent, prompt, watch=_stop_when_dashboard)
 
@@ -474,7 +506,8 @@ async def screen_agent(robot_ip: str, goal: str, *, trigger: str | None = None):
     Caller must not be attached to the ODD. ``utils.launch`` retries its step afterwards.
     """
     async with recorded("screen", robot_ip, trigger=trigger) as rec:
-        agent = agent_setup.build_screen_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR)
+        sandbox = _sandbox_dir()
+        agent = agent_setup.build_screen_agent(agent_model.get(), sandbox, _skills_dir())
         result = await _odd_agent(robot_ip, rec, "Fix the screen", agent, goal)
         if rec is not None:
             rec["output_ref"] = str(result.final_output or "")[:500]
@@ -488,8 +521,9 @@ async def _odd_agent(robot_ip: str, rec, title: str, agent, prompt: str, *, watc
     if rec is not None:
         rec["chat_id"] = chat_id
 
-    client = agent_setup.RobotSandboxClient()
-    session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+    sandbox = _sandbox_dir()
+    client = UnixLocalSandboxClient()
+    session = await client.create(manifest=agent_setup.sandbox_manifest(sandbox))
     await session.start()
     daemon = await _attach_odd(session, f"http://{robot_ip}:9223")
     watcher = None
@@ -544,7 +578,7 @@ async def driver_agent(robot_ip: str, root: Path, prompt: str, *, trigger: str |
         parts: list[str] = []
         try:
             result = Runner.run_streamed(
-                agent_setup.build_driver_agent(agent_model.get(), root, HOST_SKILLS_DIR),
+                agent_setup.build_driver_agent(agent_model.get(), root, _skills_dir()),
                 prompt,
                 run_config=RunConfig(
                     sandbox=SandboxRunConfig(session=session),
@@ -598,7 +632,7 @@ async def custom_driver_agent(
             if odd:
                 await _attach_odd(session, f"http://{robot_ip}:9223")
             agent = agent_setup.build_custom_driver_agent(
-                agent_model.on_host(agent_model.TERRA), root, HOST_SKILLS_DIR,
+                agent_model.on_host(agent_model.TERRA), root, _skills_dir(),
                 odd=odd, allow_code=allow_code, tools=[function_tool(check_driver)],
             )
             result = Runner.run_streamed(
@@ -637,12 +671,13 @@ async def general_agent(robot_ip: str, prompt: str | None = None, *, trigger: st
         if rec is not None:
             rec["chat_id"] = chat_id
 
-        client = agent_setup.RobotSandboxClient()
-        session = await client.create(manifest=agent_setup.sandbox_manifest(HOST_REPO_DIR))
+        sandbox = _sandbox_dir()
+        client = UnixLocalSandboxClient()
+        session = await client.create(manifest=agent_setup.sandbox_manifest(sandbox))
         await session.start()
 
         result = Runner.run_streamed(
-            agent_setup.build_general_agent(agent_model.get(), HOST_REPO_DIR, HOST_SKILLS_DIR),
+            agent_setup.build_general_agent(agent_model.get(), sandbox, _skills_dir()),
             prompt,
             run_config=RunConfig(
                 sandbox=SandboxRunConfig(session=session),
