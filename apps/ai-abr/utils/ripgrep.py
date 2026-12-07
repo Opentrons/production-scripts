@@ -17,6 +17,11 @@ _RG_VERSION = "14.1.1"
 _RELEASE = f"https://github.com/BurntSushi/ripgrep/releases/download/{_RG_VERSION}"
 
 
+def _default_bin() -> Path:
+    raw = os.environ.get("ABR_REPO", "").strip()
+    return (Path(raw) / "sandbox" / "bin") if raw else _DEFAULT_BIN
+
+
 def _prepend_path(directory: Path) -> None:
     entry = str(directory)
     current = os.environ.get("PATH", "").split(os.pathsep)
@@ -81,7 +86,7 @@ def ensure_ripgrep(*, bin_dir: Path | None = None) -> str:
     Order: ABR_RG, existing sandbox/bin/rg, a non-/Applications PATH hit, else
     download the pinned release into sandbox/bin.
     """
-    bin_dir = (bin_dir or _DEFAULT_BIN).resolve()
+    bin_dir = (bin_dir or _default_bin()).resolve()
     override = _usable(os.environ.get("ABR_RG"))
     if override is not None:
         _prepend_path(override.parent)
