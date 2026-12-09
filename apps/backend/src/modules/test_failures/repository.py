@@ -43,6 +43,8 @@ def evidence_version(report: dict) -> str:
     )}
     if report.get("test_report_fallback"):
         fields["test_report_fallback"] = report["test_report_fallback"]
+    if report.get("archive_evidence"):
+        fields["archive_evidence"] = report["archive_evidence"]
     return digest(fields)
 
 
@@ -125,10 +127,11 @@ def _failure_search_text(report: dict) -> str:
 
 
 class Repository:
-    def __init__(self, database_path: Path, root_key: str, *, first_visible_test_date: str = ""):
+    def __init__(self, database_path: Path, root_key: str, *, first_visible_test_date: str = "", mongo_only: bool = False):
         self.path = Path(database_path)
         self.root_key = root_key
         self.first_visible_test_date = first_visible_test_date
+        self.mongo_only = mongo_only
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -336,6 +339,8 @@ class Repository:
                 report = _report_metadata({**incoming, "id": digest([self.root_key, incoming["id"]])}, self.root_key)
                 report_id, revision = report["id"], report["revision"]
                 old = existing.pop(report_id, None)
+                if old and old.get("revision") == revision and old.get("archive_evidence"):
+                    report["archive_evidence"] = old["archive_evidence"]
                 pair = (report["mongo_confirmation"], report["mongo_confirmer"])
                 same_pair = old and pair == (old.get("mongo_confirmation"), old.get("mongo_confirmer"))
                 report["mongo_confirmation_revision"] = old.get("mongo_confirmation_revision") if same_pair else revision
@@ -359,6 +364,19 @@ class Repository:
                     connection.execute("UPDATE failure_reports SET payload=?, updated_at=? WHERE root_key=? AND id=?",
                                        (json.dumps(report, ensure_ascii=False), now(), self.root_key, report_id))
 
+    def set_archive_evidence(self, report_id: str, revision: str, archive_ids: list[str]) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute("SELECT payload FROM failure_reports WHERE root_key=? AND id=?",
+                                     (self.root_key, report_id)).fetchone()
+            report = _read_report(row[0], self.root_key) if row else None
+            if not report or report.get("inactive") or report["revision"] != revision:
+                raise ConflictError("测试数据已更新，请刷新后重试")
+            report["archive_evidence"] = archive_ids
+            connection.execute("UPDATE failure_reports SET payload=? WHERE root_key=? AND id=?",
+                               (json.dumps(report, ensure_ascii=False), self.root_key, report_id))
+            return report
+
     def pending_writebacks(self, database_name: str, timestamp: float, limit: int) -> list[tuple[dict, str, int]]:
         with self.connection() as connection:
             rows = connection.execute("""
@@ -370,9 +388,10 @@ class Repository:
                     AND json_extract(r.payload, '$.parse_status') = 'ready'
                     AND json_extract(r.payload, '$.source_format') IN ('json', 'test_report')
                     AND COALESCE(json_extract(r.payload, '$.inactive'), 0) = 0
+                    AND (? = 0 OR json_extract(r.payload, '$.source_format') = 'test_report')
                 ORDER BY COALESCE(w.retry_at, 0), r.updated_at DESC, r.id
                 LIMIT ?
-            """, (f"{database_name}:v{WRITEBACK_VERSION}", self.root_key, timestamp, limit)).fetchall()
+            """, (f"{database_name}:v{WRITEBACK_VERSION}", self.root_key, timestamp, self.mongo_only, limit)).fetchall()
         return [(_read_report(row["payload"], self.root_key), row["updated_at"], row["attempts"]) for row in rows]
 
     def record_writeback(
@@ -443,6 +462,8 @@ class Repository:
             confirmations.append(record)
         groups: dict[str, list[dict]] = {}
         for report in reports:
+            if self.mongo_only and report.get("source_format") != "test_report":
+                continue
             has_log = report.get("source_format") == "log" or bool(report.get("attachment_paths", {}).get("log"))
             if (self.first_visible_test_date and not has_log
                     and shanghai_test_date(report.get("test_time")) < self.first_visible_test_date):

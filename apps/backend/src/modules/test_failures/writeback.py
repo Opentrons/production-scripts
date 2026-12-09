@@ -158,7 +158,7 @@ def _write_mongo_report_confirmation(repository: Repository, database, report: d
     confirmation = repository.latest_report_confirmation(report["id"], report["revision"])
     if not confirmation and not repository.has_report_confirmation(report["id"]):
         return {"status": "unchanged", "collection": name}
-    native_runs = source["runs"] if name in {"pipette_1ch_assembly_qc", "pipette_8ch_assembly_qc"} else {}
+    native_runs = source["runs"] if not repository.mongo_only and name in {"pipette_1ch_assembly_qc", "pipette_8ch_assembly_qc"} else {}
     fields = repair_confirmation_fields(repository, report["sn"], native_runs, uploaded_confirmation=confirmation)
     if all(record.get(key) == value for key, value in fields.items()):
         return {"status": "unchanged", "collection": name}
@@ -177,6 +177,8 @@ def _write_mongo_report_confirmation(repository: Repository, database, report: d
 
 def write_confirmation(service: TestFailureService, report_id: str, revision: str, evidence: str, *, database=None) -> dict:
     report = service.repository.get_report(report_id)
+    if service.mongo_reports and report.get("source_format") != "test_report":
+        raise NotFoundError("失败记录必须来自 MongoDB 测试数据")
     if report.get("inactive") or report["revision"] != revision or evidence_version(report) != evidence:
         raise ConflictError("报告证据已更新，请刷新详情后重试")
     if report["source_format"] == "test_report":

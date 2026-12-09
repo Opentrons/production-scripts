@@ -79,7 +79,26 @@ class Scanner:
             raise PendingFile(relative)
         return parse_report(content, kind, Path(relative).name)
 
-    def scan(self) -> dict:
+    def associate(self, identities: set[tuple[str, str, str]]) -> list[str]:
+        """Inspect only SN directories requested by an existing MongoDB failure.
+
+        Directory names select candidates; parsed SN, mode and run must all match.
+        Missing archives are optional and never prevent database failures loading.
+        """
+        if not identities or not self.root.is_dir():
+            return []
+        serials = {identity[0] for identity in identities}
+        folders = [path for path in self.root.iterdir()
+                   if not path.is_symlink() and path.is_dir()
+                   and any(path.name == sn or path.name.startswith(sn + "_") for sn in serials)]
+        matched: list[str] = []
+        result = self.scan(folders=folders, identities=identities, matched=matched)
+        if result["parse_errors"] or result["pending_files"]:
+            raise ValueError("关联日志尚未完整或无法解析，请核对该设备归档后重试")
+        return sorted(set(matched))
+
+    def scan(self, *, folders: list[Path] | None = None,
+             identities: set[tuple[str, str, str]] | None = None, matched: list[str] | None = None) -> dict:
         if not self.root.is_dir():
             raise FileNotFoundError("失败报告目录不存在或未挂载")
         self.repository.prepare_scan()
@@ -97,7 +116,9 @@ class Scanner:
         def walk_error(exc: OSError) -> None:
             error("", f"无法读取报告子目录: {exc.strerror or type(exc).__name__}")
 
-        for directory, subdirs, filenames in os.walk(self.root, followlinks=False, onerror=walk_error):
+        walks = (os.walk(folder, followlinks=False, onerror=walk_error) for folder in
+                 ([self.root] if folders is None else folders))
+        for directory, subdirs, filenames in (entry for walk in walks for entry in walk):
             subdirs[:] = sorted(name for name in subdirs if not (Path(directory) / name).is_symlink())
             for filename in sorted(filenames):
                 path = Path(directory) / filename
@@ -132,7 +153,12 @@ class Scanner:
                 })
                 existing = self.repository.source(group)
                 if existing and existing["signature"] == signature:
-                    if self.repository.get_report(existing["report_id"])["parse_status"] == "incomplete":
+                    previous = self.repository.get_report(existing["report_id"])
+                    if identities is not None and (previous["sn"], previous["mode"], previous["report_run_id"]) not in identities:
+                        continue
+                    if matched is not None:
+                        matched.append(existing["report_id"])
+                    if previous["parse_status"] == "incomplete":
                         error(group, "报告证据不完整，未取得明确失败判定或报告提取异常")
                     continue
                 invalid = self._invalid_json.get(group)
@@ -172,6 +198,8 @@ class Scanner:
                     payload = self._parse(stable_attachments["log"], "log", hashes["log"])
                 if payload is None:
                     continue
+                if identities is not None and (payload["sn"], payload["mode"], payload["report_run_id"]) not in identities:
+                    continue
                 if not retry_json:
                     self._invalid_json.pop(group, None)
                 if payload["parse_status"] == "incomplete":
@@ -179,6 +207,8 @@ class Scanner:
                 payload["attachment_signatures"] = {kind: fingerprints[kind] for kind in stable_attachments}
                 payload["attachment_hashes"] = {kind: hashes[kind] for kind in stable_attachments}
                 self.repository.upsert(group, "retry:" + signature if retry_json else signature, payload, stable_attachments, present_kinds=set(attachments))
+                if matched is not None:
+                    matched.append(self.repository.source(group)["report_id"])
             except PendingFile:
                 pending += 1
             except (OSError, ValueError, TypeError, RecursionError) as exc:

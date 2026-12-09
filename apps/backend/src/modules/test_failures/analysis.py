@@ -1,7 +1,7 @@
 """On-demand, read-only analysis of indexed QC evidence bundles.
 
-The worker never scans a directory or follows paths from a submitted request or
-from a report's artifact fields. Only registered attachments are snapshotted.
+MongoDB failures are the entry point. Explicit analysis requests may associate
+SN-scoped archives; only identity-checked registered attachments are snapshotted.
 """
 from __future__ import annotations
 
@@ -157,12 +157,20 @@ class FailureAnalysisService:
             version = evidence_version(report)
             if current.get("inactive") or evidence_version(current) != version:
                 raise SourceChangedError("测试报告已更新，请刷新后再分析")
-            return _digest([version, self.settings_key]), report["source_name"]
+            archives = []
+            for archive_id in report.get("archive_evidence", []):
+                archive = self.reports.repository.get_report(archive_id)
+                if archive.get("source_format") != "json":
+                    # LOG-only evidence remains a limitation, not a full QC analysis.
+                    archives.append([archive_id, evidence_version(archive)])
+                    continue
+                archives.append([archive_id, self._fingerprint(archive, use_cache=use_cache)[0]])
+            return _digest([version, self.settings_key, archives]), report["source_name"]
         paths = report.get("attachment_paths", {})
         if not paths.get("json"):
             raise UnsupportedReportError("当前报告没有结构化 JSON 证据包，暂不支持自动分析")
         if report.get("parse_status") == "incomplete":
-            raise SourceChangedError("报告尚未完整上传，请重新扫描后再分析")
+            raise SourceChangedError("报告尚未完整上传，请重新生成分析以核对归档")
         expected = report.get("attachment_signatures", {})
         expected_hashes = report.get("attachment_hashes", {})
         reference_hash = self._reference_hash()
@@ -180,11 +188,11 @@ class FailureAnalysisService:
             if not paths.get(kind):
                 continue
             if Path(paths[kind]).parent != Path(paths["json"]).parent or Path(paths[kind]).name != names[kind]:
-                raise UnsupportedReportError("报告附件名称或目录不属于同一证据包，请重新扫描核对")
+                raise UnsupportedReportError("报告附件名称或目录不属于同一证据包，请核对归档后重新生成分析")
             try:
                 handle, actual_name = self.reports.open_attachment(report["id"], kind, verify_content=False)
             except NotFoundError as error:
-                raise SourceChangedError("报告附件已变化或不可用，请重新扫描后再分析") from error
+                raise SourceChangedError("报告附件已变化或不可用，请重新生成分析以核对归档") from error
             with handle:
                 before = os.fstat(handle.fileno())
                 if list(stat_signature(before)) != expected.get(kind) or actual_name != names[kind]:
@@ -199,7 +207,7 @@ class FailureAnalysisService:
                     if total > MAX_TOTAL_BYTES:
                         raise UnsupportedReportError("报告附件超过分析大小上限")
                     if content_signature(os.fstat(handle.fileno())) != content_signature(before):
-                        raise SourceChangedError("读取期间报告发生变化，请重新扫描后再分析")
+                        raise SourceChangedError("读取期间报告发生变化，请重新生成分析以核对归档")
                     fingerprints[kind] = {"path": paths[kind], "signature": expected.get(kind), "sha256": cached[1]}
                     continue
                 checksum = hashlib.sha256()
@@ -221,10 +229,10 @@ class FailureAnalysisService:
                     if output:
                         output.close()
                 if content_signature(os.fstat(handle.fileno())) != content_signature(before) or size != before.st_size:
-                    raise SourceChangedError("读取期间报告发生变化，请重新扫描后再分析")
+                    raise SourceChangedError("读取期间报告发生变化，请重新生成分析以核对归档")
             content_hash = checksum.hexdigest()
             if kind in expected_hashes and content_hash != expected_hashes[kind]:
-                raise SourceChangedError("报告附件内容与索引不一致，请重新扫描后再分析")
+                raise SourceChangedError("报告附件内容与索引不一致，请重新生成分析以核对归档")
             if json_content is not None:
                 # This checks the exact bytes hashed and copied above. Older
                 # indexes may have no content hashes, but their semantic revision
@@ -232,11 +240,11 @@ class FailureAnalysisService:
                 try:
                     parsed = parse_report(bytes(json_content), "json", name)
                 except (UnicodeError, json.JSONDecodeError) as error:
-                    raise SourceChangedError("结构化报告暂时无法解析，请重新扫描后再分析") from error
+                    raise SourceChangedError("结构化报告暂时无法解析，请重新生成分析以核对归档") from error
                 except (ValueError, TypeError, RecursionError) as error:
                     raise UnsupportedReportError("当前报告格式不支持自动分析；需要 schema_version=1 的协议 JSON 证据包") from error
                 if parsed["revision"] != report["revision"]:
-                    raise SourceChangedError("报告失败证据与索引版本不一致，请重新扫描后再分析")
+                    raise SourceChangedError("报告失败证据与索引版本不一致，请重新生成分析以核对归档")
                 # Run IDs determine report identity but are deliberately absent
                 # from the failure-only semantic revision. JSON indexes always
                 # contain both fields, including empty strings for missing IDs.
@@ -246,7 +254,7 @@ class FailureAnalysisService:
                     and parsed.get(field, "") != (report.get(field) or "")
                     for field in ("run_id", "report_run_id")
                 ):
-                    raise SourceChangedError("报告运行标识与索引不一致，请重新扫描后再分析")
+                    raise SourceChangedError("报告运行标识与索引不一致，请重新生成分析以核对归档")
                 del parsed
             with self._guard:
                 if len(self._verified_files) >= FINGERPRINT_CACHE_ENTRIES:
@@ -405,6 +413,8 @@ class FailureAnalysisService:
 
     def status(self, report_id: str) -> dict:
         report = self.reports.repository.get_report(report_id)
+        if self.reports.mongo_reports and report.get("source_format") != "test_report":
+            raise NotFoundError("失败记录必须来自 MongoDB 测试数据")
         try:
             fingerprint, name = self._fingerprint(report, use_cache=True)
         except UnsupportedReportError as error:
@@ -453,6 +463,10 @@ class FailureAnalysisService:
             report = self.reports.repository.get_report(report_id)
             if report.get("inactive") or report["revision"] != expected_revision:
                 raise ConflictError("报告版本已更新，请刷新并核对最新报告后重新生成")
+            if self.reports.mongo_reports and report.get("source_format") != "test_report":
+                raise NotFoundError("失败记录必须来自 MongoDB 测试数据")
+            if report.get("mongo_record"):
+                report = self.reports.associate_archives(report)
             try:
                 fingerprint, name = self._fingerprint(report, use_cache=True)
             except UnsupportedReportError as error:
@@ -498,7 +512,7 @@ class FailureAnalysisService:
         staging = self.cache_dir / key / (".pending-" + state["job"])
         try:
             if _sheet_source(report):
-                result = self._analyze_test_report(report, state["fingerprint"])
+                result = self._analyze_test_report(report, state["fingerprint"], staging)
                 after, _ = self._fingerprint(report)
                 if after != state["fingerprint"]:
                     raise SourceChangedError("分析期间测试报告已更新")
@@ -560,18 +574,20 @@ class FailureAnalysisService:
                 self._threads.pop(key, None)
                 lock.close()
 
-    @staticmethod
-    def _analyze_test_report(report: dict, fingerprint: str) -> dict:
+    def _analyze_test_report(self, report: dict, fingerprint: str, staging: Path | None = None) -> dict:
         source = _sheet_source(report)
         assert source is not None
         summary = source.get("summary") or report["summary"]
         rows = []
-        limitations = ["依据为测试数据及工作表中明确标记的失败项，缺少设备运行过程。"]
-        if source["url"] and report["known_sn"]:
+        archives = [self.reports.repository.get_report(archive_id) for archive_id in report.get("archive_evidence", [])]
+        covered_modes = {archive["mode"] for archive in archives if archive.get("source_format") == "json"}
+        complete_archive = bool(source["runs"]) and set(source["runs"]) <= covered_modes
+        limitations = [] if complete_archive else ["部分测试缺少可核对的运行归档，依据测试数据及工作表明确失败项分析。"]
+        if not complete_archive and source["url"] and report["known_sn"]:
             rows = GoogleReportLinkSource().read_failed_rows(source["url"], report["sn"], source["runs"], source["tabs"])
             if not rows:
                 limitations.append("已核对工作表，读取范围内没有明确标记失败的行。")
-        else:
+        elif not complete_archive:
             limitations.append("缺少可核对的工作表链接或 SN，当前依据为数据库记录的失败详情。")
         catalog = {"MongoDB.failure": summary}
         observed = []
@@ -587,11 +603,54 @@ class FailureAnalysisService:
             "direction": ["按该项测试的工艺规范排查，记录实际返修措施。"],
             "retest": ["返修后重复该测试项并记录复测结果。"], "evidence_refs": [reference],
         } for index, (reference, item) in enumerate(observed, 1)]
+        blocked = []
+        model_analysis = {"status": "disabled", "assessments": [], "requests": []}
+        for archive in archives:
+            if archive.get("source_format") != "json":
+                limitations.append(f"{archive['source_group']} 仅有 LOG，缺少结构化 JSON，未生成完整运行分析。")
+                continue
+            assert staging is not None
+            directory = staging / archive["id"]
+            before, name = self._fingerprint(archive, directory / "_inputs")
+            evidence = prepare_evidence(directory / "_inputs", name, self.settings)
+            for index, finding in enumerate(evidence["deterministic_findings"], 1):
+                finding["finding_id"] = f"F{index}"
+            if self.model_enabled:
+                analyze_report(directory / "_inputs", name, directory, self.settings)
+                result = _read_json(directory / "analysis.json")
+            else:
+                result = _rules_analysis(directory / "_inputs", name, directory, self.settings)
+            if not result or result.get("evidence") != evidence:
+                raise RuntimeError("关联归档分析证据校验失败")
+            result.update(report_id=archive["id"], report_revision=archive["revision"], source_fingerprint=before)
+            state = {"fingerprint": before, "report_id": archive["id"], "report_revision": archive["revision"],
+                     "mode": self.mode, "generated_at": result.get("generated_at_utc"),
+                     "input_hashes": result.get("input_hashes"), "result_sha256": _digest(result)}
+            if not self._valid_result(result, archive, state, name) or self._fingerprint(archive)[0] != before:
+                raise SourceChangedError("关联归档已变化或分析结果无效，请重新生成")
+            prefix = archive["source_group"] + ": "
+            catalog.update({prefix + key: value for key, value in evidence["evidence_catalog"].items()})
+            finding_ids = {}
+            for finding in evidence["deterministic_findings"]:
+                finding_ids[finding["finding_id"]] = f"F{len(findings) + 1}"
+                findings.append({**finding, "finding_id": f"F{len(findings) + 1}",
+                                 "evidence_refs": [prefix + key for key in finding["evidence_refs"]],
+                                 "threshold_evidence_refs": [prefix + key for key in finding.get("threshold_evidence_refs", [])]})
+            blocked.extend(evidence["blocked_tests"])
+            limitations.extend(evidence["limitations"])
+            if result["model_analysis"]["status"] == "completed":
+                model_analysis.update(status="completed", model=result["model_analysis"].get("model"))
+                model_analysis["assessments"].extend({**item, "finding_id": finding_ids[item["finding_id"]],
+                                                     "evidence_refs": [prefix + key for key in item["evidence_refs"]]}
+                                                     for item in result["model_analysis"]["assessments"])
+                model_analysis["requests"].extend(result["model_analysis"]["requests"])
         return {
             "report_id": report["id"], "report_revision": report["revision"], "source_fingerprint": fingerprint,
-            "evidence": {"deterministic_findings": findings, "blocked_tests": [], "limitations": limitations,
+            "evidence": {"deterministic_findings": findings, "blocked_tests": blocked, "limitations": limitations,
                          "evidence_catalog": catalog},
-            "model_analysis": {"status": "disabled", "assessments": []},
+            "model_analysis": model_analysis,
+            "associated_archives": [{"source": archive["source_group"], "mode": archive["mode"],
+                                      "report_run_id": archive["report_run_id"]} for archive in archives],
         }
 
 
