@@ -42,7 +42,8 @@ class TestFailureService:
         mongo_reports: bool = False, first_visible_test_date: str = "",
     ):
         self.root = Path(root).expanduser().resolve()
-        self.repository = Repository(database_path, digest(str(self.root)), first_visible_test_date=first_visible_test_date)
+        self.repository = Repository(database_path, digest(str(self.root)), first_visible_test_date=first_visible_test_date,
+                                     mongo_only=mongo_reports)
         self.scanner = Scanner(self.root, self.repository, stable_seconds)
         self.mongo_reports = mongo_reports
         self.writeback_ready = threading.Event()
@@ -59,7 +60,13 @@ class TestFailureService:
 
     def _perform_scan(self) -> dict:
         try:
-            result = self.scanner.scan()
+            if self.mongo_reports:
+                if not is_simulating():
+                    self.refresh_mongo_reports()
+                result = {"errors": [], "pending_files": 0, "parse_errors": 0,
+                          "mongo_status": "paused" if is_simulating() else "available"}
+            else:
+                result = self.scanner.scan()
             with self._state_lock:
                 scanned_at = now()
                 self._state.update(result, error=None, last_scan_at=scanned_at, last_successful_scan_at=scanned_at,
@@ -69,15 +76,9 @@ class TestFailureService:
             with self._state_lock:
                 self._state.update(error=str(exc), last_scan_at=now(), source_status="unavailable", errors=[], pending_files=0, parse_errors=0)
         finally:
-            if self.mongo_reports and not is_simulating():
-                try:
-                    self.refresh_mongo_reports()
-                    mongo_status = "available"
-                except Exception as exc:
-                    logger.warning("Mongo test failure scan failed: %s", type(exc).__name__)
-                    mongo_status = "unavailable"
+            if self.mongo_reports:
                 with self._state_lock:
-                    self._state["mongo_status"] = mongo_status
+                    self._state["mongo_status"] = ("unavailable" if self._state["error"] else result["mongo_status"])
             self.writeback_ready.set()
             with self._state_lock:
                 self._state["running"] = False
@@ -86,49 +87,18 @@ class TestFailureService:
 
     def refresh_mongo_reports(self, database=None) -> None:
         reports = read_mongo_reports(database)
-        archived: dict[tuple[str, str, str], list[dict]] = {}
-        for report in self.repository.archived_reports():
-            if report["report_role"] != "main" or report["parse_status"] != "ready":
-                continue
-            paths = report.get("attachment_paths", {})
-            if path := paths.get("json"):
-                try:
-                    info = source_stat(self.root, path)
-                    if list(stat_signature(info)) == report.get("attachment_signatures", {}).get("json"):
-                        identity = (report["sn"], report["mode"], report["report_run_id"])
-                        archived.setdefault(identity, []).append(report)
-                except OSError:
-                    pass
-        # For merged uploads retain the database report when only one of its
-        # recorded runs is archived. Its other run may still need sheet evidence.
-        selected = []
-        fallbacks: dict[str, list[dict]] = {}
-        for report in reports:
-            source = report["mongo_record"]
-            runs = source["runs"]
-            can_use_archive = source["collection"] in {"pipette_1ch_assembly_qc", "pipette_8ch_assembly_qc"}
-            matches = [archived.get((report["sn"], mode, run), []) for mode, run in runs.items()]
-            if can_use_archive and runs and all(mode in WORKSHEETS for mode in runs) and all(len(items) == 1 for items in matches):
-                if source["url"]:
-                    for items in matches:
-                        native = items[0]
-                        log = native.get("attachment_paths", {}).get("log")
-                        if log:
-                            try:
-                                source_stat(self.root, log)
-                                continue
-                            except OSError:
-                                pass
-                        mode = native["mode"]
-                        fallbacks.setdefault(native["id"], []).append({
-                            "url": source["url"], "runs": {mode: runs[mode]}, "tabs": [WORKSHEETS[mode]],
-                            "summary": report["summary"],
-                        })
-                continue
-            selected.append(report)
-        self.repository.replace_mongo_reports(selected, {
-            report_id: items[0] for report_id, items in fallbacks.items() if len(items) == 1
-        })
+        self.repository.replace_mongo_reports(reports, {})
+
+    def associate_archives(self, report: dict) -> dict:
+        """Load evidence only for an uploaded failure, on an explicit analysis request."""
+        source = report.get("mongo_record")
+        if not source or report.get("inactive"):
+            return report
+        identities = {(report["sn"], mode, run) for mode, run in source["runs"].items()
+                      if report.get("known_sn") and mode in WORKSHEETS and run}
+        with self._scan_lock:
+            matched = self.scanner.associate(identities)
+            return self.repository.set_archive_evidence(report["id"], report["revision"], matched)
 
     def _claim_scan(self) -> bool:
         if not self._scan_lock.acquire(blocking=False):
@@ -195,7 +165,7 @@ class TestFailureService:
 
     def get_report(self, report_id: str) -> dict:
         report = self.repository.get_report(report_id)
-        if report.get("inactive"):
+        if report.get("inactive") or self.mongo_reports and report.get("source_format") != "test_report":
             raise NotFoundError("测试失败报告当前不可用")
         indexed = dict(report)
         report["evidence_version"] = evidence_version(indexed)

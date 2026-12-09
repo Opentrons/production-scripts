@@ -39,7 +39,7 @@
           <p v-if="filterError" class="tf-error" role="alert">{{ filterError }}</p>
         </form>
         <div class="tf-scan-panel" aria-live="polite">
-          <div class="tf-scan-status"><span class="tf-chip" :class="scan?.running ? 'is-running' : 'is-neutral'">{{ t(scan?.running ? 'testFailures.scanning' : 'testFailures.scanIdle') }}</span><span>{{ t('testFailures.lastScan') }}: {{ formatFailureTime(scan?.last_scan_at, locale) }}</span><span>{{ t('testFailures.pendingFiles') }}: {{ scan?.pending_files ?? 0 }}</span></div>
+          <div class="tf-scan-status"><span class="tf-chip" :class="scan?.running ? 'is-running' : 'is-neutral'">{{ t(scan?.running ? 'testFailures.scanning' : 'testFailures.scanIdle') }}</span><span>{{ t('testFailures.lastScan') }}: {{ formatFailureTime(scan?.last_scan_at, locale) }}</span></div>
           <p v-if="scan?.source_status === 'degraded' || scan?.source_status === 'unavailable'" class="tf-note" role="status">{{ t(`testFailures.sourceStates.${scan.source_status}`) }} · {{ t('testFailures.lastSuccessfulScan') }}: {{ formatFailureTime(scan.last_successful_scan_at, locale) }}</p>
           <p v-if="scanError || scan?.error" class="tf-error" role="alert">{{ scanError || scan?.error }}</p>
           <details v-if="scan?.errors?.length" class="tf-scan-errors"><summary>{{ t('testFailures.scanErrors') }} ({{ scan.errors.length }})</summary><ul><li v-for="(item, i) in scan.errors" :key="i"><strong>{{ item.path }}</strong>: {{ item.message }}</li></ul></details>
