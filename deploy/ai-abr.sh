@@ -47,11 +47,14 @@ fi
 
 mkdir -p \
     "$STATE_DIR" \
+    "$STATE_DIR/scratch" \
     "$AI_ABR_ROOT/sandbox/logs" \
     "$AI_ABR_ROOT/sandbox/summaries" \
     "$AI_ABR_ROOT/sandbox/workspaces" \
     "$AI_ABR_ROOT/sandbox/bin"
 chmod 755 "$STATE_DIR"
+chgrp "$SANDBOX_USER" "$STATE_DIR/scratch"
+chmod 1770 "$STATE_DIR/scratch"
 
 if [ ! -f "$ENV_FILE" ]; then
     if [ -f "$AI_ABR_ROOT/example.env" ]; then
@@ -122,6 +125,7 @@ Environment=PYTHONPATH=$AI_ABR_ROOT
 Environment=ABR_REPO=$AI_ABR_ROOT
 Environment=ABR_STATE_DIR=$STATE_DIR
 Environment=ABR_EMBED_RUNNER=1
+Environment=ABR_SANDBOX_USER=abr-sandbox
 Environment=ABR_VIDEO_MONITOR=0
 ExecStart=$VENV_DIR/bin/uvicorn abr_orchestrator.api:app --host 127.0.0.1 --port $AI_ABR_PORT --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
 Restart=always
