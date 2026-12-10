@@ -44,6 +44,8 @@ SANDBOX_USER="abr-sandbox"
 if ! id -u "$SANDBOX_USER" >/dev/null 2>&1; then
     useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$SANDBOX_USER"
 fi
+visudo -cf "$AI_ABR_ROOT/deploy/sudoers.d/abr-sandbox"
+install -m 0440 -o root -g root "$AI_ABR_ROOT/deploy/sudoers.d/abr-sandbox" /etc/sudoers.d/abr-sandbox
 
 mkdir -p \
     "$STATE_DIR" \
@@ -52,7 +54,9 @@ mkdir -p \
     "$AI_ABR_ROOT/sandbox/summaries" \
     "$AI_ABR_ROOT/sandbox/workspaces" \
     "$AI_ABR_ROOT/sandbox/bin"
-chmod 755 "$STATE_DIR"
+# 711 lets the sandbox user reach scratch/ without listing the state dir.
+chmod 711 "$STATE_DIR"
+chmod 600 "$STATE_DIR"/*.db* 2>/dev/null || true
 chgrp "$SANDBOX_USER" "$STATE_DIR/scratch"
 chmod 1770 "$STATE_DIR/scratch"
 
