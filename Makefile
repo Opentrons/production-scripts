@@ -23,11 +23,16 @@ DURO_API_KEY_PATH ?= $(CURDIR)/apps/backend/auth-files/duro-api-key.txt
 REMOTE_DURO_API_KEY_PATH ?= /configs/duro-api-key.txt
 AI_ABR_PORT ?= 8765
 AI_ABR_BASE_PATH ?= /ai-abr/
+STAGING_HTTP_PORT ?= 8780
+STAGING_ROBOT_IP ?=
+STAGING_ROBOT_IPS ?=
+STAGING_SSH_DIR ?=
+STAGING_COMPOSE = STAGING_HTTP_PORT=$(STAGING_HTTP_PORT) $(if $(STAGING_SSH_DIR),STAGING_SSH_DIR=$(STAGING_SSH_DIR)) docker compose -f deploy/staging/docker-compose.yml
 MONGO_IMAGE ?= mongo:7
 MONGO_CONTAINER ?= production-platform-mongodb
 MONGO_PORT ?= 27017
 
-.PHONY: help sync dev dev-stop-ports mongo-dev mongo-stop backend-dev backend-prod backend-test backend-health web-install web-dev web-build ai-abr-web-install ai-abr-web-build hardware hardware-test hardware-build high-voltage test build deploy-backend deploy-web deploy-remote deploy_remote deploy-ai-abr
+.PHONY: help sync dev dev-stop-ports mongo-dev mongo-stop backend-dev backend-prod backend-test backend-health web-install web-dev web-build ai-abr-web-install ai-abr-web-build staging-up staging-test staging-logs staging-down hardware hardware-test hardware-build high-voltage test build deploy-backend deploy-web deploy-remote deploy_remote deploy-ai-abr
 
 help:
 	@echo "Production Scripts targets:"
@@ -51,6 +56,10 @@ help:
 	@echo "  make deploy-backend   Install/restart the backend service"
 	@echo "  make deploy-web       Build/configure the nginx site"
 	@echo "  make ai-abr-web-build Build the AI-ABR frontend with base $(AI_ABR_BASE_PATH)"
+	@echo "  make staging-up       Build AI-ABR, boot staging, then smoke-test (pass STAGING_ROBOT_IP=\"ip1 ip2\" to ask the agent about robots)"
+	@echo "  make staging-test     Smoke-test staging: sandbox, chatbot, and robots listed in STAGING_ROBOT_IP"
+	@echo "  make staging-logs     Follow staging logs"
+	@echo "  make staging-down     Stop staging and delete its state"
 	@echo "  make deploy-remote    Build and deploy web/backend/AI-ABR to $(REMOTE_HOST)"
 	@echo "  make deploy_remote    Alias for deploy-remote (production profile)"
 	@echo "  make deploy-ai-abr    Build and deploy only AI-ABR + nginx /ai-abr/ to $(REMOTE_HOST)"
@@ -198,3 +207,20 @@ deploy-ai-abr: ai-abr-web-build
 	AI_ABR_PORT="$(AI_ABR_PORT)" \
 	AI_ABR_BASE_PATH="$(AI_ABR_BASE_PATH)" \
 	bash deploy/remote-ai-abr.sh
+
+# Local staging: runs deploy/ai-abr.sh and the production /ai-abr/ nginx block in Docker.
+# Always smoke-tests after boot. Pass robot IPs so the agent asks about each one live:
+#   STAGING_ROBOT_IP="10.14.19.188 10.14.19.159" make staging-up
+staging-up: ai-abr-web-build
+	$(STAGING_COMPOSE) up --build --detach --wait || { $(STAGING_COMPOSE) logs --tail=80; exit 1; }
+	@echo "AI-ABR staging is up: http://localhost:$(STAGING_HTTP_PORT)/ai-abr/"
+	@$(MAKE) staging-test
+
+staging-test:
+	$(STAGING_COMPOSE) exec -T -e STAGING_ROBOT_IP="$(STAGING_ROBOT_IP)" -e STAGING_ROBOT_IPS="$(STAGING_ROBOT_IPS)" staging smoke.sh
+
+staging-logs:
+	$(STAGING_COMPOSE) logs --follow --tail=100
+
+staging-down:
+	$(STAGING_COMPOSE) down --volumes

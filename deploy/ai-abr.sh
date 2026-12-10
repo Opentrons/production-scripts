@@ -13,6 +13,8 @@ STATE_DIR="${AI_ABR_STATE_DIR:-/var/lib/production-platform/ai-abr}"
 ENV_FILE="$AI_ABR_ROOT/.env"
 VENV_DIR="$AI_ABR_ROOT/.venv"
 PYTHON="${AI_ABR_PYTHON:-python3}"
+# Set to 1 by deploy/staging to run the service in the foreground without systemd.
+AI_ABR_NO_SYSTEMD="${AI_ABR_NO_SYSTEMD:-0}"
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "ai-abr.sh must run as root"
@@ -119,6 +121,27 @@ fi
 PYTHONPATH="$AI_ABR_ROOT" ABR_REPO="$AI_ABR_ROOT" ABR_STATE_DIR="$STATE_DIR" \
     "$VENV_DIR/bin/python" -c "import abr_orchestrator.api, agent.agent_runner, agent.workspace, logs.log, logs.artifact_cache, logs.robot_logs, logs.token_count, monitor.incident, ticketing.jira"
 
+# Single source of truth for the service environment and command. The systemd
+# unit and the no-systemd staging run below both use these, so they cannot drift.
+UNIT_ENVIRONMENT=(
+    "PYTHONUNBUFFERED=1"
+    "PYTHONPATH=$AI_ABR_ROOT"
+    "ABR_REPO=$AI_ABR_ROOT"
+    "ABR_STATE_DIR=$STATE_DIR"
+    "ABR_EMBED_RUNNER=1"
+    "ABR_SANDBOX_USER=$SANDBOX_USER"
+    "ABR_VIDEO_MONITOR=0"
+)
+EXEC_START="$VENV_DIR/bin/uvicorn abr_orchestrator.api:app --host 127.0.0.1 --port $AI_ABR_PORT --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1"
+
+unit_environment_lines() {
+    local entry
+    for entry in "${UNIT_ENVIRONMENT[@]}"; do
+        printf 'Environment=%s\n' "$entry"
+    done
+}
+
+mkdir -p "$(dirname "$SERVICE_FILE")"
 cat > "$SERVICE_FILE" <<UNIT
 [Unit]
 Description=AI-ABR orchestrator
@@ -130,20 +153,37 @@ Type=simple
 User=root
 WorkingDirectory=$AI_ABR_ROOT
 EnvironmentFile=-$ENV_FILE
-Environment=PYTHONUNBUFFERED=1
-Environment=PYTHONPATH=$AI_ABR_ROOT
-Environment=ABR_REPO=$AI_ABR_ROOT
-Environment=ABR_STATE_DIR=$STATE_DIR
-Environment=ABR_EMBED_RUNNER=1
-Environment=ABR_SANDBOX_USER=abr-sandbox
-Environment=ABR_VIDEO_MONITOR=0
-ExecStart=$VENV_DIR/bin/uvicorn abr_orchestrator.api:app --host 127.0.0.1 --port $AI_ABR_PORT --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+$(unit_environment_lines)
+ExecStart=$EXEC_START
 Restart=always
 RestartSec=5
 
 [Install]
 WantedBy=multi-user.target
 UNIT
+
+if [ "$AI_ABR_NO_SYSTEMD" = "1" ]; then
+    # Local staging (deploy/staging) has no systemd. Run exactly what the unit would
+    # run: same user (root), working directory, environment and command.
+    cd "$AI_ABR_ROOT"
+    for entry in "${UNIT_ENVIRONMENT[@]}"; do
+        export "$entry"
+    done
+    # systemd's EnvironmentFile= overrides Environment=, so .env is applied last.
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+        key="${BASH_REMATCH[1]}"
+        value="${BASH_REMATCH[2]}"
+        if [[ "$value" =~ ^\"(.*)\"$ ]] || [[ "$value" =~ ^\'(.*)\'$ ]]; then
+            value="${BASH_REMATCH[1]}"
+        fi
+        export "$key=$value"
+    done < "$ENV_FILE"
+    echo "AI-ABR starting on 127.0.0.1:$AI_ABR_PORT (no systemd; staging)"
+    # shellcheck disable=SC2086
+    exec $EXEC_START
+fi
 
 systemctl daemon-reload
 systemctl enable "$SERVICE_NAME"

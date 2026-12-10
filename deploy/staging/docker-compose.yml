@@ -1,0 +1,36 @@
+name: ai-abr-staging
+
+services:
+  staging:
+    build: .
+    init: true
+    ports:
+      - "${STAGING_HTTP_PORT:-8780}:8080"
+    environment:
+      # Optional. A real robot IP turns on the robot checks in smoke.sh.
+      STAGING_ROBOT_IP: "${STAGING_ROBOT_IP:-}"
+    volumes:
+      # Read-only. entrypoint.sh copies it to /opt/production-platform, the production layout.
+      - ../..:/src:ro
+      # Robot SSH (logs, terminals). Empty by default; set STAGING_SSH_DIR=$HOME/.ssh to use your keys.
+      - "${STAGING_SSH_DIR:-./ssh-empty}:/root/.ssh-host:ro"
+      - state:/var/lib/production-platform/ai-abr
+      - venv:/opt/production-platform/apps/ai-abr/.venv
+      - uv-cache:/root/.cache/uv
+    # bwrap needs user namespaces and a procfs mount, which Docker's defaults block.
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - seccomp=unconfined
+      - apparmor=unconfined
+      - systempaths=unconfined
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/ai-abr/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+
+volumes:
+  state:
+  venv:
+  uv-cache:

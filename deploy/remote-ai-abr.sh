@@ -150,6 +150,9 @@ rsync -az -e "$RSYNC_SSH" \
     "$REPOSITORY_ROOT/deploy/update_version.py" \
     "$REMOTE_TARGET:$REMOTE_ROOT/deploy/"
 rsync -az -e "$RSYNC_SSH" \
+    "$REPOSITORY_ROOT/deploy/lib/" \
+    "$REMOTE_TARGET:$REMOTE_ROOT/deploy/lib/"
+rsync -az -e "$RSYNC_SSH" \
     "$REPOSITORY_ROOT/Makefile" \
     "$REMOTE_TARGET:$REMOTE_ROOT/Makefile"
 
