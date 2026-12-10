@@ -39,6 +39,12 @@ if ! command -v "$PYTHON" >/dev/null 2>&1; then
     exit 1
 fi
 
+# Agent shell runs as this unprivileged user (see ABR_SANDBOX_USER in the unit).
+SANDBOX_USER="abr-sandbox"
+if ! id -u "$SANDBOX_USER" >/dev/null 2>&1; then
+    useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$SANDBOX_USER"
+fi
+
 mkdir -p \
     "$STATE_DIR" \
     "$AI_ABR_ROOT/sandbox/logs" \
