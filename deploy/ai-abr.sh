@@ -56,6 +56,12 @@ mkdir -p \
     "$AI_ABR_ROOT/sandbox/bin"
 # 711 lets the sandbox user reach scratch/ without listing the state dir.
 chmod 711 "$STATE_DIR"
+# The service creates these databases on first start with the default umask (022). The
+# 711 state dir then lets abr-sandbox read them. Create them now at 600 so the service
+# opens existing files, and SQLite gives its -wal and -shm files the same mode.
+for db in registry.db orchestrator.db; do
+    [ -e "$STATE_DIR/$db" ] || install -m 600 -o root -g root /dev/null "$STATE_DIR/$db"
+done
 chmod 600 "$STATE_DIR"/*.db* 2>/dev/null || true
 chgrp "$SANDBOX_USER" "$STATE_DIR/scratch"
 chmod 1770 "$STATE_DIR/scratch"
